@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EDUCSN - Toute la gestion scolaire, un clic à la fois</title>
+    <link rel="stylesheet" href="style.css?v=13.0.0">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+    <!-- Chart.js for beautiful graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome for modern icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Seeding / Reset Database Loading Overlay -->
+    <div id="sync-overlay" class="sync-overlay" style="display: none;">
+        <div class="sync-overlay-content">
+            <div class="loader"></div>
+            <h3>Réinitialisation des données...</h3>
+            <p>Restauration des 118 élèves du Collège Sacré-Cœur et effacement de l'historique des démos...</p>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+                <div>
+                    <div class="logo-text">EDUC<span>SN</span></div>
+                    <div class="logo-tagline">Gestion scolaire locale & connectée</div>
+                </div>
+            </div>
+            
+            <!-- Navigation menus will render here based on active role -->
+            <nav class="nav-container">
+                <!-- Director Menu -->
+                <ul class="nav-menu" id="menu-director">
+                    <li>
+                        <a href="#" class="nav-item active" data-view="director-dashboard">
+                            <span class="nav-icon"><i class="fa-solid fa-chart-simple"></i></span> Tableau de Bord
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="director-students">
+                            <span class="nav-icon"><i class="fa-solid fa-school"></i></span> Classes & Élèves
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="director-ai">
+                            <span class="nav-icon"><i class="fa-solid fa-brain"></i></span> IA Décrochage <span class="badge-alert-count" id="ai-alert-badge" style="display:none;">0</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="director-pricing">
+                            <span class="nav-icon"><i class="fa-solid fa-briefcase"></i></span> Modèle & Roadmap
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="bulletin-generator">
+                            <span class="nav-icon"><i class="fa-solid fa-scroll"></i></span> Bulletin Officiel Sénégal
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Teacher Menu -->
+                <ul class="nav-menu" id="menu-teacher" style="display: none;">
+                    <li>
+                        <a href="#" class="nav-item" data-view="teacher-qrcode">
+                            <span class="nav-icon"><i class="fa-solid fa-qrcode"></i></span> QR Code & Classe
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="teacher-attendance">
+                            <span class="nav-icon"><i class="fa-solid fa-list-check"></i></span> Feuille d'Appel
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="teacher-grades">
+                            <span class="nav-icon"><i class="fa-solid fa-pen-to-square"></i></span> Saisie des Notes
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Parent Menu -->
+                <ul class="nav-menu" id="menu-parent" style="display: none;">
+                    <li>
+                        <a href="#" class="nav-item" data-view="parent-dashboard">
+                            <span class="nav-icon"><i class="fa-solid fa-child"></i></span> Suivi de l'Enfant
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="parent-payment">
+                            <span class="nav-icon"><i class="fa-solid fa-credit-card"></i></span> Scolarité & Wave
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="nav-item" data-view="parent-notifications">
+                            <span class="nav-icon"><i class="fa-solid fa-comment-sms"></i></span> Boîte SMS Simulation <span class="badge-alert-count" id="parent-sms-badge" style="display:none;">0</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Comptable Menu -->
+                <ul class="nav-menu" id="menu-comptable" style="display: none;">
+                    <li>
+                        <a href="#" class="nav-item" data-view="comptable-portal">
+                            <span class="nav-icon"><i class="fa-solid fa-money-bill-wave"></i></span> Caisse & Reliquats
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Student Menu -->
+                <ul class="nav-menu" id="menu-student" style="display: none;">
+                    <li>
+                        <a href="#" class="nav-item" data-view="student-portal">
+                            <span class="nav-icon"><i class="fa-solid fa-book-open"></i></span> Mon Portail Élève
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+            
+            <!-- Quick presentation guide card -->
+            <div class="sidebar-help-card">
+                <div class="help-title"><i class="fa-solid fa-lightbulb"></i> Pitch Hackathon</div>
+                <p id="help-text">Directeur : Visualisez les données financières, le taux de présence global et les alertes IA de décrochage scolaire.</p>
+                <div class="help-step-badge">Étape 1 du pitch</div>
+            </div>
+
+            <!-- Demo Reset Button -->
+            <div class="sidebar-footer">
+                <button id="api-sync-btn" class="sync-action-btn">
+                    <span><i class="fa-solid fa-rotate"></i></span> Reset Démo (Seed)
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right Viewport -->
+        <div class="main-layout">
+            <!-- Top Header -->
+            <header class="app-header">
+                <!-- Role Selector for Hackathon Demo -->
+                <div class="role-selector-container">
+                    <span class="role-selector-label">Rôle Démo :</span>
+                    <div class="role-buttons">
+                        <button class="role-btn active" data-role="director"><i class="fa-solid fa-user-tie"></i> Directeur</button>
+                        <button class="role-btn" data-role="comptable"><i class="fa-solid fa-cash-register"></i> Comptable</button>
+                        <button class="role-btn" data-role="teacher"><i class="fa-solid fa-chalkboard-user"></i> Enseignant</button>
+                        <button class="role-btn" data-role="parent"><i class="fa-solid fa-people-roof"></i> Parent</button>
+                        <button class="role-btn" data-role="student"><i class="fa-solid fa-graduation-cap"></i> Élève</button>
+                    </div>
+                </div>
+                
+                <div class="header-actions">
+                    <!-- School Logo / Name -->
+                    <div class="school-badge" id="school-badge-container">
+                        <img id="school-logo-img" src="" alt="Logo" style="display:none; width:22px; height:22px; border-radius:50%; object-fit:cover;">
+                        <span class="school-logo-circle" id="school-logo-icon"><i class="fa-solid fa-school"></i></span>
+                        <span class="school-name-text" id="school-name-text">Collège Sacré-Cœur</span>
+                    </div>
+
+                    <button class="table-action-btn" id="go-to-landing-btn" style="background:#15803d; color:white; border:none; font-weight:700; padding:10px 18px; border-radius:10px; cursor:pointer; font-size:14px; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(21,128,61,0.25);">
+                        <i class="fa-solid fa-house"></i> Accueil
+                    </button>
+
+                    <!-- Selected child for Parent Role -->
+                    <div class="child-selector-container" id="header-child-selector" style="display: none;">
+                        <select id="child-select-dropdown" class="child-dropdown">
+                            <option value="1">Moussa Diop (3ème A)</option>
+                            <option value="2">Mariama Sow (4ème A)</option>
+                            <option value="3">Awa Gaye (6ème A)</option>
+                        </select>
+                    </div>
+
+                    <!-- Theme toggle -->
+                    <button class="header-icon-btn" id="theme-toggle-btn" title="Changer de thème">
+                        <span id="theme-icon"><i class="fa-solid fa-moon"></i></span>
+                    </button>
+
+                    <!-- User profile header info -->
+                    <div class="header-user-profile">
+                        <div class="user-avatar-circle" id="user-avatar">D</div>
+                        <div class="user-details">
+                            <div class="user-name" id="user-name-display">M. le Directeur</div>
+                            <div class="user-status" id="user-role-display">Administrateur</div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Rendered viewport -->
+            <main class="main-content" id="main-viewport">
+                <!-- Components loaded dynamically here -->
+            </main>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar (iOS / Android Native App Bar) -->
+    <nav class="mobile-bottom-nav">
+        <a href="#" class="mobile-nav-item active" data-view="director-dashboard">
+            <i class="fa-solid fa-chart-simple"></i>
+            <span>Dashboard</span>
+        </a>
+        <a href="#" class="mobile-nav-item" data-view="director-students">
+            <i class="fa-solid fa-school"></i>
+            <span>Élèves</span>
+        </a>
+        <a href="#" class="mobile-nav-item" data-view="director-ai">
+            <i class="fa-solid fa-brain"></i>
+            <span>IA Alerte</span>
+        </a>
+        <a href="#" class="mobile-nav-item" data-view="comptable-portal">
+            <i class="fa-solid fa-money-bill-wave"></i>
+            <span>Caisse</span>
+        </a>
+        <a href="#" class="mobile-nav-item" data-view="parent-dashboard">
+            <i class="fa-solid fa-child"></i>
+            <span>Parent</span>
+        </a>
+    </nav>
+
+    <!-- Main JS Application code -->
+    <script type="module" src="app.js?v=13.0.0"></script>
+</body>
+</html>

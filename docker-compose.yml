@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  educsn-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: educsn_saas_platform
+    ports:
+      - "3000:3000"
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./educsn.db
+      - SECRET_KEY=educsn_secret_jwt_key_super_secure_hackathon_demo
+    volumes:
+      - educsn_data:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  educsn_data:

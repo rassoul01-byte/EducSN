@@ -1,0 +1,160 @@
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean
+from sqlalchemy.orm import relationship
+from database import Base
+import datetime
+import uuid
+
+def generate_uuid():
+    return str(uuid.uuid4())
+
+class School(Base):
+    __tablename__ = "schools"
+    id = Column(String, primary_key=True, default=generate_uuid)
+    name = Column(String, index=True)
+    slug = Column(String, unique=True, index=True)
+    logo_url = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+    address = Column(String, nullable=True)
+    subscription_plan = Column(String, default="basic") # 'freemium', 'basic', 'premium', 'entreprise'
+    student_limit = Column(Integer, default=200)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(String, default=lambda: datetime.date.today().isoformat())
+
+    # Relationships
+    users = relationship("User", back_populates="school", cascade="all, delete-orphan")
+    classes = relationship("Class", back_populates="school", cascade="all, delete-orphan")
+    students = relationship("Student", back_populates="school", cascade="all, delete-orphan")
+    teachers = relationship("Teacher", back_populates="school", cascade="all, delete-orphan")
+    parents = relationship("Parent", back_populates="school", cascade="all, delete-orphan")
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(String, primary_key=True, default=generate_uuid)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    email = Column(String, unique=True, index=True)
+    password_hash = Column(String)
+    full_name = Column(String)
+    phone = Column(String, nullable=True)
+    role = Column(String, index=True, default="director") # 'director', 'accountant', 'teacher', 'parent', 'student'
+    is_active = Column(Boolean, default=True)
+    created_at = Column(String, default=lambda: datetime.date.today().isoformat())
+
+    # Relationships
+    school = relationship("School", back_populates="users")
+
+
+class Class(Base):
+    __tablename__ = "classes"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    name = Column(String, index=True) # e.g. 3ème A, 4ème B
+    level = Column(String, index=True) # e.g. 3ème, 4ème, 5ème, 6ème
+    room = Column(String, nullable=True)
+    
+    # Relationships
+    school = relationship("School", back_populates="classes")
+    students = relationship("Student", back_populates="school_class")
+
+
+class Teacher(Base):
+    __tablename__ = "teachers"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=True)
+    name = Column(String, index=True)
+    speciality = Column(String, index=True) # e.g. Mathématiques, Français, Sciences
+    email = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+
+    # Relationships
+    school = relationship("School", back_populates="teachers")
+
+
+class Parent(Base):
+    __tablename__ = "parents"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=True)
+    name = Column(String, index=True)
+    phone = Column(String, index=True) # Used for Wave and Orange Money payment simulation
+    email = Column(String, nullable=True)
+    
+    # Relationships
+    school = relationship("School", back_populates="parents")
+    students = relationship("Student", back_populates="parent")
+
+
+class Student(Base):
+    __tablename__ = "students"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=True)
+    first_name = Column(String, index=True)
+    last_name = Column(String, index=True)
+    student_number = Column(String, index=True) # Matricule
+    birth_date = Column(String, nullable=True)
+    class_id = Column(Integer, ForeignKey("classes.id"), index=True)
+    parent_id = Column(Integer, ForeignKey("parents.id"), index=True)
+    photo_url = Column(String, nullable=True)
+    has_disciplinary_history = Column(Boolean, default=False)
+    previous_term_avg = Column(Float, nullable=True)
+    
+    # Relationships
+    school = relationship("School", back_populates="students")
+    school_class = relationship("Class", back_populates="students")
+    parent = relationship("Parent", back_populates="students")
+    grades = relationship("Grade", back_populates="student", cascade="all, delete-orphan")
+    attendances = relationship("Attendance", back_populates="student", cascade="all, delete-orphan")
+    payments = relationship("Payment", back_populates="student", cascade="all, delete-orphan")
+
+
+class Grade(Base):
+    __tablename__ = "grades"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    student_id = Column(Integer, ForeignKey("students.id"), index=True)
+    teacher_id = Column(Integer, ForeignKey("teachers.id"), nullable=True)
+    subject = Column(String, index=True) # e.g. Mathématiques, Histoire, Français
+    score = Column(Float, index=True) # Note sur 20
+    coefficient = Column(Integer, default=1)
+    date = Column(String, default=lambda: datetime.date.today().isoformat())
+    term = Column(String, default="Trimestre 1")
+    comment = Column(String, nullable=True)
+    
+    # Relationships
+    student = relationship("Student", back_populates="grades")
+
+
+class Attendance(Base):
+    __tablename__ = "attendances"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    student_id = Column(Integer, ForeignKey("students.id"), index=True)
+    date = Column(String, index=True, default=lambda: datetime.date.today().isoformat())
+    status = Column(String, index=True) # e.g. Présent, Absent
+    reason = Column(String, nullable=True) # Motif de l'absence
+    term = Column(String, default="Trimestre 1")
+    is_justified = Column(Boolean, default=False)
+    justification_text = Column(String, nullable=True)
+    justification_status = Column(String, default="None") # None, Pending, Approved, Rejected
+    
+    # Relationships
+    student = relationship("Student", back_populates="attendances")
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id = Column(Integer, primary_key=True, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
+    student_id = Column(Integer, ForeignKey("students.id"), index=True)
+    amount = Column(Float)
+    date = Column(String, nullable=True)
+    status = Column(String, index=True) # e.g. Payé, Impayé, Partiel
+    method = Column(String, nullable=True) # e.g. Wave, Orange Money, Cash
+    reference = Column(String, nullable=True)
+    total_installments = Column(Integer, default=1)
+    paid_installments = Column(Integer, default=0)
+    
+    # Relationships
+    student = relationship("Student", back_populates="payments")
