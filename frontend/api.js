@@ -145,6 +145,13 @@ export const fetchMyNotifications = () => getJson('/notifications/me', 'Failed t
 export const clearNotifications = (phone) => postJson(`/notifications/${encodeURIComponent(phone)}/clear`, undefined, 'Failed to clear notifications');
 export const initiateMobileMoneyPayment = (paymentData) => postJson('/v1/payments/initiate', paymentData, 'Paiement Mobile Money échoué');
 export const fetchPendingPayments = () => getJson('/v1/payments/pending', 'Failed to fetch pending payments');
+// SMS
+export const fetchSmsOverview = () => getJson('/sms/overview', 'Impossible de charger le suivi des SMS');
+export const saveSmsSettings = (smsEnabled) => postJson('/sms/settings', { sms_enabled: smsEnabled }, 'Enregistrement impossible');
+export const dispatchSms = () => postJson('/sms/dispatch', undefined, "Envoi des SMS impossible");
+export const retrySms = (id) => postJson(`/sms/${encodeURIComponent(id)}/retry`, undefined, 'Nouvel envoi impossible');
+export const fetchSmsPreference = () => getJson('/me/sms-preference', 'Impossible de charger la préférence');
+export const saveSmsPreference = (optOut) => postJson('/me/sms-preference', { sms_opt_out: optOut }, 'Enregistrement impossible');
 export const syncPayment = (reference) => postJson(`/v1/payments/${encodeURIComponent(reference)}/sync`, undefined, 'Vérification du paiement impossible');
 export const reconcilePayments = () => postJson('/v1/payments/reconcile', undefined, 'Vérification auprès de l\'opérateur impossible');
 export const confirmPayment = (reference, approved) => postJson(`/v1/payments/${encodeURIComponent(reference)}/confirm`, { approved }, 'Échec de la confirmation');

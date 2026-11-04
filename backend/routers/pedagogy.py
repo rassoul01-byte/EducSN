@@ -10,7 +10,7 @@ import models_educsn as models
 from deps import require_roles, school_id_of, get_accessible_student, ROLE_DIRECTOR, ROLE_TEACHER, ROLE_PARENT, ALL_SCHOOL_ROLES
 from schemas.school import GradeCreate, AttendanceCreate, JustificationRequest, ValidateJustificationRequest
 from services import audit
-from services.notifications import add_notification
+from services.notifications import add_notification, send_after_action
 
 router = APIRouter(tags=["Pédagogie"])
 
@@ -39,9 +39,11 @@ def add_grade(
     db.commit()
 
     if student.parent and student.parent.phone:
-        add_notification(student.parent.phone,
+        add_notification(db, student.parent.phone,
                          f"INFO EDUCSN: Votre enfant {student.first_name} a reçu une note de {payload.score}/20 "
-                         f"en {payload.subject} (Coeff: {payload.coefficient}).")
+                         f"en {payload.subject} (Coeff: {payload.coefficient}).",
+                         kind="grade", school_id=student.school_id, student_id=student.id)
+        db.commit()
     return {"status": "success", "message": "Note enregistrée avec succès"}
 
 
@@ -68,9 +70,12 @@ def add_attendance(
     db.commit()
 
     if payload.status == "Absent" and student.parent and student.parent.phone:
-        add_notification(student.parent.phone,
+        add_notification(db, student.parent.phone,
                          f"ALERTE ABSENCE EDUCSN: Votre enfant {student.first_name} {student.last_name} "
-                         f"a été signalé absent le {att_date}.")
+                         f"a été signalé absent le {att_date}.",
+                         kind="absence", school_id=student.school_id, student_id=student.id)
+        db.commit()
+        send_after_action(db, student.school_id)
     return {"status": "success", "message": "Présence enregistrée"}
 
 
@@ -143,9 +148,11 @@ def validate_justification(
 
     student = attendance.student
     if student.parent and student.parent.phone:
-        add_notification(student.parent.phone,
+        add_notification(db, student.parent.phone,
                          f"INFO DIRECTION EDUCSN: Le justificatif d'absence pour {student.first_name} du {attendance.date} "
-                         f"a été {'ACCEPTÉ' if payload.approved else 'REFUSÉ'} par la direction.")
+                         f"a été {'ACCEPTÉ' if payload.approved else 'REFUSÉ'} par la direction.",
+                         kind="info", school_id=student.school_id, student_id=student.id)
+        db.commit()
     verdict = "validé" if payload.approved else "rejeté"
     return {"status": "success", "message": f"Justificatif {verdict} pour l'absence du {attendance.date}."}
 

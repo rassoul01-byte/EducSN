@@ -11,7 +11,7 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, school_id_of, get_accessible_student, ROLE_DIRECTOR, ROLE_ACCOUNTANT, STAFF_ROLES
 from schemas.school import AlertRequest
-from services.notifications import add_notification
+from services.notifications import add_notification, send_after_action
 from services.payments import TX_CONFIRMED, student_account
 from services.risk import student_metrics
 from services.grading import TERMS, class_ranking
@@ -185,5 +185,8 @@ def trigger_alert(
     student = get_accessible_student(db, payload.student_id, user)
     if not student.parent or not student.parent.phone:
         raise HTTPException(status_code=404, detail="Parent non renseigné pour cet élève.")
-    add_notification(student.parent.phone, f"ALERTE DIRECTION EDUCSN: {payload.message}")
+    add_notification(db, student.parent.phone, f"ALERTE DIRECTION EDUCSN: {payload.message}",
+                     kind="alert", school_id=student.school_id, student_id=student.id)
+    db.commit()
+    send_after_action(db, student.school_id)
     return {"status": "success", "message": f"Alerte urgente envoyée au parent de {student.first_name}."}

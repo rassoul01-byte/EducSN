@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     # Public URLs used in the provider callbacks (no trailing slash)
     public_api_url: str = Field("http://localhost:8000", validation_alias=AliasChoices("PUBLIC_API_URL"))
     public_app_url: str = Field("http://localhost:3000", validation_alias=AliasChoices("PUBLIC_APP_URL"))
+    # SMS: "none" (in-app inbox only), "orange" (Orange SMS API Senegal) or "simulator" (development)
+    sms_provider: str = Field("none", validation_alias=AliasChoices("SMS_PROVIDER"))
+    # "Authorization header" given by the Orange Developer portal ("Basic ..."), or client id + secret
+    orange_sms_authorization: Optional[str] = Field(None, validation_alias=AliasChoices("ORANGE_SMS_AUTHORIZATION"))
+    orange_sms_client_id: Optional[str] = Field(None, validation_alias=AliasChoices("ORANGE_SMS_CLIENT_ID"))
+    orange_sms_client_secret: Optional[str] = Field(None, validation_alias=AliasChoices("ORANGE_SMS_CLIENT_SECRET"))
+    orange_sms_sender_number: str = Field("2210000", validation_alias=AliasChoices("ORANGE_SMS_SENDER_NUMBER"))
+    orange_sms_sender_name: Optional[str] = Field(None, validation_alias=AliasChoices("ORANGE_SMS_SENDER_NAME"))  # approved by Orange
+    sms_batch_size: int = Field(10, validation_alias=AliasChoices("SMS_BATCH_SIZE"))  # SMS sent right after an action
+
     # Secret sent by Vercel Cron in "Authorization: Bearer <CRON_SECRET>"
     cron_secret: Optional[str] = Field(None, validation_alias=AliasChoices("CRON_SECRET"))
 

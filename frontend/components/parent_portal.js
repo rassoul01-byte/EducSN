@@ -1,4 +1,4 @@
-import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf } from '../api.js';
+import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
@@ -547,13 +547,20 @@ export async function renderParentNotifications(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
-    const notifications = await fetchNotifications(s.parent.phone);
+    const [notifications, smsPref] = await Promise.all([
+        fetchNotifications(s.parent.phone),
+        fetchSmsPreference().catch(() => ({ sms_opt_out: false }))
+    ]);
 
     container.innerHTML = `
         <div class="view-title-container">
             <div>
-                <h1 class="view-title">Boîte SMS Simulation (Mobile local)</h1>
-                <div class="view-subtitle">SMS reçus sur la ligne du parent : <strong>${s.parent.phone}</strong> (${s.parent.name})</div>
+                <h1 class="view-title">Messages de l'établissement</h1>
+                <div class="view-subtitle">Messages pour le <strong>${s.parent.phone}</strong> (${s.parent.name}). Les plus importants (absences, paiements, bulletins, alertes) peuvent aussi être envoyés par SMS.</div>
+                <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="sms-consent" ${smsPref.sms_opt_out ? '' : 'checked'}>
+                    Recevoir aussi ces messages par SMS
+                </label>
             </div>
             <button id="clear-sms-btn" class="table-action-btn" style="border-color:var(--danger-color); color:var(--danger-color)">
                 🗑️ Effacer les messages
@@ -574,7 +581,7 @@ export async function renderParentNotifications(container) {
                     ${notifications.map(n => `
                         <div class="sms-bubble ${!n.read ? 'unread' : ''}">
                             <div class="sms-sender">
-                                <span>EDUCSN ALERTE</span>
+                                <span>EDUCSN${n.sms_status === 'sent' ? ' · <i class="fa-solid fa-comment-sms" title="Envoyé aussi par SMS"></i> SMS' : ''}</span>
                                 <span class="sms-time">${n.date}</span>
                             </div>
                             <div class="sms-text">${n.text}</div>
@@ -584,6 +591,16 @@ export async function renderParentNotifications(container) {
             `}
         </div>
     `;
+
+    document.getElementById('sms-consent').addEventListener('change', async (e) => {
+        try {
+            await saveSmsPreference(!e.target.checked);
+            window.showToast?.(e.target.checked ? 'Vous recevrez les messages importants par SMS.' : "Vous ne recevrez plus de SMS (les messages restent visibles ici).");
+        } catch (err) {
+            alert(err.message);
+            e.target.checked = !e.target.checked;
+        }
+    });
 
     document.getElementById('clear-sms-btn').addEventListener('click', async () => {
         await clearNotifications(s.parent.phone);

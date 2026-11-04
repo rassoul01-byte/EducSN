@@ -15,7 +15,7 @@ from deps import (
 )
 from services import audit
 from services.grading import TERMS, class_ranking, current_term
-from services.notifications import add_notification
+from services.notifications import add_notification, send_after_action
 from services.report_cards import (
     build_snapshot, card_summary, latest_cards_by_student, publish_class, render_pdf,
 )
@@ -133,8 +133,11 @@ def publish_class_report_cards(
     for card in cards:
         student = db.get(models.Student, card.student_id)
         if student and student.parent and student.parent.phone:
-            add_notification(student.parent.phone,
-                             f"EDUCSN: Le bulletin {term} de {student.first_name} est disponible dans votre Espace Parent.")
+            add_notification(db, student.parent.phone,
+                             f"EDUCSN: Le bulletin {term} de {student.first_name} est disponible dans votre Espace Parent.",
+                             kind="bulletin", school_id=student.school_id, student_id=student.id)
+    db.commit()
+    send_after_action(db, cls.school_id)
     return {"status": "success", "published": len(cards), "message": f"{len(cards)} bulletin(s) publié(s) pour {cls.name}."}
 
 

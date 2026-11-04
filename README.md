@@ -125,6 +125,16 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## 💬 Messages & SMS
+
+* Chaque message (absence, note, paiement, bulletin, alerte…) est enregistré **en base** et visible dans l'espace du parent.
+* Les messages importants (**absences, paiements, bulletins, alertes**) peuvent aussi partir **par SMS** via l'[API SMS Sénégal d'Orange](https://developer.orange.com/apis/sms-sn) : le directeur l'active pour son école (*SMS & Notifications*), et chaque parent peut refuser les SMS depuis son espace.
+* Envoi : immédiatement après l'action (par lots de `SMS_BATCH_SIZE`), puis bouton « Envoyer les SMS en attente » et tâche quotidienne ; 3 tentatives, suivi envoyé / en attente / échec / refusé.
+* Configuration : `SMS_PROVIDER=orange`, `ORANGE_SMS_AUTHORIZATION` (en-tête « Basic … » fourni par le portail Orange Developer) ou `ORANGE_SMS_CLIENT_ID` + `ORANGE_SMS_CLIENT_SECRET`, `ORANGE_SMS_SENDER_NAME` (nom d'expéditeur de 11 caractères maximum, **à faire valider par Orange**). En développement : `SMS_PROVIDER=simulator`.
+* WhatsApp : liens `wa.me` prêts à envoyer depuis le téléphone de l'école (l'API WhatsApp Business de Meta demande une vérification d'entreprise et des modèles de messages approuvés).
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

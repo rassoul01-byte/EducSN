@@ -64,7 +64,9 @@ def update_saas_school_status(
 
     director = db.query(models.User).filter(models.User.school_id == school.id, models.User.role == ROLE_DIRECTOR).first()
     if director and director.phone:
-        add_notification(director.phone,
+        add_notification(db, director.phone,
                          f"NOTIFICATION SAAS EDUCSN: Le statut de votre établissement {school.name} a été mis à jour : "
-                         f"{payload.status} (Forfait : {school.subscription_plan.upper()}).")
+                         f"{payload.status} (Forfait : {school.subscription_plan.upper()}).",
+                         kind="saas", school_id=school.id)
+        db.commit()
     return {"status": "success", "message": f"Statut de l'établissement {school.name} mis à jour : {payload.status}"}

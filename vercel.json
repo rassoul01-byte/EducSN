@@ -89,6 +89,10 @@
     {
       "path": "/api/cron/reconcile",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/send-sms",
+      "schedule": "0 7 * * *"
     }
   ]
 }

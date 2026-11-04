@@ -8,6 +8,7 @@ import { renderSuperAdminPortal } from './components/super_admin_portal.js';
 import { renderOnboardingPortal } from './components/onboarding_portal.js';
 import { renderLoginPortal, renderActivatePortal } from './components/login_portal.js';
 import { renderTeamPortal } from './components/team_portal.js';
+import { renderSmsPortal } from './components/sms_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
 import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment } from './api.js';
 
@@ -33,7 +34,7 @@ const ROLE_LABELS = {
 // Views each space may open. Every API call is also authorized server-side;
 // this only keeps the UI from showing screens the user cannot use.
 const VIEWS_BY_ROLE = {
-    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'comptable-portal', 'director-ai', 'director-pricing', 'bulletin-generator'],
+    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'comptable-portal', 'director-sms', 'director-ai', 'director-pricing', 'bulletin-generator'],
     comptable: ['comptable-portal'],
     teacher: ['teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
     parent: ['parent-dashboard', 'parent-payment', 'parent-notifications'],
@@ -236,6 +237,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     break;
                 case 'director-team':
                     await renderTeamPortal(mainContainer);
+                    break;
+                case 'director-sms':
+                    await renderSmsPortal(mainContainer);
                     break;
                 case 'director-ai':
                     await renderDetailedAiAlerts(mainContainer);

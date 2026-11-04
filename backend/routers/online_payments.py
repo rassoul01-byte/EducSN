@@ -16,6 +16,7 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, can_access_student, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ALL_SCHOOL_ROLES
 from services.gateway import GatewayError, PayDunyaGateway, SimulatorGateway
+from services.notifications import send_after_action
 from services.online_payments import reconcile, sync_with_provider
 from services.payments import fcfa
 
@@ -60,6 +61,7 @@ async def paydunya_webhook(request: Request, db: Session = Depends(get_db)):
     except GatewayError:
         raise HTTPException(status_code=503, detail="Vérification impossible, réessayez.") from None
     db.commit()
+    send_after_action(db, tx.school_id)
     return {"status": "ok", "transaction_status": status}
 
 
@@ -78,6 +80,7 @@ def sync_payment(
     except GatewayError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
     db.commit()
+    send_after_action(db, tx.school_id)
     return {"reference": tx.reference, "status": status, "amount": tx.amount, "receipt_number": tx.receipt_number,
             "payment_id": tx.id}
 

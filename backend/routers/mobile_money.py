@@ -20,7 +20,7 @@ from deps import (
 )
 import models_educsn as models
 from services import audit
-from services.notifications import add_notification, SAAS_ADMIN_PHONE
+from services.notifications import add_notification, send_after_action, SAAS_ADMIN_PHONE
 from services.payments import fcfa, confirm_transaction, new_reference, TX_PENDING, TX_REJECTED
 from services.gateway import GatewayError
 from services.online_payments import create_tuition_request
@@ -104,9 +104,11 @@ def initiate_mobile_money_payment(
             checkout_url = f"https://pay.wave.com/m/M-{SAAS_MERCHANT_PHONE}-EDUCSN?amount={int(payload.amount)}"
         else:
             ussd_code = f"#144#39#{SAAS_MERCHANT_PHONE}*{int(payload.amount)}#"
-        add_notification(SAAS_ADMIN_PHONE,
+        add_notification(db, SAAS_ADMIN_PHONE,
                          f"💳 PAIEMENT SAAS À VÉRIFIER : {fcfa(payload.amount)} via {method} depuis le {phone} "
-                         f"pour {school.name} (forfait {plan.upper()}, Réf: {ref}). Activez l'école après vérification.")
+                         f"pour {school.name} (forfait {plan.upper()}, Réf: {ref}). Activez l'école après vérification.",
+                         kind="saas")
+        db.commit()
         msg = (f"Réglez {fcfa(payload.amount)} au compte marchand EducSN ({SAAS_MERCHANT_PHONE}). "
                f"Votre abonnement sera activé dès vérification du paiement (Réf: {ref}).")
     else:
@@ -177,7 +179,10 @@ def confirm_payment(
     db.commit()
 
     if student and student.parent and student.parent.phone:
-        add_notification(student.parent.phone, note)
+        add_notification(db, student.parent.phone, note, kind="payment",
+                         school_id=student.school_id, student_id=student.id)
+        db.commit()
+        send_after_action(db, student.school_id)
     return {"status": "success", "transaction_status": tx.status, "receipt_number": tx.receipt_number}
 
 

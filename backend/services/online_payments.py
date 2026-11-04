@@ -61,9 +61,10 @@ def sync_with_provider(db: Session, tx: models.Payment, actor: Optional[models.U
         audit.log(db, "payment.gateway_confirm", actor, school_id=tx.school_id, target_type="payment",
                   target_id=tx.reference, details={"provider": tx.provider, "amount": tx.amount, "receipt": tx.receipt_number})
         if student and student.parent and student.parent.phone:
-            add_notification(student.parent.phone,
+            add_notification(db, student.parent.phone,
                              f"REÇU EDUCSN {tx.receipt_number}: paiement de {fcfa(tx.amount)} pour la scolarité de "
-                             f"{student.first_name} confirmé.")
+                             f"{student.first_name} confirmé.", kind="payment",
+                             school_id=student.school_id, student_id=student.id)
     elif status.status == "failed":
         tx.status = TX_REJECTED
         tx.note = f"Paiement {status.raw_status or 'échoué'} chez l'opérateur"

@@ -27,6 +27,8 @@ class School(Base):
     academy = Column(String, nullable=True)  # Inspection d'Académie (IA), e.g. "DAKAR"
     ief = Column(String, nullable=True)      # Inspection de l'Éducation et de la Formation
     motto = Column(String, nullable=True)
+    # SMS cost money (Orange credit): sending is enabled school by school
+    sms_enabled = Column(Boolean, nullable=False, default=False, server_default="0")
 
     # Relationships
     users = relationship("User", back_populates="school", cascade="all, delete-orphan")
@@ -96,6 +98,8 @@ class Parent(Base):
     name = Column(String, index=True)
     phone = Column(String, index=True) # Used for Wave and Orange Money payment simulation
     email = Column(String, nullable=True)
+    # Consent: the parent can refuse SMS (the in-app inbox keeps every message)
+    sms_opt_out = Column(Boolean, nullable=False, default=False, server_default="0")
     
     # Relationships
     school = relationship("School", back_populates="parents")
@@ -266,3 +270,27 @@ class FeePlan(Base):
     first_month = Column(Integer, nullable=False, default=10)       # 10 = October
     due_day = Column(Integer, nullable=False, default=5)            # day of month the fee is due
     updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+
+class Notification(Base):
+    """
+    Message for a phone number: shown in the in-app inbox and, when allowed, sent
+    by SMS. The table is also the SMS outbox (sms_status), so nothing is lost when
+    the server restarts or runs on several serverless instances.
+      sms_status: 'none' (inbox only), 'queued', 'sent', 'failed', 'opted_out'
+    """
+    __tablename__ = "notifications"
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id"), nullable=True)
+    phone = Column(String, nullable=False, index=True)
+    kind = Column(String, nullable=False, default="info")   # absence, grade, payment, bulletin, alert, account, saas, info
+    text = Column(String, nullable=False)
+    read_at = Column(DateTime, nullable=True)
+    cleared_at = Column(DateTime, nullable=True)
+    sms_status = Column(String, nullable=False, default="none", index=True)
+    sms_attempts = Column(Integer, nullable=False, default=0)
+    sms_error = Column(String, nullable=True)
+    sms_provider_id = Column(String, nullable=True)
+    sms_sent_at = Column(DateTime, nullable=True)

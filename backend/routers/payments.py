@@ -13,7 +13,7 @@ from deps import (
 )
 from schemas.school import PaymentRequest, CashPaymentRequest
 from services import audit
-from services.notifications import add_notification
+from services.notifications import add_notification, send_after_action
 from services.payments import fcfa, TX_CONFIRMED, confirm_transaction, new_reference, student_account
 from services.receipts import render_receipt
 from services.gateway import GatewayError
@@ -67,9 +67,11 @@ def pay_cash(
     db.commit()
 
     if student.parent and student.parent.phone:
-        add_notification(student.parent.phone,
+        add_notification(db, student.parent.phone,
                          f"REÇU EDUCSN {tx.receipt_number}: {fcfa(tx.amount)} reçus en espèces pour la scolarité "
-                         f"de {student.first_name}.")
+                         f"de {student.first_name}.", kind="payment", school_id=student.school_id, student_id=student.id)
+        db.commit()
+        send_after_action(db, student.school_id)
     return {
         "status": "success",
         "message": f"Paiement en espèces de {fcfa(tx.amount)} enregistré. Reçu {tx.receipt_number}.",
