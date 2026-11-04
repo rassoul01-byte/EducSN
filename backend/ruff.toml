@@ -1,0 +1,13 @@
+# Python lint configuration (run from backend/: `ruff check .`)
+target-version = "py312"
+line-length = 130
+
+[lint]
+# F = pyflakes (undefined names, unused imports/variables), E9 = syntax errors,
+# B = common bug patterns (bugbear)
+select = ["F", "E9", "B"]
+# FastAPI's `Depends(...)` in argument defaults is the framework's intended usage.
+ignore = ["B008"]
+
+[lint.per-file-ignores]
+"migrations/versions/*.py" = ["F401"]

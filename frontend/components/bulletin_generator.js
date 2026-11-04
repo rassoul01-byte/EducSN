@@ -291,7 +291,7 @@ export async function renderBulletinGenerator(container) {
                             <div>• Plus Forte Moyenne : <strong style="color:#16a34a;">17.40 / 20</strong></div>
                             <div>• Plus Faible Moyenne : <strong style="color:#dc2626;">06.20 / 20</strong></div>
                             <div>• Répartition : <strong>18 Garçons | 14 Filles</strong></div>
-                            <div>• Taux de Réussite ($\ge 10$) : <strong>78.1%</strong> (25 Admis)</div>
+                            <div>• Taux de Réussite (≥ 10) : <strong>78.1%</strong> (25 Admis)</div>
                         </div>
                     </div>
 

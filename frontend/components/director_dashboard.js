@@ -1,5 +1,6 @@
 import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, triggerAlert, API_BASE_URL, apiFetch } from '../api.js';
 import { openStudentImportModal } from './import_students_modal.js';
+import { state } from '../app.js';
 
 let attendanceChart = null;
 let paymentChart = null;
@@ -717,7 +718,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                             <div class="senegal-gov-title">RÉPUBLIQUE DU SÉNÉGAL</div>
                             <div class="senegal-ia-title">IA : DAKAR</div>
                             <div class="senegal-ief-title">IEF : DAKAR PLATEAU</div>
-                            <div class="senegal-school-title">${summary.school_name || 'MON ÉTABLISSEMENT'}</div>
+                            <div class="senegal-school-title">${state.school?.name || 'MON ÉTABLISSEMENT'}</div>
                         </div>
                         <div class="bulletin-header-right">
                             <div class="school-logo-box">

@@ -90,7 +90,11 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
-## ✅ Tests automatisés
+## ✅ Tests automatisés & CI
+
+À chaque envoi sur `main` (et sur chaque PR), **GitHub Actions** (`.github/workflows/ci.yml`) vérifie : lint Python (`ruff`), migrations appliquées et conformes aux modèles (`alembic check`), tests sur SQLite **et** PostgreSQL 16, lint JavaScript (`ESLint`). Résultats dans l’onglet *Actions* du dépôt.
+
+Lint en local : `cd backend && ruff check .` · `npm ci && npm run lint`
 
 Les tests de sécurité (authentification, isolation entre écoles, paiements, règles métier) utilisent une base SQLite temporaire :
 ```bash
