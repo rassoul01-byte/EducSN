@@ -6,9 +6,10 @@ set -e
 echo "=== EDUCSN Hackathon Starter Script ==="
 
 cd backend
+mkdir -p data
 
-# Programmatically initialize and seed SQLite database
-echo "Initialisation et population de la base de données EDUCSN (Collège Sacré-Cœur)..."
+# Create missing tables (never deletes existing data; use "python3 seed_educsn.py --reset" to wipe)
+echo "Vérification du schéma de la base de données EDUCSN..."
 python3 seed_educsn.py
 
 # Start FastAPI server on port 8000

@@ -1,241 +1,319 @@
-from fastapi import FastAPI, Depends, Query, HTTPException, Body, Header
+import os
+import re
+import datetime
+import secrets
+import logging
+from contextlib import asynccontextmanager
+from typing import List, Optional
+
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
-from sqlalchemy import func
-from database import engine, Base, get_db
+
+from database import get_db, SessionLocal
 import models_educsn as models
 import security
 import auth_routes
 import payment_routes
 import whatsapp_service
-from pydantic import BaseModel
-from typing import List, Optional
-import datetime
-import random
+import seed_educsn
+from deps import (
+    get_current_user, require_roles, school_id_of, get_accessible_student,
+    ROLE_SUPERADMIN, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER, ROLE_PARENT, ROLE_STUDENT,
+    STAFF_ROLES, ALL_SCHOOL_ROLES,
+)
+from notifications import add_notification, notifications_db, SAAS_ADMIN_PHONE
+from payments_core import (
+    TUITION_AMOUNT, DOSSIER_STATUSES, get_dossier, apply_installment, new_reference,
+)
 
-app = FastAPI(title="EDUCSN School Platform API", version="2.0.0")
+logger = logging.getLogger("educsn")
 
-# Include Auth, Onboarding, Payment & WhatsApp Routers
+
+def bootstrap_superadmin():
+    """Creates the SaaS super-admin account from environment variables (if set)."""
+    email = (os.getenv("SUPERADMIN_EMAIL") or "").strip().lower()
+    password = os.getenv("SUPERADMIN_PASSWORD") or ""
+    if not email or not password:
+        logger.warning("SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD absents : aucun compte super-admin créé.")
+        return
+    db = SessionLocal()
+    try:
+        if not db.query(models.User).filter(models.User.email == email).first():
+            db.add(models.User(
+                email=email,
+                password_hash=security.hash_password(password),
+                full_name="Super Admin EducSN",
+                phone=SAAS_ADMIN_PHONE,
+                role=ROLE_SUPERADMIN,
+                school_id=None,
+            ))
+            db.commit()
+            logger.info("Compte super-admin créé pour %s", email)
+    finally:
+        db.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    seed_educsn.init_db()  # create missing tables, never drops data
+    bootstrap_superadmin()
+    yield
+
+
+app = FastAPI(title="EDUCSN School Platform API", version="2.1.0", lifespan=lifespan)
+
 app.include_router(auth_routes.router)
 app.include_router(payment_routes.router)
 app.include_router(whatsapp_service.router)
 
-# Enable CORS
+# CORS: explicit origins only. Auth uses a Bearer header, so no credentials/cookies.
+_origins = [o.strip() for o in os.getenv(
+    "ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+).split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
-def get_current_tenant_school_id(
-    authorization: Optional[str] = Header(None),
-    x_school_id: Optional[str] = Header(None),
-    db: Session = Depends(get_db)
-) -> Optional[int]:
-    """
-    Extracts tenant school_id from JWT token or fallback header as Integer.
-    Defaults to School 1 (id=1) for unauthenticated demo requests.
-    """
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-        payload = security.decode_access_token(token)
-        if payload and "school_id" in payload:
-            try:
-                return int(payload["school_id"])
-            except (ValueError, TypeError):
-                pass
-            
-    if x_school_id:
-        try:
-            return int(x_school_id)
-        except (ValueError, TypeError):
-            pass
-
-    # Fallback to default first school for unauthenticated demo requests
-    first_school = db.query(models.School).first()
-    return int(first_school.id) if first_school else 1
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-# Simulated SMS notification center in memory for the demo
-# Key: parent phone number, Value: list of notifications
-notifications_db = {}
+def _validate_iso_date(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return v
+    if not ISO_DATE.match(v):
+        raise ValueError("Date attendue au format AAAA-MM-JJ.")
+    datetime.date.fromisoformat(v)
+    return v
 
-# Pydantic schemas for request validation
+
+# ---------------------------------------------------------------------------
+# Request schemas
+# ---------------------------------------------------------------------------
 class GradeCreate(BaseModel):
     student_id: int
-    subject: str
-    score: float
-    coefficient: int = 1
-    comment: Optional[str] = None
-    term: str = "Trimestre 1"
+    subject: str = Field(min_length=1, max_length=80)
+    score: float = Field(ge=0, le=20)
+    coefficient: int = Field(default=1, ge=1, le=10)
+    comment: Optional[str] = Field(default=None, max_length=500)
+    term: str = Field(default="Trimestre 1", max_length=30)
+
 
 class AttendanceCreate(BaseModel):
     student_id: int
     date: Optional[str] = None
-    status: str # Présent / Absent
-    reason: Optional[str] = None
-    term: str = "Trimestre 1"
+    status: str
+    reason: Optional[str] = Field(default=None, max_length=300)
+    term: str = Field(default="Trimestre 1", max_length=30)
+
+    @field_validator("date")
+    @classmethod
+    def valid_date(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_iso_date(v)
+
+    @field_validator("status")
+    @classmethod
+    def valid_status(cls, v: str) -> str:
+        if v not in {"Présent", "Absent", "Retard"}:
+            raise ValueError("Statut invalide.")
+        return v
+
 
 class PaymentRequest(BaseModel):
-    amount: float
-    method: str # Wave / Orange Money
-    phone: str
+    amount: float = Field(gt=0, le=10_000_000)
+    method: str = Field(max_length=30)
+    phone: str = Field(min_length=6, max_length=20)
+
 
 class AlertRequest(BaseModel):
     student_id: int
-    message: str
+    message: str = Field(min_length=1, max_length=1000)
+
 
 class JustificationRequest(BaseModel):
     date: str
-    text: str
+    text: str = Field(min_length=3, max_length=1000)
+
+    @field_validator("date")
+    @classmethod
+    def valid_date(cls, v: str) -> str:
+        return _validate_iso_date(v)
+
 
 class ValidateJustificationRequest(BaseModel):
     approved: bool
 
+
 class ConfigureInstallmentsRequest(BaseModel):
-    total_installments: int
+    total_installments: int = Field(ge=1, le=12)
+
 
 class CashPaymentRequest(BaseModel):
     student_id: int
-    amount: float
+    amount: float = Field(gt=0, le=10_000_000)
 
-def add_notification(phone: str, text: str):
-    if phone not in notifications_db:
-        notifications_db[phone] = []
-    
-    notifications_db[phone].insert(0, {
-        "id": random.randint(1000, 9999),
-        "text": text,
-        "date": datetime.datetime.now().strftime("%d/%m/%Y à %H:%M"),
-        "read": False
-    })
 
-# AI Risk Score Category-Based Calculator (CCTF/SRS official weights)
+class SchoolStatusUpdateRequest(BaseModel):
+    status: str
+    plan: Optional[str] = None
+
+    @field_validator("status")
+    @classmethod
+    def valid_status(cls, v: str) -> str:
+        if v not in {"Active", "Suspended", "Pending_Payment", "Expired"}:
+            raise ValueError("Statut invalide.")
+        return v
+
+    @field_validator("plan")
+    @classmethod
+    def valid_plan(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in auth_routes.PLAN_LIMITS:
+            raise ValueError("Forfait inconnu.")
+        return v
+
+
+class StudentImportItem(BaseModel):
+    first_name: str = Field(min_length=1, max_length=80)
+    last_name: str = Field(min_length=1, max_length=80)
+    gender: Optional[str] = Field(default="M", max_length=10)
+    birth_date: Optional[str] = Field(default=None, max_length=20)
+    class_name: str = Field(min_length=1, max_length=40)
+    parent_name: Optional[str] = Field(default=None, max_length=120)
+    parent_phone: Optional[str] = Field(default=None, max_length=20)
+
+
+class StudentImportRequest(BaseModel):
+    students: List[StudentImportItem] = Field(max_length=2000)
+
+
+# ---------------------------------------------------------------------------
+# Business helpers
+# ---------------------------------------------------------------------------
 def calculate_risk_score(s, avg, unjustified_absences, payment_status, total_atts_count):
-    # 1. Assiduité (40%)
+    """Weighted heuristic (assiduité 40 %, performance 35 %, financier 15 %, historique 10 %)."""
     if total_atts_count > 0:
         att_rate = ((total_atts_count - unjustified_absences) / total_atts_count) * 100.0
     else:
         att_rate = 100.0
     assiduite_score = 100.0 - att_rate
-    
-    # 2. Performance (35%)
+
     if avg is not None:
         performance_score = min(max((20.0 - avg) * 5.0, 0.0), 100.0)
-        # Drop penalty
         if s.previous_term_avg is not None and (s.previous_term_avg - avg) > 3.0:
             performance_score = min(performance_score + 30.0, 100.0)
     else:
         performance_score = 0.0
-        
-    # 3. Financier (15%)
+
     if payment_status == "Impayé":
         financier_score = 100.0
     elif payment_status == "Partiel":
         financier_score = 50.0
     else:
         financier_score = 0.0
-        
-    # 4. Historique (10%)
+
     historique_score = 100.0 if s.has_disciplinary_history else 0.0
-    
-    # Composite risk score
+
     risk_score = round(assiduite_score * 0.40 + performance_score * 0.35 + financier_score * 0.15 + historique_score * 0.10, 1)
-    
     return risk_score, {
         "assiduite": round(assiduite_score * 0.40, 1),
         "performance": round(performance_score * 0.35, 1),
         "financier": round(financier_score * 0.15, 1),
-        "historique": round(historique_score * 0.10, 1)
+        "historique": round(historique_score * 0.10, 1),
     }
 
-# API Routes
 
+def risk_level_of(score: float) -> str:
+    if score >= 70.0:
+        return "Élevé"
+    if score >= 40.0:
+        return "Modéré"
+    return "Faible"
+
+
+def student_metrics(db: Session, s: models.Student) -> dict:
+    grades = db.query(models.Grade.score).filter(models.Grade.student_id == s.id).all()
+    avg = round(sum(g[0] for g in grades) / len(grades), 2) if grades else None
+    atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
+    total_absences = sum(1 for a in atts if a.status == "Absent")
+    unjustified = sum(1 for a in atts if a.status == "Absent" and not a.is_justified)
+    att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 0.0
+    dossier = get_dossier(db, s, create=False)
+    payment_status = dossier.status if dossier else "Impayé"
+    risk_score, breakdown = calculate_risk_score(s, avg, unjustified, payment_status, len(atts))
+    return {
+        "avg": avg, "atts": atts, "total_absences": total_absences, "unjustified": unjustified,
+        "att_rate": att_rate, "dossier": dossier, "payment_status": payment_status,
+        "risk_score": risk_score, "breakdown": breakdown, "risk_level": risk_level_of(risk_score),
+    }
+
+
+def phone_allowed_for(db: Session, user: models.User, phone: str) -> bool:
+    """Who may read/clear the simulated SMS inbox of a phone number."""
+    if user.role == ROLE_SUPERADMIN:
+        return phone == SAAS_ADMIN_PHONE
+    if user.phone and phone == user.phone:
+        return True
+    q = db.query(models.Parent).filter(models.Parent.phone == phone, models.Parent.school_id == user.school_id)
+    if user.role == ROLE_PARENT:
+        return q.filter(models.Parent.user_id == user.id).first() is not None
+    if user.role in (ROLE_DIRECTOR, ROLE_ACCOUNTANT):
+        return q.first() is not None
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Director / staff dashboards
+# ---------------------------------------------------------------------------
 @app.get("/api/summary")
-def get_summary(db: Session = Depends(get_db), school_id: Optional[str] = Depends(get_current_tenant_school_id)):
-    """
-    Returns global statistics for the School Director dashboard scoped by tenant
-    """
-    q_students = db.query(models.Student)
-    q_classes = db.query(models.Class)
-    q_teachers = db.query(models.Teacher)
-    q_grades = db.query(models.Grade.score)
-    q_atts = db.query(models.Attendance)
-    q_payments = db.query(models.Payment)
-
-    if school_id:
-        q_students = q_students.filter(models.Student.school_id == school_id)
-        q_classes = q_classes.filter(models.Class.school_id == school_id)
-        q_teachers = q_teachers.filter(models.Teacher.school_id == school_id)
-        q_grades = q_grades.filter(models.Grade.school_id == school_id)
-        q_atts = q_atts.filter(models.Attendance.school_id == school_id)
-        q_payments = q_payments.filter(models.Payment.school_id == school_id)
+def get_summary(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
+    school_id = school_id_of(user)
+    q_students = db.query(models.Student).filter(models.Student.school_id == school_id)
+    q_atts = db.query(models.Attendance).filter(models.Attendance.school_id == school_id)
+    q_payments = db.query(models.Payment).filter(
+        models.Payment.school_id == school_id, models.Payment.status.in_(DOSSIER_STATUSES)
+    )
 
     total_students = q_students.count()
-    total_classes = q_classes.count()
-    total_teachers = q_teachers.count()
-    
-    # 1. Calculate General Average
-    grades = q_grades.all()
-    if grades:
-        general_average = round(sum([g[0] for g in grades]) / len(grades), 2)
-    else:
-        general_average = 10.0
-        
-    # 2. Calculate Overall Attendance Rate
+    total_classes = db.query(models.Class).filter(models.Class.school_id == school_id).count()
+    total_teachers = db.query(models.Teacher).filter(models.Teacher.school_id == school_id).count()
+
+    grades = db.query(models.Grade.score).filter(models.Grade.school_id == school_id).all()
+    general_average = round(sum(g[0] for g in grades) / len(grades), 2) if grades else 0.0
+
     total_atts_cnt = q_atts.count()
     presents = q_atts.filter(models.Attendance.status == "Présent").count()
-    if total_atts_cnt > 0:
-        attendance_rate = round((presents / total_atts_cnt) * 100, 1)
-    else:
-        attendance_rate = 100.0
-        
-    # 3. Calculate Financial Recovery Rate
-    total_expected = total_students * 90000.0
-    payments = q_payments.all()
-    total_collected = sum([
-        p.amount if p.status == "Payé" 
-        else (p.amount / p.total_installments * p.paid_installments) if p.status == "Partiel" 
-        else 0.0 
-        for p in payments
-    ])
-    
-    if total_expected > 0:
-        recovery_rate = round((total_collected / total_expected) * 100, 1)
-    else:
-        recovery_rate = 0.0
+    attendance_rate = round((presents / total_atts_cnt) * 100, 1) if total_atts_cnt else 0.0
 
-    # 4. Payments breakdown
-    wave_count = q_payments.filter(models.Payment.status.in_(["Payé", "Partiel"]), models.Payment.method == "Wave").count()
-    om_count = q_payments.filter(models.Payment.status.in_(["Payé", "Partiel"]), models.Payment.method == "Orange Money").count()
-    cash_count = q_payments.filter(models.Payment.status.in_(["Payé", "Partiel"]), models.Payment.method == "Cash").count()
-    
-    # 5. Historical attendance
+    total_expected = total_students * TUITION_AMOUNT
+    payments = q_payments.all()
+    total_collected = sum(
+        p.amount if p.status == "Payé"
+        else (p.amount / p.total_installments * p.paid_installments) if p.status == "Partiel" and p.total_installments
+        else 0.0
+        for p in payments
+    )
+    recovery_rate = round((total_collected / total_expected) * 100, 1) if total_expected > 0 else 0.0
+
+    paid = q_payments.filter(models.Payment.status.in_(["Payé", "Partiel"]))
     history = []
     today = datetime.date.today()
     for i in range(6, -1, -1):
-        day = today - datetime.timedelta(days=i)
-        day_str = day.isoformat()
-        
+        day_str = (today - datetime.timedelta(days=i)).isoformat()
         day_total = q_atts.filter(models.Attendance.date == day_str).count()
         day_presents = q_atts.filter(models.Attendance.date == day_str, models.Attendance.status == "Présent").count()
-        
-        if day_total > 0:
-            rate = round((day_presents / day_total) * 100, 1)
-        else:
-            if day.weekday() < 5:
-                random.seed(day.day)
-                rate = round(random.uniform(92.0, 97.0), 1)
-            else:
-                rate = 100.0
-                
         history.append({
-            "date": day.strftime("%a %d %b"),
-            "rate": rate
+            "date": (today - datetime.timedelta(days=i)).strftime("%a %d %b"),
+            "rate": round((day_presents / day_total) * 100, 1) if day_total else 0.0,
         })
-        
+
     return {
         "total_students": total_students,
         "total_classes": total_classes,
@@ -246,199 +324,115 @@ def get_summary(db: Session = Depends(get_db), school_id: Optional[str] = Depend
         "total_collected": total_collected,
         "total_expected": total_expected,
         "payments_by_method": {
-            "Wave": wave_count,
-            "Orange Money": om_count,
-            "Espèces": cash_count
+            "Wave": paid.filter(models.Payment.method == "Wave").count(),
+            "Orange Money": paid.filter(models.Payment.method == "Orange Money").count(),
+            "Espèces": paid.filter(models.Payment.method == "Cash").count(),
         },
-        "attendance_history": history
+        "attendance_history": history,
     }
 
-@app.get("/api/classes")
-def get_classes(db: Session = Depends(get_db), school_id: Optional[str] = Depends(get_current_tenant_school_id)):
-    """
-    Returns lists of classes with headcount and average grades scoped by tenant
-    """
-    q_classes = db.query(models.Class)
-    if school_id:
-        q_classes = q_classes.filter(models.Class.school_id == school_id)
 
-    classes = q_classes.all()
+@app.get("/api/classes")
+def get_classes(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(*STAFF_ROLES)),
+):
+    school_id = school_id_of(user)
     results = []
-    
-    for c in classes:
+    for c in db.query(models.Class).filter(models.Class.school_id == school_id).all():
         students_count = db.query(models.Student).filter(models.Student.class_id == c.id).count()
-        
-        # Calculate class average
-        grades = db.query(models.Grade.score).join(models.Student, models.Grade.student_id == models.Student.id).filter(models.Student.class_id == c.id).all()
-        class_avg = round(sum([g[0] for g in grades]) / len(grades), 2) if grades else 10.0
-        
-        # Calculate class attendance
-        atts = db.query(models.Attendance.status).join(models.Student, models.Attendance.student_id == models.Student.id).filter(models.Student.class_id == c.id).all()
-        presents = sum([1 for a in atts if a[0] == "Présent"])
-        class_att_rate = round((presents / len(atts)) * 100, 1) if atts else 100.0
-        
+        grades = db.query(models.Grade.score).join(models.Student, models.Grade.student_id == models.Student.id) \
+            .filter(models.Student.class_id == c.id).all()
+        atts = db.query(models.Attendance.status).join(models.Student, models.Attendance.student_id == models.Student.id) \
+            .filter(models.Student.class_id == c.id).all()
+        presents = sum(1 for a in atts if a[0] == "Présent")
         results.append({
             "id": c.id,
             "name": c.name,
             "level": c.level,
             "room": c.room,
             "headcount": students_count,
-            "average": class_avg,
-            "attendance_rate": class_att_rate
+            "average": round(sum(g[0] for g in grades) / len(grades), 2) if grades else None,
+            "attendance_rate": round((presents / len(atts)) * 100, 1) if atts else 0.0,
         })
-        
     return results
+
 
 @app.get("/api/students")
 def get_students(
     query: Optional[str] = None,
     class_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    school_id: Optional[str] = Depends(get_current_tenant_school_id)
+    user: models.User = Depends(require_roles(*STAFF_ROLES)),
 ):
-    """
-    Returns list of students, optionally filtered by name/matricule or class, scoped by tenant
-    """
-    q = db.query(models.Student).join(models.Class, models.Student.class_id == models.Class.id)
-    if school_id:
-        q = q.filter(models.Student.school_id == school_id)
-    
+    school_id = school_id_of(user)
+    q = db.query(models.Student).join(models.Class, models.Student.class_id == models.Class.id) \
+        .filter(models.Student.school_id == school_id)
     if query:
-        search = f"%{query}%"
+        search = f"%{query[:80]}%"
         q = q.filter(
-            models.Student.first_name.like(search) |
-            models.Student.last_name.like(search) |
-            models.Student.student_number.like(search)
+            models.Student.first_name.like(search)
+            | models.Student.last_name.like(search)
+            | models.Student.student_number.like(search)
         )
-        
     if class_id:
         q = q.filter(models.Student.class_id == class_id)
-        
-    students = q.order_by(models.Student.last_name.asc()).all()
-    
+
     results = []
-    for s in students:
-        # Calculate individual average
-        grades = db.query(models.Grade.score).filter(models.Grade.student_id == s.id).all()
-        avg = round(sum([g[0] for g in grades]) / len(grades), 2) if grades else None
-        
-        # Calculate individual attendance rate and unjustified absences count
-        atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
-        total_absences = sum([1 for a in atts if a.status == "Absent"])
-        unjustified_absences = sum([1 for a in atts if a.status == "Absent" and not a.is_justified])
-        att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 100.0
-        
-        # Get payment status
-        payment = db.query(models.Payment).filter(models.Payment.student_id == s.id).first()
-        payment_status = payment.status if payment else "Impayé"
-        
-        # Calculate AI Risk Score via helper
-        risk_score, breakdown = calculate_risk_score(s, avg, unjustified_absences, payment_status, len(atts))
-            
-        risk_level = "Faible"
-        if risk_score >= 70.0:
-            risk_level = "Élevé"
-        elif risk_score >= 40.0:
-            risk_level = "Modéré"
-            
+    for s in q.order_by(models.Student.last_name.asc()).all():
+        m = student_metrics(db, s)
         results.append({
             "id": s.id,
             "first_name": s.first_name,
             "last_name": s.last_name,
             "name": f"{s.first_name} {s.last_name}",
             "student_number": s.student_number,
-            "class_name": s.school_class.name,
+            "class_name": s.school_class.name if s.school_class else "",
             "class_id": s.class_id,
-            "average": avg,
-            "attendance_rate": att_rate,
-            "absences": total_absences,
-            "unjustified_absences": unjustified_absences,
-            "payment_status": payment_status,
-            "risk_score": risk_score,
-            "risk_level": risk_level,
-            "parent_phone": s.parent.phone if s.parent else "771234567",
-            "parent_name": s.parent.name if s.parent else "Parent"
+            "average": m["avg"],
+            "attendance_rate": m["att_rate"],
+            "absences": m["total_absences"],
+            "unjustified_absences": m["unjustified"],
+            "payment_status": m["payment_status"],
+            "risk_score": m["risk_score"],
+            "risk_level": m["risk_level"],
+            "parent_phone": s.parent.phone if s.parent else None,
+            "parent_name": s.parent.name if s.parent else None,
         })
-        
     return results
 
+
+@app.get("/api/me/students")
+def get_my_students(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_PARENT, ROLE_STUDENT)),
+):
+    """Children linked to a parent account, or the student linked to a student account."""
+    q = db.query(models.Student).filter(models.Student.school_id == school_id_of(user))
+    if user.role == ROLE_PARENT:
+        q = q.join(models.Parent, models.Student.parent_id == models.Parent.id).filter(models.Parent.user_id == user.id)
+    else:
+        q = q.filter(models.Student.user_id == user.id)
+    return [
+        {"id": s.id, "name": f"{s.first_name} {s.last_name}", "class_name": s.school_class.name if s.school_class else ""}
+        for s in q.all()
+    ]
+
+
 @app.get("/api/students/{student_id}")
-def get_student_detail(student_id: int, db: Session = Depends(get_db)):
-    """
-    Returns full profile details of a student including grades, attendance and payment details
-    """
-    student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
-        
-    # Get grades
-    grades = db.query(models.Grade).filter(models.Grade.student_id == student_id).order_by(models.Grade.date.desc()).all()
-    grades_list = [
-        {
-            "id": g.id,
-            "subject": g.subject,
-            "score": g.score,
-            "coefficient": g.coefficient,
-            "date": g.date,
-            "term": g.term,
-            "comment": g.comment
-        }
-        for g in grades
-    ]
-    
-    # Calculate average
-    avg = round(sum([g.score for g in grades]) / len(grades), 2) if grades else None
-    
-    # Get attendances
-    atts = db.query(models.Attendance).filter(models.Attendance.student_id == student_id).order_by(models.Attendance.date.desc()).all()
-    atts_list = [
-        {
-            "id": a.id,
-            "date": a.date,
-            "status": a.status,
-            "reason": a.reason,
-            "is_justified": a.is_justified,
-            "justification_status": a.justification_status,
-            "justification_text": a.justification_text
-        }
-        for a in atts
-    ]
-    
-    # Calculate absences
-    absences = sum([1 for a in atts if a.status == "Absent"])
-    unjustified_absences = sum([1 for a in atts if a.status == "Absent" and not a.is_justified])
-    att_rate = round(((len(atts) - absences) / len(atts)) * 100, 1) if atts else 100.0
-    
-    # Get payment info
-    payment = db.query(models.Payment).filter(models.Payment.student_id == student_id).first()
-    payment_info = {
-        "status": payment.status if payment else "Impayé",
-        "amount": payment.amount if payment else 90000.0,
-        "date": payment.date if payment else None,
-        "method": payment.method if payment else None,
-        "reference": payment.reference if payment else None,
-        "total_installments": payment.total_installments if payment else 1,
-        "paid_installments": payment.paid_installments if payment else 0
-    }
-    
-    # Get parent info
+def get_student_detail(
+    student_id: int,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(*ALL_SCHOOL_ROLES)),
+):
+    student = get_accessible_student(db, student_id, user)
+    m = student_metrics(db, student)
+
+    grades = db.query(models.Grade).filter(models.Grade.student_id == student.id).order_by(models.Grade.date.desc()).all()
+    atts = sorted(m["atts"], key=lambda a: a.date or "", reverse=True)
+    dossier = m["dossier"]
     parent = student.parent
-    parent_info = {
-        "id": parent.id if parent else None,
-        "name": parent.name if parent else "Non renseigné",
-        "phone": parent.phone if parent else "Non renseigné",
-        "email": parent.email if parent else "Non renseigné"
-    }
-    
-    # AI Risk Score via helper
-    risk_score, risk_breakdown = calculate_risk_score(student, avg, unjustified_absences, payment_info["status"], len(atts))
-    
-    risk_level = "Faible"
-    if risk_score >= 70.0:
-        risk_level = "Élevé"
-    elif risk_score >= 40.0:
-        risk_level = "Modéré"
-        
+
     return {
         "id": student.id,
         "first_name": student.first_name,
@@ -447,393 +441,345 @@ def get_student_detail(student_id: int, db: Session = Depends(get_db)):
         "student_number": student.student_number,
         "birth_date": student.birth_date,
         "class_id": student.class_id,
-        "class_name": student.school_class.name,
+        "class_name": student.school_class.name if student.school_class else "",
         "photo_url": student.photo_url,
-        "parent": parent_info,
-        "average": avg,
-        "attendance_rate": att_rate,
-        "absences_count": absences,
-        "unjustified_absences_count": unjustified_absences,
-        "grades": grades_list,
-        "attendances": atts_list,
-        "payment": payment_info,
-        "risk_score": risk_score,
-        "risk_level": risk_level,
-        "risk_breakdown": risk_breakdown,
+        "parent": {
+            "id": parent.id if parent else None,
+            "name": parent.name if parent else "Non renseigné",
+            "phone": parent.phone if parent else "Non renseigné",
+            "email": parent.email if parent else "Non renseigné",
+        },
+        "average": m["avg"],
+        "attendance_rate": m["att_rate"],
+        "absences_count": m["total_absences"],
+        "unjustified_absences_count": m["unjustified"],
+        "grades": [
+            {"id": g.id, "subject": g.subject, "score": g.score, "coefficient": g.coefficient,
+             "date": g.date, "term": g.term, "comment": g.comment}
+            for g in grades
+        ],
+        "attendances": [
+            {"id": a.id, "date": a.date, "status": a.status, "reason": a.reason, "is_justified": a.is_justified,
+             "justification_status": a.justification_status, "justification_text": a.justification_text}
+            for a in atts
+        ],
+        "payment": {
+            "status": dossier.status if dossier else "Impayé",
+            "amount": dossier.amount if dossier else TUITION_AMOUNT,
+            "date": dossier.date if dossier else None,
+            "method": dossier.method if dossier else None,
+            "reference": dossier.reference if dossier else None,
+            "total_installments": dossier.total_installments if dossier else 1,
+            "paid_installments": dossier.paid_installments if dossier else 0,
+        },
+        "risk_score": m["risk_score"],
+        "risk_level": m["risk_level"],
+        "risk_breakdown": m["breakdown"],
         "has_disciplinary_history": student.has_disciplinary_history,
-        "previous_term_avg": student.previous_term_avg
+        "previous_term_avg": student.previous_term_avg,
     }
 
+
 @app.post("/api/grades")
-def add_grade(payload: GradeCreate, db: Session = Depends(get_db)):
-    """
-    Saves a student grade. Used by teachers.
-    """
-    student = db.query(models.Student).filter(models.Student.id == payload.student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
-        
-    new_grade = models.Grade(
+def add_grade(
+    payload: GradeCreate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_TEACHER)),
+):
+    student = get_accessible_student(db, payload.student_id, user)
+    db.add(models.Grade(
         school_id=student.school_id,
-        student_id=payload.student_id,
+        student_id=student.id,
         subject=payload.subject,
         score=payload.score,
         coefficient=payload.coefficient,
         comment=payload.comment,
         term=payload.term,
-        date=datetime.date.today().isoformat()
-    )
-    db.add(new_grade)
+        date=datetime.date.today().isoformat(),
+    ))
     db.commit()
-    
-    # Trigger an automatic parent notification of grade
-    if student.parent:
-        text = f"INFO EDUCSN: Votre enfant {student.first_name} a reçu une note de {payload.score}/20 en {payload.subject} (Coeff: {payload.coefficient})."
-        add_notification(student.parent.phone, text)
-        
+
+    if student.parent and student.parent.phone:
+        add_notification(student.parent.phone,
+                         f"INFO EDUCSN: Votre enfant {student.first_name} a reçu une note de {payload.score}/20 "
+                         f"en {payload.subject} (Coeff: {payload.coefficient}).")
     return {"status": "success", "message": "Note enregistrée avec succès"}
 
+
 @app.post("/api/attendance")
-def add_attendance(payload: AttendanceCreate, db: Session = Depends(get_db)):
-    """
-    Marks a student present/absent. Used by teachers.
-    """
-    student = db.query(models.Student).filter(models.Student.id == payload.student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
-        
-    # Default to today if date not provided
+def add_attendance(
+    payload: AttendanceCreate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_TEACHER)),
+):
+    student = get_accessible_student(db, payload.student_id, user)
     att_date = payload.date or datetime.date.today().isoformat()
-    
-    # Check if entry already exists for today
+
     existing = db.query(models.Attendance).filter(
-        models.Attendance.student_id == payload.student_id,
-        models.Attendance.date == att_date
+        models.Attendance.student_id == student.id, models.Attendance.date == att_date
     ).first()
-    
     if existing:
         existing.status = payload.status
         existing.reason = payload.reason
     else:
-        new_att = models.Attendance(
-            school_id=student.school_id,
-            student_id=payload.student_id,
-            date=att_date,
-            status=payload.status,
-            reason=payload.reason,
-            term=payload.term
-        )
-        db.add(new_att)
-        
+        db.add(models.Attendance(
+            school_id=student.school_id, student_id=student.id, date=att_date,
+            status=payload.status, reason=payload.reason, term=payload.term,
+        ))
     db.commit()
-    
-    # If the student is absent, trigger parent notification
-    if payload.status == "Absent" and student.parent:
-        text = f"ALERTE ABSENCE EDUCSN: Votre enfant {student.first_name} {student.last_name} a été signalé absent de l'école aujourd'hui ({datetime.date.today().strftime('%d/%m/%Y')})."
-        add_notification(student.parent.phone, text)
-        
+
+    if payload.status == "Absent" and student.parent and student.parent.phone:
+        add_notification(student.parent.phone,
+                         f"ALERTE ABSENCE EDUCSN: Votre enfant {student.first_name} {student.last_name} "
+                         f"a été signalé absent le {att_date}.")
     return {"status": "success", "message": "Présence enregistrée"}
 
+
+# ---------------------------------------------------------------------------
+# Payments (tuition)
+# ---------------------------------------------------------------------------
 @app.post("/api/payments/{student_id}/pay")
-def pay_fees(student_id: int, payload: PaymentRequest, db: Session = Depends(get_db)):
+def pay_fees(
+    student_id: int,
+    payload: PaymentRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_PARENT, ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
     """
-    Simulates payment of tuition fees via Wave / Orange Money
+    Records a Mobile Money payment REQUEST. Nothing is marked as paid here: the
+    transaction stays 'En attente' until the school (or, later, a signed operator
+    webhook) confirms it via POST /api/v1/payments/{reference}/confirm.
     """
-    student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
-        
-    payment = db.query(models.Payment).filter(models.Payment.student_id == student_id).first()
-    if not payment:
-        payment = models.Payment(student_id=student_id, amount=90000.0, status="Impayé", total_installments=1, paid_installments=0)
-        db.add(payment)
-        
-    txn_ref = f"TXN-{payload.method[:2].upper()}-{random.randint(10000000, 99999999)}"
-    
-    # Handle split payments
-    if payment.total_installments > 1:
-        payment.paid_installments = min(payment.paid_installments + 1, payment.total_installments)
-        if payment.paid_installments == payment.total_installments:
-            payment.status = "Payé"
-        else:
-            payment.status = "Partiel"
-    else:
-        payment.status = "Payé"
-        payment.paid_installments = 1
-        payment.total_installments = 1
-        
-    payment.date = datetime.date.today().isoformat()
-    payment.method = payload.method
-    payment.reference = txn_ref
-    
+    student = get_accessible_student(db, student_id, user)
+    if payload.method not in ("Wave", "Orange Money"):
+        raise HTTPException(status_code=400, detail="Moyen de paiement non supporté.")
+
+    ref = new_reference(payload.method)
+    db.add(models.Payment(
+        school_id=student.school_id,
+        student_id=student.id,
+        amount=payload.amount,
+        date=datetime.date.today().isoformat(),
+        status="En attente",
+        method=payload.method,
+        reference=ref,
+    ))
     db.commit()
-    
-    # Notify parent
-    if student.parent:
-        text = f"REÇU PAYÉ EDUCSN: Paiement de {payload.amount:,.0f} FCFA pour la scolarité de {student.first_name} reçu avec succès via {payload.method}. Réf: {txn_ref}."
-        add_notification(student.parent.phone, text)
-        
+
     return {
-        "status": "success",
-        "message": f"Paiement de {payload.amount:,.0f} FCFA enregistré avec succès via {payload.method}",
-        "reference": txn_ref
+        "status": "pending",
+        "message": f"Demande de paiement de {payload.amount:,.0f} FCFA via {payload.method} enregistrée. "
+                   f"Elle sera validée par l'établissement après réception des fonds.",
+        "reference": ref,
     }
 
+
+@app.post("/api/payments/{student_id}/configure-installments")
+def configure_installments(
+    student_id: int,
+    payload: ConfigureInstallmentsRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
+    student = get_accessible_student(db, student_id, user)
+    dossier = get_dossier(db, student, create=True)
+    dossier.total_installments = payload.total_installments
+    dossier.paid_installments = 0
+    dossier.status = "Impayé"
+    dossier.date = None
+    dossier.reference = None
+    dossier.method = None
+    db.commit()
+    return {"status": "success", "message": f"Scolarité configurée en {payload.total_installments} tranches."}
+
+
+@app.post("/api/payments/cash")
+def pay_cash(
+    payload: CashPaymentRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_ACCOUNTANT, ROLE_DIRECTOR)),
+):
+    """Cash received in person at the school counter: recorded immediately by staff."""
+    student = get_accessible_student(db, payload.student_id, user)
+    dossier = get_dossier(db, student, create=True)
+    ref = new_reference("Cash")
+    apply_installment(dossier, "Cash", ref)
+    db.commit()
+
+    if student.parent and student.parent.phone:
+        add_notification(student.parent.phone,
+                         f"REÇU CASH EDUCSN: Paiement de {payload.amount:,.0f} FCFA pour la scolarité de "
+                         f"{student.first_name} enregistré au secrétariat. Réf: {ref}.")
+    return {"status": "success", "message": f"Paiement Cash de {payload.amount:,.0f} FCFA enregistré avec succès.", "reference": ref}
+
+
+# ---------------------------------------------------------------------------
+# Dropout risk & alerts
+# ---------------------------------------------------------------------------
 @app.get("/api/ai/dropout-risk")
-def get_dropout_risk(db: Session = Depends(get_db), school_id: Optional[str] = Depends(get_current_tenant_school_id)):
-    """
-    Calculates dropout risk scores for all students in tenant school and returns high & moderate risk cases.
-    """
-    q_students = db.query(models.Student)
-    if school_id:
-        q_students = q_students.filter(models.Student.school_id == school_id)
-    students = q_students.all()
+def get_dropout_risk(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR)),
+):
     risk_list = []
-    
-    for s in students:
-        # Calculate stats
-        grades = db.query(models.Grade.score).filter(models.Grade.student_id == s.id).all()
-        avg = round(sum([g[0] for g in grades]) / len(grades), 2) if grades else None
-        
-        atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
-        total_absences = sum([1 for a in atts if a.status == "Absent"])
-        unjustified_absences = sum([1 for a in atts if a.status == "Absent" and not a.is_justified])
-        att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 100.0
-        
-        payment = db.query(models.Payment).filter(models.Payment.student_id == s.id).first()
-        payment_status = payment.status if payment else "Impayé"
-        
-        risk_score, breakdown = calculate_risk_score(s, avg, unjustified_absences, payment_status, len(atts))
-            
-        if risk_score >= 40.0:
-            risk_level = "Élevé" if risk_score >= 70.0 else "Modéré"
-            
-            # Determine factors
-            factors = []
-            if avg is not None and avg < 10.0:
-                factors.append(f"Moyenne faible ({avg}/20)")
-            if unjustified_absences > 0:
-                factors.append(f"Absentéisme non justifié ({unjustified_absences} cours)")
-            if payment_status == "Impayé":
-                factors.append("Retard de paiement de scolarité")
-            elif payment_status == "Partiel":
-                factors.append("Scolarité partiellement impayée")
-            if s.has_disciplinary_history:
-                factors.append("Antécédent disciplinaire")
-                
-            risk_list.append({
-                "student_id": s.id,
-                "name": f"{s.first_name} {s.last_name}",
-                "class_name": s.school_class.name,
-                "average": avg,
-                "absences": total_absences,
-                "unjustified_absences": unjustified_absences,
-                "attendance_rate": att_rate,
-                "risk_score": risk_score,
-                "risk_level": risk_level,
-                "factors": ", ".join(factors) if factors else "Facteurs multiples",
-                "parent_phone": s.parent.phone if s.parent else None
-            })
-            
-    # Sort by risk score descending
+    for s in db.query(models.Student).filter(models.Student.school_id == school_id_of(user)).all():
+        m = student_metrics(db, s)
+        if m["risk_score"] < 40.0:
+            continue
+        factors = []
+        if m["avg"] is not None and m["avg"] < 10.0:
+            factors.append(f"Moyenne faible ({m['avg']}/20)")
+        if m["unjustified"] > 0:
+            factors.append(f"Absentéisme non justifié ({m['unjustified']} cours)")
+        if m["payment_status"] == "Impayé":
+            factors.append("Retard de paiement de scolarité")
+        elif m["payment_status"] == "Partiel":
+            factors.append("Scolarité partiellement impayée")
+        if s.has_disciplinary_history:
+            factors.append("Antécédent disciplinaire")
+        risk_list.append({
+            "student_id": s.id,
+            "name": f"{s.first_name} {s.last_name}",
+            "class_name": s.school_class.name if s.school_class else "",
+            "average": m["avg"],
+            "absences": m["total_absences"],
+            "unjustified_absences": m["unjustified"],
+            "attendance_rate": m["att_rate"],
+            "risk_score": m["risk_score"],
+            "risk_level": m["risk_level"],
+            "factors": ", ".join(factors) if factors else "Facteurs multiples",
+            "parent_phone": s.parent.phone if s.parent else None,
+        })
     risk_list.sort(key=lambda x: x["risk_score"], reverse=True)
     return risk_list
 
+
 @app.post("/api/ai/trigger-alert")
-def trigger_alert(payload: AlertRequest, db: Session = Depends(get_db)):
-    """
-    Simulates sending an urgent alert to the parents. Used by the Director.
-    """
-    student = db.query(models.Student).filter(models.Student.id == payload.student_id).first()
-    if not student or not student.parent:
-        raise HTTPException(status_code=404, detail="Élève ou parent non trouvé")
-        
-    # Send custom alert
+def trigger_alert(
+    payload: AlertRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
+    student = get_accessible_student(db, payload.student_id, user)
+    if not student.parent or not student.parent.phone:
+        raise HTTPException(status_code=404, detail="Parent non renseigné pour cet élève.")
     add_notification(student.parent.phone, f"ALERTE DIRECTION EDUCSN: {payload.message}")
-    
     return {"status": "success", "message": f"Alerte urgente envoyée au parent de {student.first_name}."}
 
+
+# ---------------------------------------------------------------------------
+# Simulated SMS inbox
+# ---------------------------------------------------------------------------
+@app.get("/api/notifications/me")
+def get_my_notifications(db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    if user.role == ROLE_SUPERADMIN:
+        return notifications_db.get(SAAS_ADMIN_PHONE, [])
+    return notifications_db.get(user.phone, []) if user.phone else []
+
+
 @app.get("/api/notifications/{phone}")
-def get_notifications(phone: str):
-    """
-    Retrieves the SMS notifications received by the parent's phone number
-    """
+def get_notifications(phone: str, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    if not phone_allowed_for(db, user, phone):
+        raise HTTPException(status_code=403, detail="Accès refusé à cette boîte de notifications.")
     return notifications_db.get(phone, [])
 
+
 @app.post("/api/notifications/{phone}/clear")
-def clear_notifications(phone: str):
-    """
-    Clears notifications for a phone number
-    """
+def clear_notifications(phone: str, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    if not phone_allowed_for(db, user, phone):
+        raise HTTPException(status_code=403, detail="Accès refusé à cette boîte de notifications.")
     notifications_db[phone] = []
     return {"status": "success", "message": "Notifications vidées"}
 
-# --- NEW CCTF v2 ENDPOINTS ---
 
+# ---------------------------------------------------------------------------
+# Absence justifications
+# ---------------------------------------------------------------------------
 @app.post("/api/students/{student_id}/justification")
-def submit_justification(student_id: int, payload: JustificationRequest, db: Session = Depends(get_db)):
-    """
-    Parents submit a justification motif for a specific date's absence
-    """
-    student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
-        
-    # Find the absence attendance record for that date
+def submit_justification(
+    student_id: int,
+    payload: JustificationRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_PARENT)),
+):
+    student = get_accessible_student(db, student_id, user)
     attendance = db.query(models.Attendance).filter(
-        models.Attendance.student_id == student_id,
+        models.Attendance.student_id == student.id,
         models.Attendance.date == payload.date,
-        models.Attendance.status == "Absent"
+        models.Attendance.status == "Absent",
     ).first()
-    
     if not attendance:
-        # If no absence is registered yet, pre-create a justified-pending absence
         attendance = models.Attendance(
-            student_id=student_id,
-            date=payload.date,
-            status="Absent",
-            reason=payload.text,
-            term="Trimestre 1"
+            school_id=student.school_id, student_id=student.id, date=payload.date,
+            status="Absent", reason=payload.text, term="Trimestre 1",
         )
         db.add(attendance)
-        
+
     attendance.justification_text = payload.text
     attendance.justification_status = "Pending"
-    attendance.is_justified = False # Unjustified until Director validates it!
-    
+    attendance.is_justified = False  # until the director validates it
     db.commit()
     return {"status": "success", "message": "Justificatif soumis à l'établissement."}
 
+
 @app.get("/api/director/justifications")
-def get_pending_justifications(db: Session = Depends(get_db)):
-    """
-    Retrieve all pending justifications for the Director console
-    """
-    pending = db.query(models.Attendance).filter(
-        models.Attendance.justification_status == "Pending"
+def get_pending_justifications(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR)),
+):
+    pending = db.query(models.Attendance).join(models.Student, models.Attendance.student_id == models.Student.id).filter(
+        models.Attendance.justification_status == "Pending",
+        models.Student.school_id == school_id_of(user),
     ).all()
-    
-    results = []
-    for a in pending:
-        results.append({
+    return [
+        {
             "attendance_id": a.id,
             "student_id": a.student_id,
             "student_name": f"{a.student.first_name} {a.student.last_name}",
-            "class_name": a.student.school_class.name,
+            "class_name": a.student.school_class.name if a.student.school_class else "",
             "date": a.date,
-            "text": a.justification_text or (f"Absence pour {a.reason}" if a.reason else "Motif d'absence transmis par la famille")
-        })
-    return results
+            "text": a.justification_text or (f"Absence pour {a.reason}" if a.reason else "Motif d'absence transmis par la famille"),
+        }
+        for a in pending
+    ]
+
 
 @app.post("/api/director/justifications/{attendance_id}/validate")
-def validate_justification(attendance_id: int, payload: ValidateJustificationRequest, db: Session = Depends(get_db)):
-    """
-    Director validates (approves or rejects) a justification request
-    """
+def validate_justification(
+    attendance_id: int,
+    payload: ValidateJustificationRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR)),
+):
     attendance = db.query(models.Attendance).filter(models.Attendance.id == attendance_id).first()
-    if not attendance:
+    if not attendance or not attendance.student or str(attendance.student.school_id) != school_id_of(user):
         raise HTTPException(status_code=404, detail="Absence non trouvée")
-        
-    if payload.approved:
-        attendance.justification_status = "Approved"
-        attendance.is_justified = True
-        msg = f"Justificatif validé pour l'absence du {attendance.date}."
-    else:
-        attendance.justification_status = "Rejected"
-        attendance.is_justified = False
-        msg = f"Justificatif rejeté pour l'absence du {attendance.date}."
-        
+
+    attendance.justification_status = "Approved" if payload.approved else "Rejected"
+    attendance.is_justified = payload.approved
     db.commit()
-    
-    # Notify parent
+
     student = attendance.student
-    if student and student.parent:
-        text = f"INFO DIRECTION EDUCSN: Le justificatif d'absence pour {student.first_name} du {attendance.date} a été { 'ACCEPTE' if payload.approved else 'REFUSE' } par la direction."
-        add_notification(student.parent.phone, text)
-        
-    return {"status": "success", "message": msg}
+    if student.parent and student.parent.phone:
+        add_notification(student.parent.phone,
+                         f"INFO DIRECTION EDUCSN: Le justificatif d'absence pour {student.first_name} du {attendance.date} "
+                         f"a été {'ACCEPTÉ' if payload.approved else 'REFUSÉ'} par la direction.")
+    verdict = "validé" if payload.approved else "rejeté"
+    return {"status": "success", "message": f"Justificatif {verdict} pour l'absence du {attendance.date}."}
 
-@app.post("/api/payments/{student_id}/configure-installments")
-def configure_installments(student_id: int, payload: ConfigureInstallmentsRequest, db: Session = Depends(get_db)):
-    """
-    Director configures payment splitting (e.g. 2 or 3 tranches) for an pupil
-    """
-    payment = db.query(models.Payment).filter(models.Payment.student_id == student_id).first()
-    if not payment:
-        payment = models.Payment(
-            student_id=student_id,
-            amount=90000.0,
-            status="Impayé"
-        )
-        db.add(payment)
-        
-    payment.total_installments = payload.total_installments
-    payment.paid_installments = 0
-    payment.status = "Impayé"
-    payment.date = None
-    payment.reference = None
-    payment.method = None
-    
-    db.commit()
-    return {
-        "status": "success", 
-        "message": f"Scolarité configurée en {payload.total_installments} tranches."
-    }
 
-@app.post("/api/payments/cash")
-def pay_cash(payload: CashPaymentRequest, db: Session = Depends(get_db)):
-    """
-    Comptable manual cash payments registration
-    """
-    student = db.query(models.Student).filter(models.Student.id == payload.student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
-        
-    payment = db.query(models.Payment).filter(models.Payment.student_id == payload.student_id).first()
-    if not payment:
-        payment = models.Payment(
-            student_id=payload.student_id,
-            amount=90000.0,
-            status="Impayé",
-            total_installments=1,
-            paid_installments=0
-        )
-        db.add(payment)
-        
-    txn_ref = f"TXN-CS-{random.randint(100000, 999999)}"
-    
-    if payment.total_installments > 1:
-        payment.paid_installments = min(payment.paid_installments + 1, payment.total_installments)
-        if payment.paid_installments == payment.total_installments:
-            payment.status = "Payé"
-        else:
-            payment.status = "Partiel"
-    else:
-        payment.status = "Payé"
-        payment.paid_installments = 1
-        
-    payment.date = datetime.date.today().isoformat()
-    payment.method = "Cash"
-    payment.reference = txn_ref
-    
-    db.commit()
-    
-    # Notify parent
-    if student.parent:
-        text = f"REÇU CASH EDUCSN: Paiement de {payload.amount:,.0f} FCFA pour la scolarité de {student.first_name} enregistré en espèces au secrétariat. Réf: {txn_ref}."
-        add_notification(student.parent.phone, text)
-        
-    return {
-        "status": "success",
-        "message": f"Paiement Cash de {payload.amount:,.0f} FCFA enregistré avec succès.",
-        "reference": txn_ref
-    }
+# ---------------------------------------------------------------------------
+# Timetable / homework (static content for now, but authenticated & scoped)
+# ---------------------------------------------------------------------------
+def _check_class(db: Session, class_id: int, user: models.User):
+    c = db.query(models.Class).filter(models.Class.id == class_id, models.Class.school_id == school_id_of(user)).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Classe non trouvée.")
+
 
 @app.get("/api/timetable/{class_id}")
-def get_timetable(class_id: int):
-    """
-    Returns weekly school timetable for the student class
-    """
+def get_timetable(class_id: int, db: Session = Depends(get_db), user: models.User = Depends(require_roles(*ALL_SCHOOL_ROLES))):
+    _check_class(db, class_id, user)
     return [
         {"day": "Lundi", "hours": "08h - 10h", "subject": "Mathématiques", "room": "Salle B1"},
         {"day": "Lundi", "hours": "10h - 12h", "subject": "Français", "room": "Salle B1"},
@@ -843,38 +789,135 @@ def get_timetable(class_id: int):
         {"day": "Jeudi", "hours": "08h - 10h", "subject": "Français", "room": "Salle B1"},
         {"day": "Jeudi", "hours": "10h - 12h", "subject": "Mathématiques", "room": "Salle B1"},
         {"day": "Vendredi", "hours": "08h - 10h", "subject": "Anglais", "room": "Salle B1"},
-        {"day": "Vendredi", "hours": "10h - 12h", "subject": "Éducation Physique et Sportive", "room": "Terrain Sport"}
+        {"day": "Vendredi", "hours": "10h - 12h", "subject": "Éducation Physique et Sportive", "room": "Terrain Sport"},
     ]
 
+
 @app.get("/api/homework/{class_id}")
-def get_homework(class_id: int):
-    """
-    Returns upcoming homework assignments for the class
-    """
+def get_homework(class_id: int, db: Session = Depends(get_db), user: models.User = Depends(require_roles(*ALL_SCHOOL_ROLES))):
+    _check_class(db, class_id, user)
     return [
         {"subject": "Mathématiques", "due_date": "Demain", "description": "Exercices 4 et 5 page 120 sur le calcul littéral.", "status": "À faire"},
         {"subject": "Français", "due_date": "Dans 3 jours", "description": "Lecture des chapitres 3 et 4 du roman 'Une si longue lettre'.", "status": "À faire"},
-        {"subject": "Histoire-Géographie", "due_date": "La semaine prochaine", "description": "Réviser la leçon sur la géographie du Sénégal pour le contrôle.", "status": "En cours"}
+        {"subject": "Histoire-Géographie", "due_date": "La semaine prochaine", "description": "Réviser la leçon sur la géographie du Sénégal pour le contrôle.", "status": "En cours"},
     ]
 
 
+# ---------------------------------------------------------------------------
+# SaaS super-admin console
+# ---------------------------------------------------------------------------
+@app.get("/api/saas/schools")
+def get_saas_schools(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_SUPERADMIN))):
+    results = []
+    for s in db.query(models.School).all():
+        director = db.query(models.User).filter(models.User.school_id == s.id, models.User.role == ROLE_DIRECTOR).first()
+        results.append({
+            "id": str(s.id),
+            "name": s.name,
+            "slug": s.slug,
+            "phone": s.phone or "",
+            "address": s.address or "",
+            "director_name": director.full_name if director else "",
+            "director_email": director.email if director else "",
+            "director_phone": (director.phone if director and director.phone else s.phone) or "",
+            "plan": s.subscription_plan or "basic",
+            "status": s.subscription_status or "Active",
+            "last_payment_ref": s.last_payment_ref,
+            "student_count": db.query(models.Student).filter(models.Student.school_id == s.id).count(),
+            "student_limit": s.student_limit or 200,
+            "created_at": s.created_at or "",
+        })
+    return results
 
-@app.post("/api/sync")
-def trigger_sync(db: Session = Depends(get_db)):
-    """
-    Forces database recreate and seeding for demo resetting
-    """
-    try:
-        from seed_educsn import seed_db
-        seed_db()
-        # Reset memory notifications
-        notifications_db.clear()
-        
-        # Populate initial test messages for custom parents
-        add_notification("776543210", "BIENVENUE SUR EDUCSN: Suivez la scolarité de Moussa Diop au Collège Sacré-Cœur en temps réel.")
-        add_notification("781234567", "BIENVENUE SUR EDUCSN: Suivez la scolarité de Mariama Sow au Collège Sacré-Cœur en temps réel.")
-        add_notification("775551234", "BIENVENUE SUR EDUCSN: Suivez la scolarité de Awa Gaye au Collège Sacré-Cœur en temps réel.")
-        
-        return {"status": "success", "message": "Base de données EDUCSN réinitialisée et re-peuplée avec succès !"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/saas/schools/{school_id}/update-status")
+def update_saas_school_status(
+    school_id: str,
+    payload: SchoolStatusUpdateRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_SUPERADMIN)),
+):
+    """Super-admin activates a school after checking the payment on the merchant account."""
+    school = db.query(models.School).filter(models.School.id == school_id).first()
+    if not school:
+        raise HTTPException(status_code=404, detail="Établissement non trouvé")
+
+    school.subscription_status = payload.status
+    if payload.plan:
+        school.subscription_plan = payload.plan
+        school.student_limit = auth_routes.PLAN_LIMITS[payload.plan]
+    if payload.status == "Active":
+        school.subscription_expires_at = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+    db.commit()
+
+    director = db.query(models.User).filter(models.User.school_id == school.id, models.User.role == ROLE_DIRECTOR).first()
+    if director and director.phone:
+        add_notification(director.phone,
+                         f"NOTIFICATION SAAS EDUCSN: Le statut de votre établissement {school.name} a été mis à jour : "
+                         f"{payload.status} (Forfait : {school.subscription_plan.upper()}).")
+    return {"status": "success", "message": f"Statut de l'établissement {school.name} mis à jour : {payload.status}"}
+
+
+# ---------------------------------------------------------------------------
+# Bulk student import (tenant taken from the token, never from the URL)
+# ---------------------------------------------------------------------------
+@app.post("/api/students/import")
+def import_students_batch(
+    payload: StudentImportRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR)),
+):
+    school = user.school
+    existing_count = db.query(models.Student).filter(models.Student.school_id == school.id).count()
+    limit = school.student_limit or 0
+    if limit and existing_count + len(payload.students) > limit:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Limite du forfait atteinte : {existing_count} élèves inscrits, {len(payload.students)} à importer, "
+                   f"maximum {limit}. Passez à un forfait supérieur.",
+        )
+
+    created_students = []
+    year = datetime.date.today().year
+    for idx, item in enumerate(payload.students, start=1):
+        c = db.query(models.Class).filter(models.Class.school_id == school.id, models.Class.name == item.class_name).first()
+        if not c:
+            c = models.Class(school_id=school.id, name=item.class_name, level=item.class_name.split()[0], room="Salle 01")
+            db.add(c)
+            db.flush()
+
+        parent = None
+        if item.parent_phone:
+            parent = db.query(models.Parent).filter(
+                models.Parent.school_id == school.id, models.Parent.phone == item.parent_phone
+            ).first()
+        if not parent:
+            parent = models.Parent(
+                school_id=school.id,
+                name=item.parent_name or f"Parent {item.last_name}",
+                phone=item.parent_phone,
+                email=None,
+            )
+            db.add(parent)
+            db.flush()
+
+        db.add(models.Student(
+            school_id=school.id,
+            first_name=item.first_name,
+            last_name=item.last_name,
+            student_number=f"SC-{year}-{existing_count + idx:04d}-{secrets.token_hex(2).upper()}",
+            birth_date=item.birth_date,
+            class_id=c.id,
+            parent_id=parent.id,
+            has_disciplinary_history=False,
+            previous_term_avg=None,
+        ))
+        created_students.append(f"{item.first_name} {item.last_name} ({item.class_name})")
+
+    db.commit()
+    return {
+        "status": "success",
+        "message": f"{len(created_students)} élève(s) importé(s) avec succès dans les classes !",
+        "imported_count": len(created_students),
+        "students": created_students,
+    }

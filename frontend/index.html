@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EDUCSN - Toute la gestion scolaire, un clic à la fois</title>
-    <link rel="stylesheet" href="style.css?v=13.0.0">
+    <link rel="stylesheet" href="style.css?v=19.0.0">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
     <!-- Chart.js for beautiful graphs -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Font Awesome for modern icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -20,7 +20,7 @@
         <div class="sync-overlay-content">
             <div class="loader"></div>
             <h3>Réinitialisation des données...</h3>
-            <p>Restauration des 118 élèves du Collège Sacré-Cœur et effacement de l'historique des démos...</p>
+            <p>Réinitialisation des données et restauration du tableau de bord à zéro...</p>
         </div>
     </div>
 
@@ -63,6 +63,15 @@
                     <li>
                         <a href="#" class="nav-item" data-view="bulletin-generator">
                             <span class="nav-icon"><i class="fa-solid fa-scroll"></i></span> Bulletin Officiel Sénégal
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- SaaS Super Admin Menu (role 'superadmin' only) -->
+                <ul class="nav-menu" id="menu-superadmin" style="display:none;">
+                    <li>
+                        <a href="#" class="nav-item" data-view="super-admin-portal">
+                            <span class="nav-icon"><i class="fa-solid fa-crown" style="color:#d97706;"></i></span> Console SaaS Admin
                         </a>
                     </li>
                 </ul>
@@ -131,10 +140,9 @@
                 <div class="help-step-badge">Étape 1 du pitch</div>
             </div>
 
-            <!-- Demo Reset Button -->
             <div class="sidebar-footer">
-                <button id="api-sync-btn" class="sync-action-btn">
-                    <span><i class="fa-solid fa-rotate"></i></span> Reset Démo (Seed)
+                <button id="header-logout-btn" class="sync-action-btn" style="display:none;">
+                    <span><i class="fa-solid fa-right-from-bracket"></i></span> Se déconnecter
                 </button>
             </div>
         </aside>
@@ -143,24 +151,15 @@
         <div class="main-layout">
             <!-- Top Header -->
             <header class="app-header">
-                <!-- Role Selector for Hackathon Demo -->
-                <div class="role-selector-container">
-                    <span class="role-selector-label">Rôle Démo :</span>
-                    <div class="role-buttons">
-                        <button class="role-btn active" data-role="director"><i class="fa-solid fa-user-tie"></i> Directeur</button>
-                        <button class="role-btn" data-role="comptable"><i class="fa-solid fa-cash-register"></i> Comptable</button>
-                        <button class="role-btn" data-role="teacher"><i class="fa-solid fa-chalkboard-user"></i> Enseignant</button>
-                        <button class="role-btn" data-role="parent"><i class="fa-solid fa-people-roof"></i> Parent</button>
-                        <button class="role-btn" data-role="student"><i class="fa-solid fa-graduation-cap"></i> Élève</button>
-                    </div>
-                </div>
-                
+                <!-- The role is defined by the authenticated account (no client-side role switcher) -->
+                <div></div>
+
                 <div class="header-actions">
                     <!-- School Logo / Name -->
                     <div class="school-badge" id="school-badge-container">
                         <img id="school-logo-img" src="" alt="Logo" style="display:none; width:22px; height:22px; border-radius:50%; object-fit:cover;">
                         <span class="school-logo-circle" id="school-logo-icon"><i class="fa-solid fa-school"></i></span>
-                        <span class="school-name-text" id="school-name-text">Collège Sacré-Cœur</span>
+                        <span class="school-name-text" id="school-name-text">Mon Établissement</span>
                     </div>
 
                     <button class="table-action-btn" id="go-to-landing-btn" style="background:#15803d; color:white; border:none; font-weight:700; padding:10px 18px; border-radius:10px; cursor:pointer; font-size:14px; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(21,128,61,0.25);">
@@ -169,11 +168,7 @@
 
                     <!-- Selected child for Parent Role -->
                     <div class="child-selector-container" id="header-child-selector" style="display: none;">
-                        <select id="child-select-dropdown" class="child-dropdown">
-                            <option value="1">Moussa Diop (3ème A)</option>
-                            <option value="2">Mariama Sow (4ème A)</option>
-                            <option value="3">Awa Gaye (6ème A)</option>
-                        </select>
+                        <select id="child-select-dropdown" class="child-dropdown" aria-label="Choisir l'enfant"></select>
                     </div>
 
                     <!-- Theme toggle -->
@@ -224,6 +219,6 @@
     </nav>
 
     <!-- Main JS Application code -->
-    <script type="module" src="app.js?v=13.0.0"></script>
+    <script type="module" src="app.js?v=9999"></script>
 </body>
 </html>

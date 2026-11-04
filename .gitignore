@@ -21,3 +21,13 @@ env/
 # Node / Build files
 node_modules/
 .vercel
+
+# Secrets & local runtime files (never commit)
+.env
+*.env
+!.env.example
+certs/
+*.pem
+*.key
+*.log
+*.pid

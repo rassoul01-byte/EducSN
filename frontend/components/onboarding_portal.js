@@ -1,4 +1,4 @@
-import { API_BASE_URL, initiateMobileMoneyPayment } from '../api.js';
+import { API_BASE_URL, initiateMobileMoneyPayment, apiFetch } from '../api.js';
 
 export function renderOnboardingPortal(container, onComplete) {
     let currentStep = 1;
@@ -364,21 +364,10 @@ export function renderOnboardingPortal(container, onComplete) {
 
                 try {
                     const planPrice = getPlanPrice(selectedPlan);
+                    const payPhoneInput = document.getElementById('reg-pay-phone');
+                    const payPhone = payPhoneInput ? payPhoneInput.value : '';
 
-                    // 1. Process Mobile Money SaaS Subscription Payment if paid plan
-                    let payRes = null;
-                    if (planPrice > 0) {
-                        const payPhone = document.getElementById('reg-pay-phone').value;
-                        payRes = await initiateMobileMoneyPayment({
-                            payment_type: 'saas_subscription',
-                            amount: planPrice,
-                            method: selectedMethod,
-                            phone_number: payPhone,
-                            plan_name: selectedPlan
-                        });
-                    }
-
-                    // 2. Register School & Director
+                    // 1. Register School & Director FIRST (so a failed registration never costs a payment)
                     const payload = {
                         school_name: formData.school_name,
                         slug: formData.slug || undefined,
@@ -392,7 +381,7 @@ export function renderOnboardingPortal(container, onComplete) {
                         subscription_plan: selectedPlan
                     };
 
-                    const res = await fetch(`${API_BASE_URL}/v1/auth/register-school`, {
+                    const res = await apiFetch(`${API_BASE_URL}/v1/auth/register-school`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
@@ -400,13 +389,34 @@ export function renderOnboardingPortal(container, onComplete) {
 
                     if (res.ok) {
                         const data = await res.json();
+                        localStorage.setItem('educsn_token', data.access_token);
+
+                        // 2. Paid plan: create a PENDING payment request. The school is activated
+                        //    by EducSN only once the money is verified on the merchant account.
+                        if (planPrice > 0) {
+                            try {
+                                const payRes = await initiateMobileMoneyPayment({
+                                    payment_type: 'saas_subscription',
+                                    amount: planPrice,
+                                    method: selectedMethod,
+                                    phone_number: payPhone,
+                                    plan_name: selectedPlan
+                                });
+                                alert(payRes.message);
+                            } catch (payErr) {
+                                alert("Établissement créé, mais la demande de paiement a échoué : " + payErr.message + ". Vous pourrez régler depuis votre espace.");
+                            }
+                        }
                         if (window.showToast) {
-                            window.showToast(`Paiement SaaS validé (${selectedMethod}) ! Établissement "${data.school.name}" activé.`);
+                            window.showToast(planPrice > 0
+                                ? `Établissement "${data.school.name}" créé. Activation après vérification du paiement.`
+                                : `Établissement "${data.school.name}" créé et activé.`);
                         }
                         if (onComplete) onComplete(data);
                     } else {
                         const errData = await res.json();
-                        alert(errData.detail || "Erreur lors de l'inscription de l'école.");
+                        const detail = Array.isArray(errData.detail) ? errData.detail.map(d => d.msg).join('\n') : errData.detail;
+                        alert(detail || "Erreur lors de l'inscription de l'école.");
                     }
                 } catch (err) {
                     console.error(err);

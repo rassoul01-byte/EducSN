@@ -1,4 +1,4 @@
-import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL } from '../api.js';
+import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
@@ -35,7 +35,7 @@ export async function renderParentDashboard(container) {
             
             <div class="summary-card">
                 <div class="card-title">Présence en classe</div>
-                <div class="card-value" style="color:${s.attendance_rate < 90 ? 'var(--danger-color)' : 'var(--success-color)'};">
+                <div class="card-value" style="color:${s.absences_count > 0 && s.attendance_rate < 90 ? 'var(--danger-color)' : 'var(--text-primary)'};">
                     ${s.attendance_rate}%
                 </div>
                 <div class="card-trend neutral">${s.absences_count} absence(s)</div>
@@ -121,12 +121,12 @@ export async function renderParentDashboard(container) {
                             <div class="senegal-gov-title">RÉPUBLIQUE DU SÉNÉGAL</div>
                             <div class="senegal-ia-title">IA : DAKAR</div>
                             <div class="senegal-ief-title">IEF : DAKAR PLATEAU</div>
-                            <div class="senegal-school-title">COLLÈGE SACRÉ-CŒUR DE DAKAR</div>
+                            <div class="senegal-school-title">${state.school?.name || 'MON ÉTABLISSEMENT'}</div>
                         </div>
                         <div class="bulletin-header-right">
                             <div class="school-logo-box">
                                 <i class="fa-solid fa-graduation-cap" style="font-size:28px; color:var(--accent-color);"></i>
-                                <div style="font-weight:800; font-size:11px; margin-top:2px;">SACRÉ-CŒUR</div>
+                                <div style="font-weight:800; font-size:11px; margin-top:2px;">ÉTABLISSEMENT</div>
                             </div>
                         </div>
                     </div>
@@ -321,7 +321,7 @@ export async function renderParentDashboard(container) {
 
             payModal.style.display = 'none';
             if (window.showToast) {
-                window.showToast(`Paiement de ${amount.toLocaleString()} FCFA validé via ${selectedMethod} ! Réf: ${res.transaction_reference}`);
+                window.showToast(`Demande de ${amount.toLocaleString()} FCFA envoyée via ${selectedMethod} (Réf: ${res.transaction_reference}). En attente de confirmation par l'école.`);
             } else {
                 alert(res.message);
             }
@@ -375,7 +375,7 @@ export async function renderParentDashboard(container) {
             submitJustifBtn.innerHTML = "Envoi...";
             
             try {
-                const res = await fetch(`${API_BASE_URL}/students/${s.id}/justification`, {
+                const res = await apiFetch(`${API_BASE_URL}/students/${s.id}/justification`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ date, text })
@@ -541,7 +541,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                                 
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">ÉTABLISSEMENT BÉNÉFICIAIRE</label>
-                                    <div style="font-size:13px; font-weight:bold; margin-bottom:12px;">Collège Sacré-Cœur de Dakar</div>
+                                    <div style="font-size:13px; font-weight:bold; margin-bottom:12px;">Mon Établissement</div>
                                 </div>
                                 
                                 <div class="phone-input-group">
@@ -642,11 +642,11 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                 loadingStage.style.display = 'none';
                 const successStage = document.getElementById('phone-app-success-stage');
                 successStage.style.display = 'flex';
-                successStage.querySelector('h3').textContent = "Paiement Effectué !";
-                document.getElementById('success-receipt-p').innerHTML = `Scolarité payée.<br>Réf: <strong>${res.reference}</strong><br>Notification envoyée par SMS.`;
-                
+                successStage.querySelector('h3').textContent = "Demande envoyée";
+                document.getElementById('success-receipt-p').innerHTML = `En attente de confirmation par l'école.<br>Réf: <strong>${res.reference}</strong><br>Vous recevrez un reçu dès validation.`;
+
                 if (window.showToast) {
-                    window.showToast(`Paiement de ${trancheAmount.toLocaleString()} FCFA validé via ${activeMethod} !`);
+                    window.showToast(`Demande de ${trancheAmount.toLocaleString()} FCFA envoyée via ${activeMethod}. En attente de confirmation.`);
                 }
             }, 1800);
             

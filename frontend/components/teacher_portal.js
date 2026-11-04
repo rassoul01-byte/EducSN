@@ -1,7 +1,11 @@
-import { fetchStudents, addAttendance, addGrade } from '../api.js';
+import { fetchStudents, fetchClasses, addAttendance, addGrade } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderTeacherQrCode(container, onScanSuccess) {
+    const classes = await fetchClasses();
+    if (classes.length && !classes.some(c => c.id === state.selectedTeacherClassId)) {
+        state.selectedTeacherClassId = classes[0].id;
+    }
     container.innerHTML = `
         <div class="view-title-container">
             <div>
@@ -11,7 +15,7 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
         </div>
         
         <div class="qr-scanner-card">
-            <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">Établissement : Collège Sacré-Cœur</h3>
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">Établissement : Mon Établissement</h3>
             <p class="qr-scanner-instructions">
                 Pour des raisons de sécurité et de traçabilité, veuillez scanner le QR code affiché dans la salle de classe ou sur la fiche de cours pour charger la liste d'appel.
             </p>
@@ -19,10 +23,9 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
             <div style="margin-bottom:20px;">
                 <label style="font-size:13px; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:8px;">CLASSE À DÉVERROUILLER</label>
                 <select id="teacher-class-select" class="filter-dropdown" style="width:200px; text-align:center;">
-                    <option value="4" ${state.selectedTeacherClassId === 4 ? 'selected' : ''}>3ème A (Salle 202)</option>
-                    <option value="3" ${state.selectedTeacherClassId === 3 ? 'selected' : ''}>4ème A (Salle 201)</option>
-                    <option value="2" ${state.selectedTeacherClassId === 2 ? 'selected' : ''}>5ème A (Salle 102)</option>
-                    <option value="1" ${state.selectedTeacherClassId === 1 ? 'selected' : ''}>6ème A (Salle 101)</option>
+                    ${classes.length === 0 ? '<option value="">Aucune classe</option>' : classes.map(c => `
+                        <option value="${c.id}" ${state.selectedTeacherClassId === c.id ? 'selected' : ''}>${c.name}${c.room ? ` (${c.room})` : ''}</option>
+                    `).join('')}
                 </select>
             </div>
             

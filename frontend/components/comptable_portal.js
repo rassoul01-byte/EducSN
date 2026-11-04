@@ -1,10 +1,9 @@
-import { fetchSummary, fetchStudents, API_BASE_URL } from '../api.js';
+import { fetchSummary, fetchStudents, fetchPendingPayments, confirmPayment, API_BASE_URL, apiFetch } from '../api.js';
 
 export async function renderComptablePortal(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
-    const summary = await fetchSummary();
-    const students = await fetchStudents();
+
+    const [summary, students, pending] = await Promise.all([fetchSummary(), fetchStudents(), fetchPendingPayments()]);
     
     // Filter out students with unpaid or partial payments for reliquats
     const reliquatStudents = students.filter(s => s.payment_status !== 'Payé');
@@ -44,6 +43,42 @@ export async function renderComptablePortal(container) {
                 <div class="card-value" style="color:var(--danger-color);">${(summary.total_expected - summary.total_collected).toLocaleString()} FCFA</div>
                 <div class="card-trend neutral">Reste à recouvrer</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            </div>
+        </div>
+
+        <!-- Mobile Money requests awaiting manual verification -->
+        <div class="profile-section-card" style="margin-bottom:32px;">
+            <div class="section-card-title"><i class="fa-solid fa-hourglass-half"></i> Paiements Mobile Money à confirmer (${pending.length})</div>
+            <p style="font-size:13px; color:var(--text-secondary); margin-bottom:20px; line-height:1.4;">
+                Vérifiez sur le compte marchand Wave / Orange Money que les fonds sont bien arrivés avant de confirmer. Aucune demande n'est comptée comme payée sans votre confirmation.
+            </p>
+            <div style="overflow-x: auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Référence</th><th>Élève</th><th>Montant</th><th>Moyen</th><th>Date</th><th style="text-align:right;">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        ${pending.length === 0 ? `
+                            <tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucune demande en attente.</td></tr>
+                        ` : pending.map(p => `
+                            <tr>
+                                <td><code>${p.reference}</code></td>
+                                <td><strong>${p.student_name}</strong></td>
+                                <td>${Number(p.amount).toLocaleString()} FCFA</td>
+                                <td>${p.method}</td>
+                                <td>${p.date || ''}</td>
+                                <td style="text-align:right; display:flex; gap:8px; justify-content:flex-end;">
+                                    <button class="table-action-btn confirm-payment-btn" data-ref="${p.reference}" data-approved="true" style="color:var(--success-color); border-color:var(--success-color);">
+                                        <i class="fa-solid fa-check"></i> Fonds reçus
+                                    </button>
+                                    <button class="table-action-btn confirm-payment-btn" data-ref="${p.reference}" data-approved="false" style="color:var(--danger-color); border-color:var(--danger-color);">
+                                        <i class="fa-solid fa-xmark"></i> Rejeter
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -129,6 +164,26 @@ export async function renderComptablePortal(container) {
         if (window.showToast) window.showToast("Bilan comptable Excel (.xlsx) téléchargé.");
     });
 
+    // Confirm / reject pending Mobile Money requests
+    container.querySelectorAll('.confirm-payment-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const approved = btn.dataset.approved === 'true';
+            const question = approved
+                ? "Confirmez-vous avoir reçu ces fonds sur le compte marchand ?"
+                : "Rejeter cette demande de paiement ? Le parent sera prévenu.";
+            if (!confirm(question)) return;
+            btn.disabled = true;
+            try {
+                await confirmPayment(btn.dataset.ref, approved);
+                if (window.showToast) window.showToast(approved ? "Paiement confirmé et reçu envoyé au parent." : "Demande rejetée.");
+                renderComptablePortal(container);
+            } catch (e) {
+                alert(e.message);
+                btn.disabled = false;
+            }
+        });
+    });
+
     // Cash Payment submit
     const cashSubmitBtn = document.getElementById('cash-payment-submit-btn');
     cashSubmitBtn.addEventListener('click', async () => {
@@ -147,7 +202,7 @@ export async function renderComptablePortal(container) {
         cashSubmitBtn.innerHTML = "Enregistrement...";
         
         try {
-            const res = await fetch(`${API_BASE_URL}/payments/cash`, {
+            const res = await apiFetch(`${API_BASE_URL}/payments/cash`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ student_id: parseInt(studentId), amount: amount })
@@ -178,7 +233,7 @@ export async function renderComptablePortal(container) {
             try {
                 // Relance SMS is simulated using the Director Alert endpoint
                 const msg = `RAPPEL ÉTABLISSEMENT: Sauf erreur de notre part, les frais de scolarité pour votre enfant ${name} sont toujours impayés ou incomplets. Merci de régulariser la situation via Wave ou au secrétariat.`;
-                const res = await fetch(`${API_BASE_URL}/ai/trigger-alert`, {
+                const res = await apiFetch(`${API_BASE_URL}/ai/trigger-alert`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ student_id: id, message: msg })
