@@ -9,6 +9,7 @@ import { renderOnboardingPortal } from './components/onboarding_portal.js';
 import { renderLoginPortal, renderActivatePortal } from './components/login_portal.js';
 import { renderTeamPortal } from './components/team_portal.js';
 import { renderSmsPortal } from './components/sms_portal.js';
+import { renderDirectorTimetable, renderTeacherSchedule } from './components/timetable_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
 import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment } from './api.js';
 
@@ -34,10 +35,10 @@ const ROLE_LABELS = {
 // Views each space may open. Every API call is also authorized server-side;
 // this only keeps the UI from showing screens the user cannot use.
 const VIEWS_BY_ROLE = {
-    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'comptable-portal', 'director-sms', 'director-ai', 'director-pricing', 'bulletin-generator'],
+    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'director-timetable', 'comptable-portal', 'director-sms', 'director-ai', 'director-pricing', 'bulletin-generator'],
     comptable: ['comptable-portal'],
-    teacher: ['teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
-    parent: ['parent-dashboard', 'parent-payment', 'parent-notifications'],
+    teacher: ['teacher-schedule', 'teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
+    parent: ['parent-dashboard', 'parent-schedule', 'parent-payment', 'parent-notifications'],
     student: ['student-portal'],
     superadmin: ['super-admin-portal']
 };
@@ -209,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (sidebarEl) sidebarEl.style.display = isPublicView ? 'none' : 'flex';
         if (headerEl) headerEl.style.display = isPublicView ? 'none' : 'flex';
-        if (mobileBottomNavEl) mobileBottomNavEl.style.display = isPublicView ? 'none' : 'flex';
+        if (mobileBottomNavEl) mobileBottomNavEl.style.display = isPublicView ? 'none' : ''; // '' lets the CSS hide it on desktop
         if (mainLayoutEl) mainLayoutEl.style.marginLeft = isPublicView ? '0' : 'var(--sidebar-width)';
         if (mainContentEl) mainContentEl.style.padding = isPublicView ? '0' : '24px';
 
@@ -240,6 +241,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     break;
                 case 'director-sms':
                     await renderSmsPortal(mainContainer);
+                    break;
+                case 'director-timetable':
+                    await renderDirectorTimetable(mainContainer);
+                    break;
+                case 'teacher-schedule':
+                    await renderTeacherSchedule(mainContainer);
+                    break;
+                case 'parent-schedule':
+                    await renderStudentPortal(mainContainer);
                     break;
                 case 'director-ai':
                     await renderDetailedAiAlerts(mainContainer);

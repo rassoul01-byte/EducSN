@@ -220,3 +220,27 @@ export async function downloadFile(path, filename) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+// --------------------------------------------------------------------------- //
+// Pedagogy: teaching assignments, timetable, homework
+// --------------------------------------------------------------------------- //
+export const WEEK_DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+
+export const fetchAssignments = () => getJson('/pedagogy/assignments', 'Impossible de charger les affectations.');
+export const createAssignment = (body) => postJson('/pedagogy/assignments', body, "Impossible d'enregistrer l'affectation.");
+export const deleteAssignment = (id) => postJson(`/pedagogy/assignments/${id}/delete`, undefined, "Impossible de retirer l'affectation.");
+
+export const fetchTimetable = (classId) => getJson(`/timetable/${classId}`, "Impossible de charger l'emploi du temps.");
+export const fetchMyTimetable = () => getJson('/timetable/teacher/me', "Impossible de charger votre emploi du temps.");
+export const addTimetableSlot = (classId, body) => postJson(`/timetable/${classId}/slots`, body, "Impossible d'ajouter le créneau.");
+export const deleteTimetableSlot = (id) => postJson(`/timetable/slots/${id}/delete`, undefined, 'Impossible de supprimer le créneau.');
+
+export const fetchHomework = (classId) => getJson(`/homework/${classId}`, 'Impossible de charger les devoirs.');
+export const addHomework = (body) => postJson('/homework', body, "Impossible d'enregistrer le devoir.");
+export const deleteHomework = (id) => postJson(`/homework/${id}/delete`, undefined, 'Impossible de supprimer le devoir.');
+
+export function formatDateFr(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+    const d = new Date(`${iso}T12:00:00`);
+    return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}

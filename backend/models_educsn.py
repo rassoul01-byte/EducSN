@@ -61,6 +61,8 @@ class User(Base):
 
     # Relationships
     school = relationship("School", back_populates="users")
+    # Teachers: classes and subjects they are assigned to (see TeachingAssignment)
+    assignments = relationship("TeachingAssignment", foreign_keys="TeachingAssignment.teacher_user_id")
 
 
 class Class(Base):
@@ -294,3 +296,50 @@ class Notification(Base):
     sms_error = Column(String, nullable=True)
     sms_provider_id = Column(String, nullable=True)
     sms_sent_at = Column(DateTime, nullable=True)
+
+
+class TeachingAssignment(Base):
+    """A teacher teaches a subject in a class. A teacher only sees and grades their classes/subjects."""
+    __tablename__ = "teaching_assignments"
+    __table_args__ = (
+        Index("uq_assignment_class_subject", "class_id", "subject", unique=True),  # one teacher per subject and class
+    )
+    id = Column(Integer, primary_key=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=False, index=True)
+    teacher_user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    class_id = Column(Integer, ForeignKey("classes.id"), nullable=False, index=True)
+    subject = Column(String, nullable=False)
+
+    teacher = relationship("User", foreign_keys=[teacher_user_id], overlaps="assignments")
+    school_class = relationship("Class")
+
+
+class TimetableSlot(Base):
+    """One weekly lesson: day (1 = Monday ... 6 = Saturday), start/end time "HH:MM"."""
+    __tablename__ = "timetable_slots"
+    id = Column(Integer, primary_key=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=False, index=True)
+    class_id = Column(Integer, ForeignKey("classes.id"), nullable=False, index=True)
+    day = Column(Integer, nullable=False)
+    start_time = Column(String, nullable=False)
+    end_time = Column(String, nullable=False)
+    subject = Column(String, nullable=False)
+    room = Column(String, nullable=True)
+    teacher_user_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+
+    teacher = relationship("User", foreign_keys=[teacher_user_id])
+
+
+class Homework(Base):
+    """Homework given to a class (cahier de textes)."""
+    __tablename__ = "homework"
+    id = Column(Integer, primary_key=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=False, index=True)
+    class_id = Column(Integer, ForeignKey("classes.id"), nullable=False, index=True)
+    subject = Column(String, nullable=False)
+    description = Column(String, nullable=False)
+    due_date = Column(String, nullable=False)  # ISO date
+    created_by = Column(String, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+
+    author = relationship("User", foreign_keys=[created_by])

@@ -6,7 +6,9 @@ Rules enforced here:
   * the tenant (school_id) is ALWAYS taken from the authenticated user stored in
     the database, never from a client-supplied header or path parameter;
   * object-level checks (a student, a payment...) verify that the object belongs
-    to the caller's school and, for parents/students, to the caller themselves.
+    to the caller's school and, for parents/students, to the caller themselves;
+  * a teacher only sees the classes they are assigned to (TeachingAssignment) and
+    only grades the subjects they teach there.
 """
 from typing import Optional, Callable
 
@@ -76,9 +78,50 @@ def school_id_of(user: models.User) -> str:
     return str(user.school_id)
 
 
+def subject_key(subject: Optional[str]) -> str:
+    """Comparison key for subject names ("  mathématiques " == "Mathématiques")."""
+    return " ".join((subject or "").split()).casefold()
+
+
+def teacher_class_ids(user: models.User) -> set:
+    """Classes a teacher is assigned to (empty set: the teacher sees no class)."""
+    return {a.class_id for a in user.assignments}
+
+
+def teacher_teaches(user: models.User, class_id: Optional[int], subject: str) -> bool:
+    key = subject_key(subject)
+    return any(a.class_id == class_id and subject_key(a.subject) == key for a in user.assignments)
+
+
+def can_access_class(db: Session, user: models.User, cls: models.Class) -> bool:
+    if user.role == ROLE_SUPERADMIN or str(cls.school_id) != str(user.school_id):
+        return False
+    if user.role in (ROLE_DIRECTOR, ROLE_ACCOUNTANT):
+        return True
+    if user.role == ROLE_TEACHER:
+        return cls.id in teacher_class_ids(user)
+    q = db.query(models.Student.id).filter(models.Student.class_id == cls.id)
+    if user.role == ROLE_PARENT:
+        return q.join(models.Parent, models.Student.parent_id == models.Parent.id) \
+            .filter(models.Parent.user_id == user.id).first() is not None
+    if user.role == ROLE_STUDENT:
+        return q.filter(models.Student.user_id == user.id).first() is not None
+    return False
+
+
+def get_accessible_class(db: Session, class_id: int, user: models.User) -> models.Class:
+    """Returns the class or raises 404 (same answer for 'missing' and 'forbidden')."""
+    cls = db.get(models.Class, class_id)
+    if not cls or not can_access_class(db, user, cls):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classe non trouvée.")
+    return cls
+
+
 def can_access_student(user: models.User, student: models.Student) -> bool:
     if user.role == ROLE_SUPERADMIN or str(student.school_id) != str(user.school_id):
         return False
+    if user.role == ROLE_TEACHER:
+        return student.class_id in teacher_class_ids(user)
     if user.role in STAFF_ROLES:
         return True
     if user.role == ROLE_PARENT:

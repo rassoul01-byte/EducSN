@@ -1,13 +1,12 @@
-"""Grades, attendance, absence justifications, timetable and homework."""
+"""Grades, attendance and absence justifications."""
 import datetime
-
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
 import models_educsn as models
-from deps import require_roles, school_id_of, get_accessible_student, ROLE_DIRECTOR, ROLE_TEACHER, ROLE_PARENT, ALL_SCHOOL_ROLES
+from deps import require_roles, school_id_of, get_accessible_student, teacher_teaches, ROLE_DIRECTOR, ROLE_TEACHER, ROLE_PARENT
 from schemas.school import GradeCreate, AttendanceCreate, JustificationRequest, ValidateJustificationRequest
 from services import audit
 from services.notifications import add_notification, send_after_action
@@ -22,6 +21,8 @@ def add_grade(
     user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_TEACHER)),
 ):
     student = get_accessible_student(db, payload.student_id, user)
+    if user.role == ROLE_TEACHER and not teacher_teaches(user, student.class_id, payload.subject):
+        raise HTTPException(status_code=403, detail="Vous n'enseignez pas cette matière dans cette classe.")
     db.add(models.Grade(
         school_id=student.school_id,
         student_id=student.id,
@@ -155,35 +156,3 @@ def validate_justification(
         db.commit()
     verdict = "validé" if payload.approved else "rejeté"
     return {"status": "success", "message": f"Justificatif {verdict} pour l'absence du {attendance.date}."}
-
-
-def _check_class(db: Session, class_id: int, user: models.User):
-    c = db.query(models.Class).filter(models.Class.id == class_id, models.Class.school_id == school_id_of(user)).first()
-    if not c:
-        raise HTTPException(status_code=404, detail="Classe non trouvée.")
-
-
-@router.get("/api/timetable/{class_id}")
-def get_timetable(class_id: int, db: Session = Depends(get_db), user: models.User = Depends(require_roles(*ALL_SCHOOL_ROLES))):
-    _check_class(db, class_id, user)
-    return [
-        {"day": "Lundi", "hours": "08h - 10h", "subject": "Mathématiques", "room": "Salle B1"},
-        {"day": "Lundi", "hours": "10h - 12h", "subject": "Français", "room": "Salle B1"},
-        {"day": "Mardi", "hours": "08h - 10h", "subject": "Histoire-Géographie", "room": "Salle B1"},
-        {"day": "Mardi", "hours": "10h - 12h", "subject": "Anglais", "room": "Salle B1"},
-        {"day": "Mercredi", "hours": "08h - 12h", "subject": "Sciences de la Vie et de la Terre", "room": "Labo A"},
-        {"day": "Jeudi", "hours": "08h - 10h", "subject": "Français", "room": "Salle B1"},
-        {"day": "Jeudi", "hours": "10h - 12h", "subject": "Mathématiques", "room": "Salle B1"},
-        {"day": "Vendredi", "hours": "08h - 10h", "subject": "Anglais", "room": "Salle B1"},
-        {"day": "Vendredi", "hours": "10h - 12h", "subject": "Éducation Physique et Sportive", "room": "Terrain Sport"},
-    ]
-
-
-@router.get("/api/homework/{class_id}")
-def get_homework(class_id: int, db: Session = Depends(get_db), user: models.User = Depends(require_roles(*ALL_SCHOOL_ROLES))):
-    _check_class(db, class_id, user)
-    return [
-        {"subject": "Mathématiques", "due_date": "Demain", "description": "Exercices 4 et 5 page 120 sur le calcul littéral.", "status": "À faire"},
-        {"subject": "Français", "due_date": "Dans 3 jours", "description": "Lecture des chapitres 3 et 4 du roman 'Une si longue lettre'.", "status": "À faire"},
-        {"subject": "Histoire-Géographie", "due_date": "La semaine prochaine", "description": "Réviser la leçon sur la géographie du Sénégal pour le contrôle.", "status": "En cours"},
-    ]

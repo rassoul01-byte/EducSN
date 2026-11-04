@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 import models_educsn as models
 from deps import (
-    require_roles, school_id_of, get_accessible_student,
+    require_roles, school_id_of, get_accessible_student, teacher_class_ids, ROLE_TEACHER,
     ROLE_DIRECTOR, ROLE_PARENT, ROLE_STUDENT, STAFF_ROLES, ALL_SCHOOL_ROLES,
 )
 from schemas.school import StudentImportRequest
@@ -40,6 +40,8 @@ def get_students(
         )
     if class_id:
         q = q.filter(models.Student.class_id == class_id)
+    if user.role == ROLE_TEACHER:
+        q = q.filter(models.Student.class_id.in_(teacher_class_ids(user) or {-1}))
 
     results = []
     for s in q.order_by(models.Student.last_name.asc()).all():

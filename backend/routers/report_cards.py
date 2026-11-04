@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 import models_educsn as models
 from deps import (
-    require_roles, school_id_of, get_accessible_student, can_access_student,
+    require_roles, get_accessible_student, get_accessible_class, can_access_student,
     ROLE_DIRECTOR, STAFF_ROLES, ALL_SCHOOL_ROLES,
 )
 from services import audit
@@ -53,10 +53,7 @@ def _filename(snapshot: dict) -> str:
 
 
 def _school_class(db: Session, class_id: int, user: models.User) -> models.Class:
-    cls = db.query(models.Class).filter(models.Class.id == class_id, models.Class.school_id == school_id_of(user)).first()
-    if not cls:
-        raise HTTPException(status_code=404, detail="Classe non trouvée.")
-    return cls
+    return get_accessible_class(db, class_id, user)
 
 
 # --------------------------------------------------------------------------- #

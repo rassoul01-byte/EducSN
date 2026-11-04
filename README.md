@@ -90,6 +90,14 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 🗓️ Emploi du temps, devoirs & affectations
+
+* **Affectations** (*Emploi du temps* côté direction) : chaque matière d'une classe est confiée à un enseignant. Un enseignant **ne voit que ses classes** (élèves, appel, classement, bulletins) et **ne note que ses matières** ; sans affectation, il ne voit rien.
+* **Emploi du temps** : créneaux hebdomadaires (jour, heures, matière, salle) ; l'enseignant de la matière est rattaché automatiquement et les chevauchements (même classe ou même enseignant) sont refusés.
+* **Devoirs** (cahier de textes) : l'enseignant publie les devoirs de ses classes ; élèves et parents les voient avec l'emploi du temps de leur classe.
+
+---
+
 ## 📜 Notes & bulletins
 
 * **Saisie** (enseignant) : matière, période (Trimestre 1-3, Semestre 1-2), type d'évaluation (**devoir** ou **composition**) et coefficient.

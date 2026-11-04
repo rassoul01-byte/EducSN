@@ -9,7 +9,10 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 import models_educsn as models
-from deps import require_roles, school_id_of, get_accessible_student, ROLE_DIRECTOR, ROLE_ACCOUNTANT, STAFF_ROLES
+from deps import (
+    require_roles, school_id_of, get_accessible_student, get_accessible_class, teacher_class_ids,
+    ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER, STAFF_ROLES,
+)
 from schemas.school import AlertRequest
 from services.notifications import add_notification, send_after_action
 from services.payments import TX_CONFIRMED, student_account
@@ -34,9 +37,7 @@ def get_class_ranking(
     user: models.User = Depends(require_roles(*STAFF_ROLES)),
 ):
     """Class ranking for a period (weighted averages, ties share the rank)."""
-    cls = db.query(models.Class).filter(models.Class.id == class_id, models.Class.school_id == school_id_of(user)).first()
-    if not cls:
-        raise HTTPException(status_code=404, detail="Classe non trouvée.")
+    cls = get_accessible_class(db, class_id, user)
     if term is not None and term not in TERMS:
         raise HTTPException(status_code=422, detail="Période inconnue.")
     term = term or school_current_term(db, school_id_of(user))
@@ -119,7 +120,10 @@ def get_classes(
     school_id = school_id_of(user)
     term = school_current_term(db, school_id)
     results = []
-    for c in db.query(models.Class).filter(models.Class.school_id == school_id).all():
+    classes = db.query(models.Class).filter(models.Class.school_id == school_id)
+    if user.role == ROLE_TEACHER:
+        classes = classes.filter(models.Class.id.in_(teacher_class_ids(user) or {-1}))
+    for c in classes.order_by(models.Class.name).all():
         students_count = db.query(models.Student).filter(models.Student.class_id == c.id).count()
         averages = [r["average"] for r in class_ranking(db, c.id, term)]
         atts = db.query(models.Attendance.status).join(models.Student, models.Attendance.student_id == models.Student.id) \

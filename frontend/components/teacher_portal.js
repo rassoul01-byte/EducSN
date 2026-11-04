@@ -1,8 +1,4 @@
-import { fetchStudents, fetchClasses, addAttendance, addGrade, escapeHtml, TERMS } from '../api.js';
-
-// Usual subjects (free entry also possible)
-const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', 'Arabe', 'Histoire-Géographie', 'Sciences Physiques',
-    'SVT', 'Philosophie', 'Éducation Civique', 'EPS', 'Informatique', 'Économie'];
+import { fetchStudents, fetchClasses, fetchAssignments, addAttendance, addGrade, escapeHtml, TERMS } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderTeacherQrCode(container, onScanSuccess) {
@@ -17,13 +13,13 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
                 <div class="view-subtitle">Identification rapide de l'enseignant et de sa classe de cours</div>
             </div>
         </div>
-        
+
         <div class="qr-scanner-card">
             <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">Établissement : Mon Établissement</h3>
             <p class="qr-scanner-instructions">
                 Pour des raisons de sécurité et de traçabilité, veuillez scanner le QR code affiché dans la salle de classe ou sur la fiche de cours pour charger la liste d'appel.
             </p>
-            
+
             <div style="margin-bottom:20px;">
                 <label style="font-size:13px; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:8px;">CLASSE À DÉVERROUILLER</label>
                 <select id="teacher-class-select" class="filter-dropdown" style="width:200px; text-align:center;">
@@ -32,7 +28,7 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
                     `).join('')}
                 </select>
             </div>
-            
+
             <div class="qr-code-holder" id="qr-scan-simulator-area">
                 <div class="qr-pulse-ring"></div>
                 <!-- Simulated QR code SVG -->
@@ -42,15 +38,15 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
                     <rect x="5" y="5" width="25" height="25" fill="black" />
                     <rect x="8" y="8" width="19" height="19" fill="white" />
                     <rect x="12" y="12" width="11" height="11" fill="black" />
-                    
+
                     <rect x="70" y="5" width="25" height="25" fill="black" />
                     <rect x="73" y="8" width="19" height="19" fill="white" />
                     <rect x="77" y="12" width="11" height="11" fill="black" />
-                    
+
                     <rect x="5" y="70" width="25" height="25" fill="black" />
                     <rect x="8" y="73" width="19" height="19" fill="white" />
                     <rect x="12" y="77" width="11" height="11" fill="black" />
-                    
+
                     <!-- Random QR bits -->
                     <rect x="40" y="10" width="8" height="8" fill="black" />
                     <rect x="55" y="15" width="6" height="6" fill="black" />
@@ -64,7 +60,7 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
                     <rect x="30" y="80" width="8" height="8" fill="black" />
                 </svg>
             </div>
-            
+
             <button id="qr-scan-btn" class="simulate-scan-btn">
                 📷 Simuler le Scan du QR Code
             </button>
@@ -78,7 +74,7 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
 
     const scanBtn = document.getElementById('qr-scan-btn');
     const qrArea = document.getElementById('qr-scan-simulator-area');
-    
+
     const triggerScan = () => {
         state.isClassQrScanned = true;
         qrArea.style.borderColor = 'var(--success-color)';
@@ -101,11 +97,11 @@ export async function renderTeacherAttendance(container) {
     }
 
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     // Fetch students of the selected class
     const students = await fetchStudents({ class_id: state.selectedTeacherClassId });
     const className = students.length > 0 ? students[0].class_name : "Classe";
-    
+
     // Store attendance state locally
     const attendanceState = {}; // studentId -> { status: 'Présent', reason: '' }
     students.forEach(s => {
@@ -120,7 +116,7 @@ export async function renderTeacherAttendance(container) {
             </div>
             <button id="save-attendance-btn" class="save-section-btn">💾 Enregistrer l'Appel</button>
         </div>
-        
+
         <div class="data-table-card">
             <table class="data-table">
                 <thead>
@@ -158,13 +154,13 @@ export async function renderTeacherAttendance(container) {
         btn.addEventListener('click', (e) => {
             const studentId = parseInt(btn.parentElement.dataset.id);
             const status = btn.dataset.status;
-            
+
             // Toggle active classes
             const row = document.getElementById(`attendance-row-${studentId}`);
             const buttons = btn.parentElement.querySelectorAll('.attendance-btn');
             buttons.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            
+
             // Show/hide reason input based on status
             const reasonInput = document.getElementById(`reason-input-${studentId}`);
             if (status === 'Absent') {
@@ -182,14 +178,14 @@ export async function renderTeacherAttendance(container) {
         const btn = e.target;
         btn.disabled = true;
         btn.innerHTML = '💾 Enregistrement...';
-        
+
         try {
             // Send requests sequentially
             for (const studentId of Object.keys(attendanceState)) {
                 const sId = parseInt(studentId);
                 const status = attendanceState[sId].status;
                 const reason = document.getElementById(`reason-input-${sId}`).value;
-                
+
                 await addAttendance({
                     student_id: sId,
                     status: status,
@@ -197,11 +193,11 @@ export async function renderTeacherAttendance(container) {
                     term: 'Trimestre 1'
                 });
             }
-            
+
             if (window.showToast) {
                 window.showToast("Feuille d'appel enregistrée ! Notifications parent envoyées.");
             }
-            
+
             // Reload view
             renderTeacherAttendance(container);
         } catch (err) {
@@ -220,9 +216,14 @@ export async function renderTeacherGrades(container) {
     }
 
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
-    const students = await fetchStudents({ class_id: state.selectedTeacherClassId });
+
+    const [students, mine] = await Promise.all([
+        fetchStudents({ class_id: state.selectedTeacherClassId }),
+        fetchAssignments()
+    ]);
     const className = students.length > 0 ? students[0].class_name : "Classe";
+    // A teacher only grades the subjects the direction assigned them in this class
+    const subjects = mine.assignments.filter(a => a.class_id === state.selectedTeacherClassId).map(a => a.subject);
 
     container.innerHTML = `
         <div class="view-title-container">
@@ -232,15 +233,15 @@ export async function renderTeacherGrades(container) {
             </div>
             <button id="save-grades-btn" class="save-section-btn">💾 Valider les Notes</button>
         </div>
-        
+
         <div class="class-header-bar" style="flex-wrap:wrap; gap:14px;">
             <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;">
                 <div>
                     <label for="grade-subject" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">MATIÈRE</label>
-                    <input id="grade-subject" list="grade-subject-list" class="filter-dropdown" style="padding:6px 12px; font-size:13px; min-width:200px;" placeholder="Choisir ou saisir une matière" value="${escapeHtml(state.lastGradeSubject || '')}">
-                    <datalist id="grade-subject-list">
-                        ${SUBJECTS.map(sub => `<option value="${sub}"></option>`).join('')}
-                    </datalist>
+                    <select id="grade-subject" class="filter-dropdown" style="padding:6px 12px; font-size:13px; min-width:200px;">
+                        ${subjects.length === 0 ? '<option value="">Aucune matière affectée</option>' : subjects.map(sub =>
+                            `<option value="${sub}" ${sub === state.lastGradeSubject ? 'selected' : ''}>${sub}</option>`).join('')}
+                    </select>
                 </div>
                 <div>
                     <label for="grade-term" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">PÉRIODE</label>
@@ -264,7 +265,7 @@ export async function renderTeacherGrades(container) {
             </div>
             <span style="font-size:12px; color:var(--text-secondary);">Professeur : ${escapeHtml(state.user?.full_name || '')}</span>
         </div>
-        
+
         <div class="data-table-card">
             <table class="data-table">
                 <thead>
@@ -297,16 +298,16 @@ export async function renderTeacherGrades(container) {
     document.getElementById('save-grades-btn').addEventListener('click', async (e) => {
         const btn = e.target;
         let count = 0;
-        
+
         btn.disabled = true;
         btn.innerHTML = 'Saving...';
-        
+
         const subject = document.getElementById('grade-subject').value.trim();
         const term = document.getElementById('grade-term').value;
         const coefficient = parseInt(document.getElementById('grade-coefficient').value, 10);
         const kind = document.getElementById('grade-kind').value;
         if (!subject) {
-            alert('Choisissez la matière avant de valider les notes.');
+            alert("Aucune matière ne vous est affectée dans cette classe. Demandez à la direction de vous l'attribuer.");
             btn.disabled = false;
             btn.innerHTML = '💾 Valider les Notes';
             return;
@@ -320,7 +321,7 @@ export async function renderTeacherGrades(container) {
             for (const s of students) {
                 const gradeInput = document.getElementById(`grade-input-${s.id}`);
                 const commentInput = document.getElementById(`comment-input-${s.id}`);
-                
+
                 if (gradeInput.value !== "") {
                     const score = parseFloat(gradeInput.value);
                     if (score >= 0 && score <= 20) {
@@ -337,14 +338,14 @@ export async function renderTeacherGrades(container) {
                     }
                 }
             }
-            
+
             if (window.showToast) {
                 window.showToast(`${count} note(s) enregistrée(s) avec succès ! parents prévenus.`);
             }
-            
+
             // Reload page to update average details
             renderTeacherGrades(container);
-            
+
         } catch (err) {
             console.error(err);
             btn.disabled = false;
@@ -361,7 +362,7 @@ function renderLockScreen(container, title) {
                 <h1 class="view-title">${title}</h1>
             </div>
         </div>
-        
+
         <div class="qr-scanner-card" style="padding:80px 24px;">
             <div style="font-size:60px; margin-bottom:20px;">🔒</div>
             <h3 style="font-size:20px; font-weight:700; margin-bottom:12px;">Accès Verrouillé</h3>

@@ -135,3 +135,36 @@ class StudentImportItem(BaseModel):
 
 class StudentImportRequest(BaseModel):
     students: List[StudentImportItem] = Field(max_length=2000)
+
+
+# --------------------------------------------------------------------------- #
+# Pedagogy: assignments, timetable, homework
+# --------------------------------------------------------------------------- #
+HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class AssignmentCreate(BaseModel):
+    teacher_user_id: str = Field(min_length=1, max_length=64)
+    class_id: int
+    subject: str = Field(min_length=1, max_length=80)
+
+
+class TimetableSlotCreate(BaseModel):
+    day: int = Field(ge=1, le=6)  # 1 = Monday ... 6 = Saturday
+    start_time: str = Field(pattern=HHMM)
+    end_time: str = Field(pattern=HHMM)
+    subject: str = Field(min_length=1, max_length=80)
+    room: Optional[str] = Field(default=None, max_length=40)
+    teacher_user_id: Optional[str] = Field(default=None, max_length=64)
+
+
+class HomeworkCreate(BaseModel):
+    class_id: int
+    subject: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=3, max_length=1000)
+    due_date: str
+
+    @field_validator("due_date")
+    @classmethod
+    def valid_date(cls, v: str) -> str:
+        return _validate_iso_date(v)
