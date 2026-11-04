@@ -8,34 +8,60 @@ import { renderSuperAdminPortal } from './components/super_admin_portal.js';
 import { renderOnboardingPortal } from './components/onboarding_portal.js';
 import { renderLoginPortal } from './components/login_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
-import { triggerSync, fetchSummary, API_BASE_URL } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents } from './api.js';
+
+// Backend role -> frontend space
+const ROLE_MAP = {
+    director: 'director',
+    accountant: 'comptable',
+    teacher: 'teacher',
+    parent: 'parent',
+    student: 'student',
+    superadmin: 'superadmin'
+};
+
+const ROLE_LABELS = {
+    director: 'Directeur',
+    comptable: 'Comptable / Caissier',
+    teacher: 'Enseignant',
+    parent: "Parent d'élève",
+    student: 'Élève',
+    superadmin: 'Super Admin EducSN'
+};
+
+// Views each space may open. Every API call is also authorized server-side;
+// this only keeps the UI from showing screens the user cannot use.
+const VIEWS_BY_ROLE = {
+    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-ai', 'director-pricing', 'bulletin-generator'],
+    comptable: ['comptable-portal'],
+    teacher: ['teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
+    parent: ['parent-dashboard', 'parent-payment', 'parent-notifications'],
+    student: ['student-portal'],
+    superadmin: ['super-admin-portal']
+};
+const PUBLIC_VIEWS = ['landing', 'login', 'register'];
+
+function readJson(key) {
+    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
+}
 
 // Global App State
 export const state = {
-    role: 'director', // director, teacher, parent, comptable, student
-    view: 'landing', // Default to public SunuEcole-inspired landing page
+    role: null,
+    view: 'landing',
     token: localStorage.getItem('educsn_token') || null,
-    user: JSON.parse(localStorage.getItem('educsn_user') || 'null'),
-    school: (() => {
-        const s = JSON.parse(localStorage.getItem('educsn_school') || 'null');
-        if (s && s.name && (s.name.toLowerCase().includes("sacr") || s.name.toLowerCase().includes("coeur") || s.name.toLowerCase().includes("cœur"))) {
-            localStorage.removeItem('educsn_school');
-            localStorage.removeItem('educsn_user');
-            localStorage.removeItem('educsn_token');
-            return null;
-        }
-        return s;
-    })(),
-    selectedStudentId: null, // For director viewing student details
-    selectedTeacherClassId: 4, // Default to class 3ème A (ID: 4) for teachers
-    selectedParentStudentId: 1, // Default to Moussa Diop (ID: 1) for parent
-    isClassQrScanned: false, // QR Scan simulation state for teachers
+    user: readJson('educsn_user'),
+    school: readJson('educsn_school'),
+    selectedStudentId: null,        // director viewing a student profile
+    selectedTeacherClassId: null,   // set from the school's real classes
+    selectedParentStudentId: null,  // child of the parent / the logged-in student
+    linkedStudents: [],
+    isClassQrScanned: false,
     theme: 'light'
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Purge legacy demo school cache
-    if (!localStorage.getItem('educsn_token')) {
+    if (!state.token) {
         localStorage.removeItem('educsn_school');
         localStorage.removeItem('educsn_user');
         state.school = null;
@@ -43,144 +69,111 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const mainContainer = document.getElementById('main-viewport');
-    const roleButtons = document.querySelectorAll('.role-btn');
     const navItems = document.querySelectorAll('.nav-item');
-    const syncBtn = document.getElementById('api-sync-btn');
-    const syncOverlay = document.getElementById('sync-overlay');
     const themeToggleBtn = document.getElementById('theme-toggle-btn');
     const childSelectDropdown = document.getElementById('child-select-dropdown');
     const headerChildSelector = document.getElementById('header-child-selector');
 
-    // Sidebar navigation menus
     const menus = {
         director: document.getElementById('menu-director'),
         comptable: document.getElementById('menu-comptable'),
         teacher: document.getElementById('menu-teacher'),
         parent: document.getElementById('menu-parent'),
-        student: document.getElementById('menu-student')
+        student: document.getElementById('menu-student'),
+        superadmin: document.getElementById('menu-superadmin')
     };
 
-    // User display details in header
     const userDisplay = {
         name: document.getElementById('user-name-display'),
         role: document.getElementById('user-role-display'),
         avatar: document.getElementById('user-avatar')
     };
 
-    // Presentation instructions depending on role
     const helpCard = {
         text: document.getElementById('help-text'),
         step: document.querySelector('.help-step-badge')
     };
 
-    function setRole(role) {
+    const HELP_TEXTS = {
+        director: "Directeur : suivez les effectifs, l'assiduité, le recouvrement et les alertes de décrochage.",
+        comptable: "Comptable : confirmez les paiements Mobile Money reçus, enregistrez les espèces et relancez les impayés.",
+        teacher: "Enseignant : sélectionnez votre classe, faites l'appel et saisissez les notes.",
+        parent: "Parent : suivez les notes et absences de votre enfant et réglez la scolarité.",
+        student: "Élève : consultez votre emploi du temps, vos devoirs et vos résultats.",
+        superadmin: "Super Admin : activez les établissements après vérification de leur paiement."
+    };
+
+    function isViewAllowed(view) {
+        return PUBLIC_VIEWS.includes(view) || (state.role && VIEWS_BY_ROLE[state.role]?.includes(view));
+    }
+
+    function updateUserHeader() {
+        const name = state.user?.full_name || '';
+        if (userDisplay.name) userDisplay.name.textContent = name;
+        if (userDisplay.role) userDisplay.role.textContent = ROLE_LABELS[state.role] || '';
+        if (userDisplay.avatar) userDisplay.avatar.textContent = name ? name.charAt(0).toUpperCase() : '?';
+    }
+
+    async function loadLinkedStudents() {
+        state.linkedStudents = [];
+        state.selectedParentStudentId = null;
+        if (state.role !== 'parent' && state.role !== 'student') return;
+        try {
+            state.linkedStudents = await fetchMyStudents();
+        } catch (e) {
+            console.error(e);
+        }
+        state.selectedParentStudentId = state.linkedStudents[0]?.id || null;
+
+        if (childSelectDropdown) {
+            childSelectDropdown.innerHTML = state.linkedStudents
+                .map(s => `<option value="${s.id}">${s.name} (${s.class_name})</option>`)
+                .join('');
+        }
+    }
+
+    async function setRole(role) {
         state.role = role;
         state.selectedStudentId = null;
-        
-        // Update active class on role buttons
-        roleButtons.forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.role === role);
-        });
 
-        // Hide all sidebar menus, show active one
         Object.keys(menus).forEach(key => {
-            if (menus[key]) {
-                menus[key].style.display = key === role ? 'block' : 'none';
-            }
+            if (menus[key]) menus[key].style.display = key === role ? 'block' : 'none';
         });
 
-        // Update header details and presentation aids
-        if (role === 'director') {
-            state.view = 'director-dashboard';
-            userDisplay.name.textContent = 'M. Seydina Wade';
-            userDisplay.role.textContent = 'Directeur Principal';
-            userDisplay.avatar.textContent = 'SW';
-            headerChildSelector.style.display = 'none';
-            
-            helpCard.text.textContent = 'Directeur : Suivez les données financières de l\'école (frais de scolarité Wave), le taux d\'assiduité et lancez des alertes grâce à l\'IA prédictive de décrochage.';
-            helpCard.step.textContent = 'Étape 1 : Supervision';
-        } else if (role === 'comptable') {
-            state.view = 'comptable-portal';
-            userDisplay.name.textContent = 'M. Ibrahima Diagne';
-            userDisplay.role.textContent = 'Comptable / Caissier';
-            userDisplay.avatar.textContent = 'ID';
-            headerChildSelector.style.display = 'none';
-            
-            helpCard.text.textContent = 'Comptable : Enregistrez les encaissements en espèces au guichet, suivez les reliquats par élève et relancez les parents par SMS automatique.';
-            helpCard.step.textContent = 'Comptabilité';
-        } else if (role === 'teacher') {
-            state.view = 'teacher-qrcode';
-            userDisplay.name.textContent = 'Mme Aby Faye';
-            userDisplay.role.textContent = 'Professeur de Français';
-            userDisplay.avatar.textContent = 'AF';
-            headerChildSelector.style.display = 'none';
-            
-            helpCard.text.textContent = 'Enseignant : Sélectionnez votre classe, simulez le scan du QR code, puis effectuez l\'appel (présences) ou saisissez les notes.';
-            helpCard.step.textContent = 'Étape 2 : Saisie de terrain';
-        } else if (role === 'parent') {
-            state.view = 'parent-dashboard';
-            // Sync parent name with selected child
-            updateParentHeaderInfo();
-            headerChildSelector.style.display = 'block';
-            
-            helpCard.text.textContent = 'Parent : Suivez en temps réel les notes et absences de votre enfant. Simulez un paiement mobile Wave / Orange Money et consultez la boîte de notifications.';
-            helpCard.step.textContent = 'Étape 3 : Familles';
-        } else if (role === 'student') {
-            state.view = 'student-portal';
-            userDisplay.name.textContent = 'Élève Démo';
-            userDisplay.role.textContent = 'Élève (3ème A)';
-            userDisplay.avatar.textContent = 'EL';
-            headerChildSelector.style.display = 'none';
-            
-            helpCard.text.textContent = 'Élève : Consultez votre emploi du temps, faites vos devoirs dans votre carnet de textes et suivez vos résultats scolaires.';
-            helpCard.step.textContent = 'Espace Élève';
-        }
+        document.querySelectorAll('.mobile-nav-item').forEach(item => {
+            item.style.display = VIEWS_BY_ROLE[role]?.includes(item.dataset.view) ? '' : 'none';
+        });
 
-        // Highlight first item of the new role's menu
-        if (menus[role]) {
-            const activeNav = menus[role].querySelector('.nav-item');
-            if (activeNav) {
-                setActiveNavItem(activeNav);
-                state.view = activeNav.dataset.view;
-            }
+        if (headerChildSelector) {
+            headerChildSelector.style.display = role === 'parent' ? 'block' : 'none';
         }
+        if (helpCard.text) helpCard.text.textContent = HELP_TEXTS[role] || '';
+        if (helpCard.step) helpCard.step.textContent = ROLE_LABELS[role] || '';
+        updateUserHeader();
+
+        await loadLinkedStudents();
+
+        state.view = VIEWS_BY_ROLE[role]?.[0] || 'landing';
+        const activeNav = menus[role]?.querySelector('.nav-item');
+        if (activeNav) setActiveNavItem(activeNav);
 
         render();
         updateGlobalBadges();
     }
 
-    function updateParentHeaderInfo() {
-        if (state.selectedParentStudentId == 1) {
-            userDisplay.name.textContent = 'Parent d\'Élève';
-            userDisplay.role.textContent = 'Parent d\'élève (3ème A)';
-            userDisplay.avatar.textContent = 'PA';
-        } else if (state.selectedParentStudentId == 2) {
-            userDisplay.name.textContent = 'Parent d\'Élève';
-            userDisplay.role.textContent = 'Parent d\'élève (4ème A)';
-            userDisplay.avatar.textContent = 'PA';
-        } else if (state.selectedParentStudentId == 3) {
-            userDisplay.name.textContent = 'Parent d\'Élève';
-            userDisplay.role.textContent = 'Parent d\'élève (6ème A)';
-            userDisplay.avatar.textContent = 'PA';
-        }
-    }
-
     function setView(view, extraId = null) {
+        if (!isViewAllowed(view)) {
+            view = state.role ? VIEWS_BY_ROLE[state.role][0] : 'landing';
+        }
         state.view = view;
-        if (extraId) {
-            if (view === 'director-student-detail') {
-                state.selectedStudentId = extraId;
-            }
+        if (extraId && view === 'director-student-detail') {
+            state.selectedStudentId = extraId;
         }
-        
-        // Find and highlight matching nav item
+
         const navItem = document.querySelector(`.nav-item[data-view="${view}"]`);
-        if (navItem) {
-            setActiveNavItem(navItem);
-        }
+        if (navItem) setActiveNavItem(navItem);
 
         updateMobileActiveTab(view);
-        
         render();
     }
 
@@ -189,37 +182,46 @@ document.addEventListener('DOMContentLoaded', () => {
         element.classList.add('active');
     }
 
+    function renderMessage(title, text) {
+        const card = document.createElement('div');
+        card.className = 'card-bg';
+        card.style.cssText = 'padding:40px; border-radius:18px; border:1px solid var(--border-color); text-align:center;';
+        const h = document.createElement('h3');
+        h.style.cssText = 'color:var(--text-primary); margin-bottom:12px;';
+        h.textContent = title;
+        const p = document.createElement('p');
+        p.style.color = 'var(--text-secondary)';
+        p.textContent = text;
+        card.append(h, p);
+        mainContainer.replaceChildren(card);
+    }
+
     // Main Renderer Router
     async function render() {
-        // Toggle full-width layout for public landing page vs internal dashboards
         const sidebarEl = document.querySelector('.sidebar');
         const headerEl = document.querySelector('.app-header');
         const mainLayoutEl = document.querySelector('.main-layout');
         const mobileBottomNavEl = document.querySelector('.mobile-bottom-nav');
         const mainContentEl = document.querySelector('.main-content');
-        
-        const isPublicView = (state.view === 'landing' || state.view === 'login' || state.view === 'register');
-        
+
+        if (!isViewAllowed(state.view)) state.view = 'landing';
+        const isPublicView = PUBLIC_VIEWS.includes(state.view);
+
         if (sidebarEl) sidebarEl.style.display = isPublicView ? 'none' : 'flex';
         if (headerEl) headerEl.style.display = isPublicView ? 'none' : 'flex';
         if (mobileBottomNavEl) mobileBottomNavEl.style.display = isPublicView ? 'none' : 'flex';
-        
-        if (mainLayoutEl) {
-            mainLayoutEl.style.marginLeft = isPublicView ? '0' : 'var(--sidebar-width)';
-        }
-
-        if (mainContentEl) {
-            mainContentEl.style.padding = isPublicView ? '0' : '24px';
-        }
+        if (mainLayoutEl) mainLayoutEl.style.marginLeft = isPublicView ? '0' : 'var(--sidebar-width)';
+        if (mainContentEl) mainContentEl.style.padding = isPublicView ? '0' : '24px';
 
         mainContainer.innerHTML = '';
-        
-        // Update presentation help text depending on specific sub-view
-        updateHelpTextForSubView();
+
+        if ((state.role === 'parent' || state.role === 'student') && !isPublicView && !state.selectedParentStudentId) {
+            renderMessage("Aucun élève rattaché", "Aucun élève n'est encore rattaché à votre compte. Contactez le secrétariat de l'établissement.");
+            return;
+        }
 
         try {
             switch (state.view) {
-                // Director Views
                 case 'director-dashboard':
                     await renderDirectorDashboard(mainContainer, (id) => setView('director-student-detail', id));
                     break;
@@ -239,13 +241,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'director-pricing':
                     await renderPricingRoadmap(mainContainer);
                     break;
-                
-                // Comptable Views
                 case 'comptable-portal':
                     await renderComptablePortal(mainContainer);
                     break;
-                
-                // Teacher Views
                 case 'teacher-qrcode':
                     await renderTeacherQrCode(mainContainer, () => setView('teacher-attendance'));
                     break;
@@ -255,8 +253,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'teacher-grades':
                     await renderTeacherGrades(mainContainer);
                     break;
-                
-                // Parent Views
                 case 'parent-dashboard':
                     await renderParentDashboard(mainContainer);
                     break;
@@ -266,8 +262,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'parent-notifications':
                     await renderParentNotifications(mainContainer);
                     break;
-                    
-                // Student Views
                 case 'student-portal':
                     await renderStudentPortal(mainContainer);
                     break;
@@ -277,17 +271,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'super-admin-portal':
                     await renderSuperAdminPortal(mainContainer);
                     break;
-
-                // Auth, Onboarding & Landing Views
                 case 'landing':
-                    renderLandingPortal(mainContainer, 
-                        () => { localStorage.setItem('educsn_is_demo', 'false'); setView('login'); }, 
-                        (plan) => { localStorage.setItem('educsn_is_demo', 'false'); setView('register'); },
-                        () => {
-                            localStorage.setItem('educsn_is_demo', 'true');
-                            setRole('director');
-                            setView('director-dashboard');
-                        }
+                    renderLandingPortal(mainContainer,
+                        () => setView('login'),
+                        () => setView('register'),
+                        () => setView('login')
                     );
                     break;
                 case 'register':
@@ -296,179 +284,86 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'login':
                     renderLoginPortal(mainContainer, (authData) => handleAuthSuccess(authData));
                     break;
-                    
                 default:
                     setView('landing');
             }
         } catch (err) {
             console.error(err);
-            mainContainer.innerHTML = `<div class="card-bg" style="padding:40px; border-radius:18px; border:1px solid var(--border-color); text-align:center;">
-                <h3 style="color:var(--danger-color); margin-bottom:12px;">Erreur de connexion</h3>
-                <p style="color:var(--text-secondary);">Le serveur API FastAPI n'est pas accessible. Lancez ./start.sh ou vérifiez que l'API tourne sur http://localhost:8000</p>
-                <button class="table-action-btn" style="margin-top:20px;" onclick="window.location.reload()">Réessayer</button>
-            </div>`;
+            if (!state.token) return; // session expired: the login page is being shown
+            renderMessage("Impossible de charger cette page", "Le service est momentanément indisponible ou vous n'avez pas accès à ces données. Réessayez dans quelques instants.");
         }
     }
 
-    function updateHelpTextForSubView() {
-        if (state.role === 'director') {
-            if (state.view === 'director-dashboard') {
-                helpCard.text.textContent = 'Directeur : Suivez en temps réel les statistiques globales de votre établissement (effectifs, moyenne générale, assiduité et recouvrement financier).';
-            } else if (state.view === 'director-students') {
-                helpCard.text.textContent = 'Directeur : Liste complète des classes et élèves. Cliquez sur "Profil" pour voir le bulletin scolaire numérique détaillé de l\'enfant.';
-            } else if (state.view === 'director-ai') {
-                helpCard.text.textContent = 'Directeur (IA) : Algorithme prédictif qui combine notes faibles et absences répétées. Cliquez sur "Alerter le parent" pour simuler l\'envoi immédiat d\'un SMS urgent.';
-            }
-        } else if (state.role === 'comptable') {
-            helpCard.text.textContent = 'Comptable (Caisse) : Enregistrez manuellement les encaissements en espèces (Cash) et suivez en direct le montant restant à recouvrer.';
-        } else if (state.role === 'teacher') {
-            if (state.view === 'teacher-qrcode') {
-                helpCard.text.textContent = 'Enseignant : Simulez le scan du QR Code de la classe (3ème A) pour déverrouiller la feuille d\'appel numérique.';
-            } else if (state.view === 'teacher-attendance') {
-                helpCard.text.textContent = 'Enseignant (Présences) : Faites l\'appel. Marquez un élève absent (ex: Moussa Diop) pour lui créer une absence et déclencher une alerte parent.';
-            } else if (state.view === 'teacher-grades') {
-                helpCard.text.textContent = 'Enseignant (Notes) : Saisissez les notes sur 20. Valider une mauvaise note actualise automatiquement le score de risque de décrochage de l\'élève.';
-            }
-        } else if (state.role === 'parent') {
-            if (state.view === 'parent-dashboard') {
-                helpCard.text.textContent = 'Parent : Suivez le parcours scolaire. Vous pouvez consulter les notes de votre enfant et imprimer son bulletin de notes officiel.';
-            } else if (state.view === 'parent-payment') {
-                helpCard.text.textContent = 'Parent (Paiement) : Réglez les frais de scolarité mensuels (45 000 FCFA). Sélectionnez Wave ou Orange Money, entrez votre numéro et simulez la transaction.';
-            } else if (state.view === 'parent-notifications') {
-                helpCard.text.textContent = 'Parent (Inbox) : Examinez les SMS simulés reçus lors des absences de votre enfant, des notes obtenues ou des rappels de paiement.';
-            }
-        } else if (state.role === 'student') {
-            helpCard.text.textContent = 'Élève : Accédez en direct à votre emploi du temps et aux devoirs à réaliser pour vos prochains cours.';
-        }
-    }
-
-    // Helper to update alerts badges in the sidebar
     async function updateGlobalBadges() {
-        try {
-            // 1. Update AI Alert Count Badge for Director
-            const summary = await fetchSummary();
-            const aiBadge = document.getElementById('ai-alert-badge');
-            
-            // Calculate how many students are high risk (risk_score >= 70)
-            const res = await fetch(`${API_BASE_URL}/ai/dropout-risk`);
-            if (res.ok) {
-                const risks = await res.json();
+        const aiBadge = document.getElementById('ai-alert-badge');
+        if (state.role === 'director' && aiBadge) {
+            try {
+                const risks = await fetchDropoutRisk();
                 const highRisks = risks.filter(r => r.risk_score >= 70).length;
-                if (highRisks > 0 && state.role === 'director') {
-                    aiBadge.textContent = highRisks;
-                    aiBadge.style.display = 'inline-block';
-                } else {
-                    aiBadge.style.display = 'none';
-                }
+                aiBadge.textContent = highRisks;
+                aiBadge.style.display = highRisks > 0 ? 'inline-block' : 'none';
+            } catch (e) {
+                console.error("Badge update error:", e);
             }
-        } catch (e) {
-            console.error("Badge update error:", e);
+        } else if (aiBadge) {
+            aiBadge.style.display = 'none';
         }
-        
-        // 2. Update SMS Notifications count for Parent
-        if (state.role === 'parent') {
+
+        if (state.role === 'parent' && state.selectedParentStudentId) {
             await updateParentSmsBadge();
         }
     }
 
-    // Event Listeners for Role Selector
-    roleButtons.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const role = btn.dataset.role;
-            setRole(role);
-        });
-    });
-
-    // Event Listeners for Sidebar Nav Items
     navItems.forEach(item => {
         item.addEventListener('click', (e) => {
             e.preventDefault();
-            const targetView = item.dataset.view;
-            setView(targetView);
+            setView(item.dataset.view);
         });
     });
 
-    // Mobile Bottom Nav Items
     const mobileNavItems = document.querySelectorAll('.mobile-nav-item');
 
     function updateMobileActiveTab(viewName) {
-        mobileNavItems.forEach(item => {
-            if (item.dataset.view === viewName) {
-                item.classList.add('active');
-            } else {
-                item.classList.remove('active');
-            }
-        });
+        mobileNavItems.forEach(item => item.classList.toggle('active', item.dataset.view === viewName));
     }
 
     mobileNavItems.forEach(item => {
         item.addEventListener('click', (e) => {
             e.preventDefault();
-            const targetView = item.dataset.view;
-            if (targetView) {
-                setView(targetView);
-                updateMobileActiveTab(targetView);
-            }
+            if (item.dataset.view) setView(item.dataset.view);
         });
     });
 
-    // Event Listener for Parent Child Selector Dropdown
     if (childSelectDropdown) {
         childSelectDropdown.addEventListener('change', (e) => {
-            state.selectedParentStudentId = parseInt(e.target.value);
-            updateParentHeaderInfo();
+            state.selectedParentStudentId = parseInt(e.target.value, 10);
             render();
             updateParentSmsBadge();
         });
     }
 
-    // Theme Toggle Logic (Light Mode vs Midnight Dark Mode)
     if (themeToggleBtn) {
         themeToggleBtn.addEventListener('click', () => {
-            const body = document.body;
             const themeIcon = document.getElementById('theme-icon');
-            
-            if (state.theme === 'light') {
-                body.classList.add('dark-theme');
-                if (themeIcon) themeIcon.textContent = '🌙';
-                state.theme = 'dark';
-                if (window.showToast) window.showToast("Mode Sombre activé 🌙");
-            } else {
-                body.classList.remove('dark-theme');
-                if (themeIcon) themeIcon.textContent = '☀️';
-                state.theme = 'light';
-                if (window.showToast) window.showToast("Mode Clair activé ☀️");
-            }
+            const dark = state.theme === 'light';
+            document.body.classList.toggle('dark-theme', dark);
+            if (themeIcon) themeIcon.textContent = dark ? '🌙' : '☀️';
+            state.theme = dark ? 'dark' : 'light';
+            if (window.showToast) window.showToast(dark ? "Mode Sombre activé 🌙" : "Mode Clair activé ☀️");
         });
     }
 
-    // Demo Seeding / Reset Database
-    if (syncBtn) {
-        syncBtn.addEventListener('click', async () => {
-            syncOverlay.style.display = 'flex';
-            try {
-                const res = await triggerSync();
-                showToast(res.message || "Base de données EDUCSN réinitialisée !");
-                state.isClassQrScanned = false; // Reset scan state
-                
-                // Keep same role but reload current view
-                setRole(state.role);
-            } catch (err) {
-                console.error(err);
-                alert("Erreur lors de la réinitialisation de la base.");
-            } finally {
-                syncOverlay.style.display = 'none';
-            }
-        });
-    }
-
-    // Helper for beautiful toast alerts
+    // Toast alerts: the message is inserted as text, never as HTML.
     window.showToast = function(message) {
         const toast = document.createElement('div');
         toast.className = 'toast-alert';
-        toast.innerHTML = `<span><i class="fa-solid fa-bell"></i></span> <div>${message}</div>`;
+        const icon = document.createElement('span');
+        icon.innerHTML = '<i class="fa-solid fa-bell"></i>';
+        const body = document.createElement('div');
+        body.textContent = String(message ?? '');
+        toast.append(icon, ' ', body);
         document.body.appendChild(toast);
-        
+
         setTimeout(() => {
             toast.style.opacity = '0';
             toast.style.transform = 'translateY(20px)';
@@ -476,42 +371,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 3000);
     };
 
-    const headerRegisterBtn = document.getElementById('header-register-btn');
-    const headerLoginBtn = document.getElementById('header-login-btn');
     const headerLogoutBtn = document.getElementById('header-logout-btn');
     const schoolLogoImg = document.getElementById('school-logo-img');
     const schoolNameEl = document.getElementById('school-name-text');
 
     function updateHeaderSchoolInfo() {
-        if (state.school && state.school.name && !state.school.name.toLowerCase().includes("sacr") && !state.school.name.toLowerCase().includes("coeur")) {
-            if (schoolNameEl) schoolNameEl.textContent = state.school.name;
-            if (schoolLogoImg && state.school.logo_url) {
-                schoolLogoImg.src = state.school.logo_url;
+        if (schoolNameEl) {
+            schoolNameEl.textContent = state.school?.name || (state.role === 'superadmin' ? 'EducSN' : 'Mon Établissement');
+        }
+        if (schoolLogoImg) {
+            const logo = state.school?.logo_url;
+            if (logo && logo.startsWith('https://')) {
+                schoolLogoImg.src = logo;
                 schoolLogoImg.style.display = 'inline-block';
-            } else if (schoolLogoImg) {
-                schoolLogoImg.src = "";
-                schoolLogoImg.style.display = 'none';
-            }
-        } else {
-            state.school = null;
-            localStorage.removeItem('educsn_school');
-            if (schoolNameEl) schoolNameEl.textContent = "Mon Établissement";
-            if (schoolLogoImg) {
-                schoolLogoImg.src = "";
+            } else {
+                schoolLogoImg.removeAttribute('src');
                 schoolLogoImg.style.display = 'none';
             }
         }
-
-        if (state.user) {
-            if (userDisplay.name) userDisplay.name.textContent = state.user.full_name;
-            if (userDisplay.role) userDisplay.role.textContent = state.user.role.toUpperCase();
-            if (userDisplay.avatar) userDisplay.avatar.textContent = state.user.full_name.charAt(0).toUpperCase();
-            if (headerLogoutBtn) headerLogoutBtn.style.display = 'inline-block';
-            if (headerLoginBtn) headerLoginBtn.style.display = 'none';
-        } else {
-            if (headerLogoutBtn) headerLogoutBtn.style.display = 'none';
-            if (headerLoginBtn) headerLoginBtn.style.display = 'inline-block';
-        }
+        if (headerLogoutBtn) headerLogoutBtn.style.display = state.user ? 'inline-flex' : 'none';
     }
 
     function handleAuthSuccess(authData) {
@@ -524,69 +402,52 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('educsn_school', JSON.stringify(authData.school));
 
         updateHeaderSchoolInfo();
-        setRole(authData.user.role || 'director');
+        setRole(ROLE_MAP[authData.user.role] || 'director');
     }
 
-    window.navigateToLogin = () => {
-        state.view = 'login';
-        render();
-    };
+    function logout(message) {
+        state.token = null;
+        state.user = null;
+        state.school = null;
+        state.role = null;
+        localStorage.removeItem('educsn_token');
+        localStorage.removeItem('educsn_user');
+        localStorage.removeItem('educsn_school');
+        Object.values(menus).forEach(m => { if (m) m.style.display = 'none'; });
+        updateHeaderSchoolInfo();
+        if (message && window.showToast) window.showToast(message);
+        setView('login');
+    }
 
-    window.navigateToRegister = () => {
-        state.view = 'register';
-        render();
-    };
+    // Any API call answered 401 (expired / revoked session) brings the user back to login.
+    window.addEventListener('educsn:unauthorized', () => {
+        if (state.token) logout("Votre session a expiré. Veuillez vous reconnecter.");
+    });
 
-    const goToLandingBtn = document.getElementById('go-to-landing-btn');
+    window.navigateToLogin = () => setView('login');
+    window.navigateToRegister = () => setView('register');
+
+    document.getElementById('go-to-landing-btn')?.addEventListener('click', () => setView('landing'));
+
     const logoContainerEl = document.querySelector('.logo-container');
-
-    if (goToLandingBtn) {
-        goToLandingBtn.addEventListener('click', () => {
-            state.view = 'landing';
-            render();
-        });
-    }
-
     if (logoContainerEl) {
         logoContainerEl.style.cursor = 'pointer';
-        logoContainerEl.addEventListener('click', () => {
-            state.view = 'landing';
-            render();
-        });
-    }
-
-    if (headerRegisterBtn) {
-        headerRegisterBtn.addEventListener('click', () => {
-            window.navigateToRegister();
-        });
-    }
-
-    if (headerLoginBtn) {
-        headerLoginBtn.addEventListener('click', () => {
-            window.navigateToLogin();
-        });
+        logoContainerEl.addEventListener('click', () => setView('landing'));
     }
 
     if (headerLogoutBtn) {
-        headerLogoutBtn.addEventListener('click', () => {
-            state.token = null;
-            state.user = null;
-            state.school = null;
-            localStorage.removeItem('educsn_token');
-            localStorage.removeItem('educsn_user');
-            localStorage.removeItem('educsn_school');
-            showToast("Vous avez été déconnecté.");
-            updateHeaderSchoolInfo();
-            window.navigateToLogin();
-        });
+        headerLogoutBtn.addEventListener('click', () => logout("Vous avez été déconnecté."));
     }
 
-    // Initialize application: Start on Public Landing Page by default
+    // Startup: resume an existing session, otherwise show the public landing page.
     updateHeaderSchoolInfo();
-    state.view = 'landing';
-    render();
-    
-    // Periodically update badges in the background
-    setInterval(updateGlobalBadges, 8000);
-});
+    if (state.token && state.user && ROLE_MAP[state.user.role]) {
+        setRole(ROLE_MAP[state.user.role]);
+    } else {
+        state.view = 'landing';
+        render();
+    }
 
+    // Refresh badges in the background (director only, see updateGlobalBadges)
+    setInterval(updateGlobalBadges, 60000);
+});

@@ -1,16 +1,16 @@
 // SaaS Super Admin Portal: Multi-Tenancy Management & School Monitoring
 
-import { API_BASE_URL } from '../api.js';
+import { API_BASE_URL, apiFetch } from '../api.js';
 
 export async function renderSuperAdminPortal(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
 
     try {
-        const res = await fetch(`${API_BASE_URL}/saas/schools`);
+        const res = await apiFetch(`${API_BASE_URL}/saas/schools`);
         const schools = res.ok ? await res.json() : [];
 
-        // Fetch notifications for Admin phone 782373942
-        const notifRes = await fetch(`${API_BASE_URL}/notifications/782373942`);
+        // Super-admin inbox (phone resolved server-side from the authenticated account)
+        const notifRes = await apiFetch(`${API_BASE_URL}/notifications/me`);
         const notifications = notifRes.ok ? await notifRes.json() : [];
 
         // Calculate SaaS Metrics
@@ -159,7 +159,7 @@ export async function renderSuperAdminPortal(container) {
         container.querySelectorAll('.activate-school-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const schoolId = btn.dataset.id;
-                const updateRes = await fetch(`${API_BASE_URL}/saas/schools/${schoolId}/update-status`, {
+                const updateRes = await apiFetch(`${API_BASE_URL}/saas/schools/${schoolId}/update-status`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: 'Active' })
@@ -174,7 +174,7 @@ export async function renderSuperAdminPortal(container) {
         container.querySelectorAll('.suspend-school-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const schoolId = btn.dataset.id;
-                const updateRes = await fetch(`${API_BASE_URL}/saas/schools/${schoolId}/update-status`, {
+                const updateRes = await apiFetch(`${API_BASE_URL}/saas/schools/${schoolId}/update-status`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: 'Suspended' })

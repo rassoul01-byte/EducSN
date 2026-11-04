@@ -50,6 +50,11 @@ Elle offre une solution globale allant de l'inscription d'un établissement jusq
 * Python 3.10+ & `pip`
 * Navigateur Web moderne (Chrome, Firefox, Edge)
 
+### 0. Configuration (obligatoire)
+Copiez `backend/.env.example` vers `backend/.env` et renseignez au minimum `EDUCSN_SECRET_KEY`
+(chaîne aléatoire longue) ainsi que `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` (compte super-admin créé au démarrage).
+`backend/.env` ne doit jamais être commité. En production, définissez `EDUCSN_ENV=production` : l'API refuse alors de démarrer sans clé secrète.
+
 ### 1. Démarrage de l'application
 Exécutez le script d'initialisation et de démarrage :
 ```bash
@@ -57,7 +62,7 @@ Exécutez le script d'initialisation et de démarrage :
 ```
 
 Ce script effectue automatiquement :
-1. L'initialisation de la base de données SQLite vierge.
+1. La création des tables manquantes (sans effacer les données existantes).
 2. Le lancement de l'API FastAPI Backend sur `http://localhost:8000`.
 3. Le lancement du serveur Web Frontend sur `http://localhost:3000`.
 
@@ -74,12 +79,24 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
-## 🧹 Réinitialisation de la Base de Données
+## ✅ Tests automatisés
 
-Pour réinitialiser complètement la base de données à zéro (base vierge pour les tests) :
+Les tests de sécurité (authentification, isolation entre écoles, paiements, règles métier) utilisent une base SQLite temporaire :
 ```bash
 cd backend
-python3 seed_educsn.py
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
+
+---
+
+## 🧹 Réinitialisation de la Base de Données
+
+Le démarrage ne supprime plus jamais de données (il crée seulement les tables manquantes).
+Pour effacer volontairement **toutes** les données en développement (refusé si `EDUCSN_ENV=production`) :
+```bash
+cd backend
+python3 seed_educsn.py --reset
 ```
 
 ---

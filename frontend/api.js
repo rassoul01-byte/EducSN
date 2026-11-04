@@ -2,149 +2,101 @@ export const API_BASE_URL = (window.location.hostname === 'localhost' || window.
     ? `${window.location.protocol}//${window.location.hostname}:8000/api`
     : `${window.location.origin}/api`;
 
-export function getAuthHeaders() {
-    const isDemo = localStorage.getItem('educsn_is_demo') !== 'false'; // Default to demo School 1
-    const headers = {};
-    const token = localStorage.getItem('educsn_token');
-    
-    if (token && !isDemo) {
-        headers['Authorization'] = `Bearer ${token}`;
-    } else {
-        headers['X-School-ID'] = '1';
+/**
+ * Escapes the characters that can open a tag or close a double-quoted attribute.
+ * The UI builds most screens with innerHTML templates, so every string coming
+ * from the server is passed through this before being rendered.
+ * ('&' is intentionally left alone: entities inside text/attributes cannot inject markup.)
+ */
+export function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function sanitizeDeep(data) {
+    if (typeof data === 'string') return data.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    if (Array.isArray(data)) return data.map(sanitizeDeep);
+    if (data && typeof data === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(data)) out[k] = sanitizeDeep(v);
+        return out;
     }
-    return headers;
+    return data;
 }
 
-export async function fetchSummary() {
-    const res = await fetch(`${API_BASE_URL}/summary`, { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch summary');
+export function getAuthHeaders() {
+    const token = localStorage.getItem('educsn_token');
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+/**
+ * Single entry point for every API call:
+ *  - attaches the Bearer token,
+ *  - on 401 clears the session and asks the app to show the login page,
+ *  - returns a Response whose .json() yields HTML-escaped data (stored XSS protection).
+ */
+export async function apiFetch(url, options = {}) {
+    const headers = { ...(options.headers || {}), ...getAuthHeaders() };
+    const res = await fetch(url, { ...options, headers });
+
+    if (res.status === 401 && localStorage.getItem('educsn_token')) {
+        window.dispatchEvent(new CustomEvent('educsn:unauthorized'));
+    }
+
+    const rawJson = res.json.bind(res);
+    res.json = async () => sanitizeDeep(await rawJson());
+    return res;
+}
+
+async function getJson(path, errorMessage) {
+    const res = await apiFetch(`${API_BASE_URL}${path}`);
+    if (!res.ok) throw new Error(errorMessage);
     return res.json();
 }
 
-export async function fetchClasses() {
-    const res = await fetch(`${API_BASE_URL}/classes`, { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch classes');
+async function postJson(path, body, errorMessage) {
+    const res = await apiFetch(`${API_BASE_URL}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    if (!res.ok) {
+        let detail = errorMessage;
+        try {
+            const err = await res.json();
+            if (typeof err.detail === 'string') detail = err.detail;
+            else if (Array.isArray(err.detail) && err.detail[0]?.msg) detail = err.detail[0].msg;
+        } catch (_) { /* non-JSON error */ }
+        throw new Error(detail);
+    }
     return res.json();
 }
 
-export async function fetchStudents(filters = {}) {
+export const fetchSummary = () => getJson('/summary', 'Failed to fetch summary');
+export const fetchClasses = () => getJson('/classes', 'Failed to fetch classes');
+
+export function fetchStudents(filters = {}) {
     const params = new URLSearchParams();
     if (filters.query) params.append('query', filters.query);
     if (filters.class_id) params.append('class_id', filters.class_id);
-
-    const res = await fetch(`${API_BASE_URL}/students?${params.toString()}`, { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch students');
-    return res.json();
+    return getJson(`/students?${params.toString()}`, 'Failed to fetch students');
 }
 
-export async function fetchStudentDetail(id) {
-    const res = await fetch(`${API_BASE_URL}/students/${id}`, { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch student details');
-    return res.json();
-}
-
-export async function addGrade(gradeData) {
-    const res = await fetch(`${API_BASE_URL}/grades`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(gradeData)
-    });
-    if (!res.ok) throw new Error('Failed to save grade');
-    return res.json();
-}
-
-export async function addAttendance(attendanceData) {
-    const res = await fetch(`${API_BASE_URL}/attendance`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(attendanceData)
-    });
-    if (!res.ok) throw new Error('Failed to save attendance');
-    return res.json();
-}
-
-export async function processPayment(studentId, paymentData) {
-    const res = await fetch(`${API_BASE_URL}/payments/${studentId}/pay`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(paymentData)
-    });
-    if (!res.ok) throw new Error('Failed to process payment');
-    return res.json();
-}
-
-export async function fetchDropoutRisk() {
-    const res = await fetch(`${API_BASE_URL}/ai/dropout-risk`, { headers: getAuthHeaders() });
-    if (!res.ok) throw new Error('Failed to fetch dropout risk');
-    return res.json();
-}
-
-export async function triggerAlert(alertData) {
-    const res = await fetch(`${API_BASE_URL}/ai/trigger-alert`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(alertData)
-    });
-    if (!res.ok) throw new Error('Failed to send urgent alert');
-    return res.json();
-}
-
-export async function fetchNotifications(phone) {
-    const res = await fetch(`${API_BASE_URL}/notifications/${phone}`);
-    if (!res.ok) throw new Error('Failed to fetch notifications');
-    return res.json();
-}
-
-export async function clearNotifications(phone) {
-    const res = await fetch(`${API_BASE_URL}/notifications/${phone}/clear`, {
-        method: 'POST'
-    });
-    if (!res.ok) throw new Error('Failed to clear notifications');
-    return res.json();
-}
-
-export async function triggerSync() {
-    const res = await fetch(`${API_BASE_URL}/sync`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to reset database');
-    return res.json();
-}
-
-export async function initiateMobileMoneyPayment(paymentData) {
-    const res = await fetch(`${API_BASE_URL}/v1/payments/initiate`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            ...getAuthHeaders()
-        },
-        body: JSON.stringify(paymentData)
-    });
-    if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.detail || 'Paiement Mobile Money échoué');
-    }
-    return res.json();
-}
-
-export async function sendWhatsAppNotification(payload) {
-    const res = await fetch(`${API_BASE_URL}/v1/whatsapp/send-notification`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            ...getAuthHeaders()
-        },
-        body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.detail || 'Envoi WhatsApp échoué');
-    }
-    return res.json();
-}
+export const fetchStudentDetail = (id) => getJson(`/students/${encodeURIComponent(id)}`, 'Failed to fetch student details');
+export const fetchMyStudents = () => getJson('/me/students', 'Failed to fetch linked students');
+export const addGrade = (gradeData) => postJson('/grades', gradeData, "Échec de l'enregistrement de la note");
+export const addAttendance = (attendanceData) => postJson('/attendance', attendanceData, "Échec de l'enregistrement de la présence");
+export const processPayment = (studentId, paymentData) => postJson(`/payments/${encodeURIComponent(studentId)}/pay`, paymentData, 'Échec de la demande de paiement');
+export const fetchDropoutRisk = () => getJson('/ai/dropout-risk', 'Failed to fetch dropout risk');
+export const triggerAlert = (alertData) => postJson('/ai/trigger-alert', alertData, "Échec de l'envoi de l'alerte");
+export const fetchNotifications = (phone) => getJson(`/notifications/${encodeURIComponent(phone)}`, 'Failed to fetch notifications');
+export const fetchMyNotifications = () => getJson('/notifications/me', 'Failed to fetch notifications');
+export const clearNotifications = (phone) => postJson(`/notifications/${encodeURIComponent(phone)}/clear`, undefined, 'Failed to clear notifications');
+export const initiateMobileMoneyPayment = (paymentData) => postJson('/v1/payments/initiate', paymentData, 'Paiement Mobile Money échoué');
+export const fetchPendingPayments = () => getJson('/v1/payments/pending', 'Failed to fetch pending payments');
+export const confirmPayment = (reference, approved) => postJson(`/v1/payments/${encodeURIComponent(reference)}/confirm`, { approved }, 'Échec de la confirmation');
+export const sendWhatsAppNotification = (payload) => postJson('/v1/whatsapp/send-notification', payload, 'Envoi WhatsApp échoué');

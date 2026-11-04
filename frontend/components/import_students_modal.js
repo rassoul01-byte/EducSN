@@ -1,8 +1,8 @@
 // Batch Excel/CSV Student Importer Modal for Schools
 
-import { API_BASE_URL } from '../api.js';
+import { API_BASE_URL, apiFetch, escapeHtml } from '../api.js';
 
-export function openStudentImportModal(schoolId = "1", onImportSuccess) {
+export function openStudentImportModal(onImportSuccess) {
     let existingModal = document.getElementById('student-import-modal');
     if (existingModal) existingModal.remove();
 
@@ -11,11 +11,14 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
     modal.className = 'modal-backdrop';
     modal.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.6); z-index:99999; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(6px);';
 
-    let parsedStudents = [
+    // Example rows shown in the preview only; nothing is imported until a CSV is pasted.
+    const exampleStudents = [
         { first_name: "Abdoulaye", last_name: "Ndiaye", class_name: "3ème A", gender: "M", birth_date: "2010-04-12", parent_name: "Mamadou Ndiaye", parent_phone: "778901234" },
         { first_name: "Fatou", last_name: "Diop", class_name: "4ème A", gender: "F", birth_date: "2011-08-25", parent_name: "Babacar Diop", parent_phone: "776543210" },
         { first_name: "Cheikh", last_name: "Fall", class_name: "5ème A", gender: "M", birth_date: "2012-02-15", parent_name: "Awa Fall", parent_phone: "775551234" }
     ];
+
+    let parsedStudents = [];
 
     modal.innerHTML = `
         <div style="background:var(--card-bg); width:95%; max-width:850px; border-radius:18px; border:1.5px solid var(--border-color); padding:28px; box-shadow:0 20px 40px rgba(0,0,0,0.3); font-family:'Outfit', sans-serif; color:var(--text-primary); max-height:90vh; overflow-y:auto;">
@@ -50,7 +53,7 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
 
             <!-- Preview Table Header -->
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 style="font-size:14px; font-weight:800; margin:0;"><i class="fa-solid fa-eye"></i> Aperçu Avant Importation (<span id="preview-count">${parsedStudents.length}</span> élèves détectés)</h3>
+                <h3 style="font-size:14px; font-weight:800; margin:0;"><i class="fa-solid fa-eye"></i> Aperçu Avant Importation (<span id="preview-count">0</span> élèves détectés — exemple ci-dessous)</h3>
             </div>
 
             <!-- Live Preview Table -->
@@ -68,15 +71,15 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
                         </tr>
                     </thead>
                     <tbody id="preview-students-tbody">
-                        ${parsedStudents.map(s => `
+                        ${exampleStudents.map(s => `
                             <tr>
-                                <td><strong>${s.first_name}</strong></td>
-                                <td>${s.last_name}</td>
-                                <td><span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">${s.class_name}</span></td>
-                                <td>${s.gender}</td>
-                                <td><code>${s.birth_date}</code></td>
-                                <td>${s.parent_name}</td>
-                                <td><code>${s.parent_phone}</code></td>
+                                <td><strong>${escapeHtml(s.first_name)}</strong></td>
+                                <td>${escapeHtml(s.last_name)}</td>
+                                <td><span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">${escapeHtml(s.class_name)}</span></td>
+                                <td>${escapeHtml(s.gender)}</td>
+                                <td><code>${escapeHtml(s.birth_date)}</code></td>
+                                <td>${escapeHtml(s.parent_name)}</td>
+                                <td><code>${escapeHtml(s.parent_phone)}</code></td>
                             </tr>
                         `).join('')}
                     </tbody>
@@ -87,7 +90,7 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
             <div style="display:flex; justify-content:flex-end; gap:12px;">
                 <button id="cancel-import-btn" class="table-action-btn" style="padding:10px 18px;">Annuler</button>
                 <button id="execute-import-btn" class="save-section-btn" style="background:var(--accent-color); color:white; font-weight:800; padding:12px 24px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
-                    <i class="fa-solid fa-check-double"></i> Importer <span id="btn-import-count">${parsedStudents.length}</span> Élèves Maintenant
+                    <i class="fa-solid fa-check-double"></i> Importer <span id="btn-import-count">0</span> Élèves Maintenant
                 </button>
             </div>
         </div>
@@ -112,9 +115,9 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
                     last_name: parts[1] || 'Inscrit',
                     class_name: parts[2] || '3ème A',
                     gender: parts[3] || 'M',
-                    birth_date: parts[4] || '2010-01-01',
+                    birth_date: parts[4] || null,
                     parent_name: parts[5] || `Parent ${parts[1] || ''}`,
-                    parent_phone: parts[6] || '770000000'
+                    parent_phone: parts[6] || null
                 });
             }
         });
@@ -125,13 +128,13 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
             document.getElementById('btn-import-count').textContent = parsedStudents.length;
             document.getElementById('preview-students-tbody').innerHTML = parsedStudents.map(s => `
                 <tr>
-                    <td><strong>${s.first_name}</strong></td>
-                    <td>${s.last_name}</td>
-                    <td><span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">${s.class_name}</span></td>
-                    <td>${s.gender}</td>
-                    <td><code>${s.birth_date}</code></td>
-                    <td>${s.parent_name}</td>
-                    <td><code>${s.parent_phone}</code></td>
+                    <td><strong>${escapeHtml(s.first_name)}</strong></td>
+                    <td>${escapeHtml(s.last_name)}</td>
+                    <td><span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700;">${escapeHtml(s.class_name)}</span></td>
+                    <td>${escapeHtml(s.gender)}</td>
+                    <td><code>${escapeHtml(s.birth_date)}</code></td>
+                    <td>${escapeHtml(s.parent_name)}</td>
+                    <td><code>${escapeHtml(s.parent_phone)}</code></td>
                 </tr>
             `).join('');
         }
@@ -152,11 +155,15 @@ export function openStudentImportModal(schoolId = "1", onImportSuccess) {
     // Execute Import Action
     document.getElementById('execute-import-btn').addEventListener('click', async () => {
         const executeBtn = document.getElementById('execute-import-btn');
+        if (parsedStudents.length === 0) {
+            alert("Collez d'abord vos élèves au format CSV (l'exemple affiché n'est pas importé).");
+            return;
+        }
         executeBtn.disabled = true;
         executeBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Importation en cours...';
 
         try {
-            const res = await fetch(`${API_BASE_URL}/schools/${schoolId}/import-students`, {
+            const res = await apiFetch(`${API_BASE_URL}/students/import`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ students: parsedStudents })

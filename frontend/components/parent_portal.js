@@ -1,4 +1,4 @@
-import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL } from '../api.js';
+import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
@@ -321,7 +321,7 @@ export async function renderParentDashboard(container) {
 
             payModal.style.display = 'none';
             if (window.showToast) {
-                window.showToast(`Paiement de ${amount.toLocaleString()} FCFA validé via ${selectedMethod} ! Réf: ${res.transaction_reference}`);
+                window.showToast(`Demande de ${amount.toLocaleString()} FCFA envoyée via ${selectedMethod} (Réf: ${res.transaction_reference}). En attente de confirmation par l'école.`);
             } else {
                 alert(res.message);
             }
@@ -375,7 +375,7 @@ export async function renderParentDashboard(container) {
             submitJustifBtn.innerHTML = "Envoi...";
             
             try {
-                const res = await fetch(`${API_BASE_URL}/students/${s.id}/justification`, {
+                const res = await apiFetch(`${API_BASE_URL}/students/${s.id}/justification`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ date, text })
@@ -642,11 +642,11 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                 loadingStage.style.display = 'none';
                 const successStage = document.getElementById('phone-app-success-stage');
                 successStage.style.display = 'flex';
-                successStage.querySelector('h3').textContent = "Paiement Effectué !";
-                document.getElementById('success-receipt-p').innerHTML = `Scolarité payée.<br>Réf: <strong>${res.reference}</strong><br>Notification envoyée par SMS.`;
-                
+                successStage.querySelector('h3').textContent = "Demande envoyée";
+                document.getElementById('success-receipt-p').innerHTML = `En attente de confirmation par l'école.<br>Réf: <strong>${res.reference}</strong><br>Vous recevrez un reçu dès validation.`;
+
                 if (window.showToast) {
-                    window.showToast(`Paiement de ${trancheAmount.toLocaleString()} FCFA validé via ${activeMethod} !`);
+                    window.showToast(`Demande de ${trancheAmount.toLocaleString()} FCFA envoyée via ${activeMethod}. En attente de confirmation.`);
                 }
             }, 1800);
             

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
     <!-- Chart.js for beautiful graphs -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- Font Awesome for modern icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -65,6 +65,10 @@
                             <span class="nav-icon"><i class="fa-solid fa-scroll"></i></span> Bulletin Officiel Sénégal
                         </a>
                     </li>
+                </ul>
+
+                <!-- SaaS Super Admin Menu (role 'superadmin' only) -->
+                <ul class="nav-menu" id="menu-superadmin" style="display:none;">
                     <li>
                         <a href="#" class="nav-item" data-view="super-admin-portal">
                             <span class="nav-icon"><i class="fa-solid fa-crown" style="color:#d97706;"></i></span> Console SaaS Admin
@@ -136,10 +140,9 @@
                 <div class="help-step-badge">Étape 1 du pitch</div>
             </div>
 
-            <!-- Demo Reset Button -->
             <div class="sidebar-footer">
-                <button id="api-sync-btn" class="sync-action-btn">
-                    <span><i class="fa-solid fa-rotate"></i></span> Reset Démo (Seed)
+                <button id="header-logout-btn" class="sync-action-btn" style="display:none;">
+                    <span><i class="fa-solid fa-right-from-bracket"></i></span> Se déconnecter
                 </button>
             </div>
         </aside>
@@ -148,18 +151,9 @@
         <div class="main-layout">
             <!-- Top Header -->
             <header class="app-header">
-                <!-- Role Selector for Hackathon Demo -->
-                <div class="role-selector-container">
-                    <span class="role-selector-label">Rôle Démo :</span>
-                    <div class="role-buttons">
-                        <button class="role-btn active" data-role="director"><i class="fa-solid fa-user-tie"></i> Directeur</button>
-                        <button class="role-btn" data-role="comptable"><i class="fa-solid fa-cash-register"></i> Comptable</button>
-                        <button class="role-btn" data-role="teacher"><i class="fa-solid fa-chalkboard-user"></i> Enseignant</button>
-                        <button class="role-btn" data-role="parent"><i class="fa-solid fa-people-roof"></i> Parent</button>
-                        <button class="role-btn" data-role="student"><i class="fa-solid fa-graduation-cap"></i> Élève</button>
-                    </div>
-                </div>
-                
+                <!-- The role is defined by the authenticated account (no client-side role switcher) -->
+                <div></div>
+
                 <div class="header-actions">
                     <!-- School Logo / Name -->
                     <div class="school-badge" id="school-badge-container">
@@ -174,11 +168,7 @@
 
                     <!-- Selected child for Parent Role -->
                     <div class="child-selector-container" id="header-child-selector" style="display: none;">
-                        <select id="child-select-dropdown" class="child-dropdown">
-                            <option value="1">Élève 1 (3ème A)</option>
-                            <option value="2">Élève 2 (4ème A)</option>
-                            <option value="3">Élève 3 (6ème A)</option>
-                        </select>
+                        <select id="child-select-dropdown" class="child-dropdown" aria-label="Choisir l'enfant"></select>
                     </div>
 
                     <!-- Theme toggle -->

@@ -1,26 +1,46 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import Optional
+"""
+Mobile Money payments (Wave / Orange Money).
+
+IMPORTANT: no real operator API is integrated yet. Therefore NOTHING is ever marked
+as paid automatically: every request is stored as 'En attente' and must be
+confirmed by school staff (tuition) or by the super-admin (SaaS subscription) after
+checking the merchant account. Replace the manual confirmation by a signed
+operator webhook when the Wave / Orange Money integration is done.
+"""
 import datetime
-import uuid
-import random
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from database import get_db
+from deps import (
+    require_roles, get_current_user, get_accessible_student, school_id_of,
+    ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_PARENT, ROLE_SUPERADMIN,
+)
 import models_educsn as models
-import security
+from notifications import add_notification, SAAS_ADMIN_PHONE
+from payments_core import (
+    get_dossier, apply_installment, new_reference, TX_PENDING, TX_CONFIRMED, TX_REJECTED,
+)
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Mobile Money Payments"])
 
+SAAS_MERCHANT_PHONE = SAAS_ADMIN_PHONE
+SUPPORTED_METHODS = {"Wave", "Orange Money"}
+SAAS_PLANS = {"basic", "premium", "entreprise"}
+
+
 class MobileMoneyPaymentRequest(BaseModel):
-    payment_type: str # 'tuition' or 'saas_subscription'
+    payment_type: str  # 'tuition' or 'saas_subscription'
     student_id: Optional[int] = None
-    school_id: Optional[str] = None
-    amount: float
-    method: str # 'Wave', 'Orange Money', 'Free Money', 'Carte Bancaire'
-    phone_number: str # e.g. '771234567'
-    month_description: Optional[str] = "Scolarité Mensuelle"
+    amount: float = Field(gt=0, le=10_000_000)
+    method: str = Field(max_length=30)
+    phone_number: str = Field(min_length=6, max_length=20)
+    month_description: Optional[str] = Field(default="Scolarité Mensuelle", max_length=100)
     plan_name: Optional[str] = "basic"
+
 
 class MobileMoneyPaymentResponse(BaseModel):
     success: bool
@@ -29,143 +49,158 @@ class MobileMoneyPaymentResponse(BaseModel):
     currency: str = "FCFA"
     method: str
     phone_number: str
-    status: str # 'COMPLETED', 'PENDING'
+    status: str  # always 'PENDING' until confirmed
     checkout_url: Optional[str] = None
     ussd_code: Optional[str] = None
     message: str
     receipt_data: Optional[dict] = None
 
-SAAS_MERCHANT_PHONE = "782373942"
+
+class ConfirmPaymentRequest(BaseModel):
+    approved: bool
+
 
 @router.post("/initiate", response_model=MobileMoneyPaymentResponse)
-def initiate_mobile_money_payment(payload: MobileMoneyPaymentRequest, db: Session = Depends(get_db)):
-    """
-    Initiates and processes Senegal Mobile Money Payment (Wave, Orange Money).
-    Directs SaaS subscription payments to merchant phone number 782373942.
-    """
-    if payload.amount <= 0:
-        raise HTTPException(status_code=400, detail="Le montant du paiement doit être supérieur à 0 FCFA.")
-
-    phone = payload.phone_number.strip().replace(" ", "")
+def initiate_mobile_money_payment(
+    payload: MobileMoneyPaymentRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_PARENT, ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
     method = payload.method.strip()
-    
-    # Generate Senegal Mobile Money transaction reference
-    prefix_map = {
-        "Wave": "WAVE-SN",
-        "Orange Money": "OM-SN",
-        "Carte Bancaire": "PAYTECH-SN"
-    }
-    prefix = prefix_map.get(method, "PAY-SN")
-    tx_ref = f"{prefix}-{datetime.date.today().strftime('%Y%m%d')}-{random.randint(100000, 999999)}"
-
+    if method not in SUPPORTED_METHODS:
+        raise HTTPException(status_code=400, detail="Moyen de paiement non supporté.")
+    phone = payload.phone_number.strip().replace(" ", "")
+    ref = new_reference(method)
     checkout_url = None
     ussd_code = None
 
-    if payload.payment_type == "saas_subscription":
-        # Direct transfer to owner merchant phone 782373942
-        if method == "Wave":
-            checkout_url = f"https://pay.wave.com/m/M-{SAAS_MERCHANT_PHONE}-EDUCSN?amount={int(payload.amount)}"
-            msg = f"Demande de paiement de {payload.amount:,.0f} FCFA envoyée à partir du {phone} vers le compte Wave EducSN ({SAAS_MERCHANT_PHONE}). Veuillez valider la notification sur votre application Wave."
-        elif method == "Orange Money":
-            ussd_code = f"#144#39#{SAAS_MERCHANT_PHONE}*{int(payload.amount)}#"
-            msg = f"Veuillez composer le {ussd_code} sur votre téléphone Orange pour virer directement les {payload.amount:,.0f} FCFA au compte marchand EducSN (782373942)."
-        else:
-            checkout_url = f"https://paytech.sn/checkout/{tx_ref}"
-            msg = f"Redirection vers le guichet de virement sécurisé vers le 782373942."
-    else:
-        if method == "Wave":
-            checkout_url = f"https://pay.wave.com/c/cos-senegal-{tx_ref.lower()}"
-            msg = f"Demande de paiement Wave envoyée au {phone}. Veuillez valider sur l'application Wave."
-        elif method == "Orange Money":
-            ussd_code = f"#144#39#{random.randint(100000, 999999)}#"
-            msg = f"Veuillez composer le {ussd_code} sur votre téléphone Orange pour valider les {payload.amount:,.0f} FCFA."
-        else:
-            checkout_url = f"https://paytech.sn/checkout/{tx_ref}"
-            msg = "Redirection vers le guichet de paiement sécurisé."
-
-    # If it's a student tuition payment, record it in database
-    receipt_info = None
-    if payload.payment_type == "tuition" and payload.student_id:
-        student = db.query(models.Student).filter(models.Student.id == payload.student_id).first()
-        if not student:
-            raise HTTPException(status_code=444, detail="Élève non trouvé.")
-
-        # Create new payment record
-        new_payment = models.Payment(
+    if payload.payment_type == "tuition":
+        if not payload.student_id:
+            raise HTTPException(status_code=400, detail="student_id requis.")
+        student = get_accessible_student(db, payload.student_id, user)
+        db.add(models.Payment(
             school_id=student.school_id,
             student_id=student.id,
             amount=payload.amount,
             date=datetime.date.today().isoformat(),
-            status="Payé",
+            status=TX_PENDING,
             method=method,
-            reference=tx_ref,
-            total_installments=10,
-            paid_installments=min(10, (student.payments[0].paid_installments + 1) if student.payments else 1)
-        )
-        db.add(new_payment)
+            reference=ref,
+        ))
+        db.commit()
+        msg = (f"Demande de paiement de {payload.amount:,.0f} FCFA via {method} enregistrée (Réf: {ref}). "
+               f"Elle sera validée par l'établissement après réception des fonds.")
+
+    elif payload.payment_type == "saas_subscription":
+        if user.role != ROLE_DIRECTOR:
+            raise HTTPException(status_code=403, detail="Seul le directeur peut régler l'abonnement.")
+        plan = (payload.plan_name or "basic").lower()
+        if plan not in SAAS_PLANS:
+            raise HTTPException(status_code=400, detail="Forfait inconnu.")
+        school = user.school
+        school.last_payment_ref = ref
+        if school.subscription_status != "Active":
+            school.subscription_status = "Pending_Payment"
         db.commit()
 
-        student_name = f"{student.first_name} {student.last_name}"
-        class_name = student.school_class.name if student.school_class else "Classe"
-
-        receipt_info = {
-            "receipt_number": f"REC-{tx_ref}",
-            "student_name": student_name,
-            "student_number": student.student_number,
-            "class_name": class_name,
-            "amount_paid": payload.amount,
-            "date": datetime.date.today().strftime("%d/%m/%Y"),
-            "payment_method": method,
-            "reference": tx_ref,
-            "issuer": "Établissement EducSN Senegal"
-        }
-
-    elif payload.payment_type == "saas_subscription" and payload.school_id:
-        school = db.query(models.School).filter(models.School.id == payload.school_id).first()
-        if school:
-            school.subscription_plan = payload.plan_name or "basic"
-            db.commit()
-
-            receipt_info = {
-                "receipt_number": f"REC-SaaS-{tx_ref}",
-                "school_name": school.name,
-                "plan": school.subscription_plan.upper(),
-                "amount_paid": payload.amount,
-                "date": datetime.date.today().strftime("%d/%m/%Y"),
-                "payment_method": method,
-                "reference": tx_ref
-            }
+        if method == "Wave":
+            checkout_url = f"https://pay.wave.com/m/M-{SAAS_MERCHANT_PHONE}-EDUCSN?amount={int(payload.amount)}"
+        else:
+            ussd_code = f"#144#39#{SAAS_MERCHANT_PHONE}*{int(payload.amount)}#"
+        add_notification(SAAS_ADMIN_PHONE,
+                         f"💳 PAIEMENT SAAS À VÉRIFIER : {payload.amount:,.0f} FCFA via {method} depuis le {phone} "
+                         f"pour {school.name} (forfait {plan.upper()}, Réf: {ref}). Activez l'école après vérification.")
+        msg = (f"Réglez {payload.amount:,.0f} FCFA au compte marchand EducSN ({SAAS_MERCHANT_PHONE}). "
+               f"Votre abonnement sera activé dès vérification du paiement (Réf: {ref}).")
+    else:
+        raise HTTPException(status_code=400, detail="Type de paiement inconnu.")
 
     return MobileMoneyPaymentResponse(
         success=True,
-        transaction_reference=tx_ref,
+        transaction_reference=ref,
         amount=payload.amount,
-        currency="FCFA",
         method=method,
         phone_number=phone,
-        status="COMPLETED",
+        status="PENDING",
         checkout_url=checkout_url,
         ussd_code=ussd_code,
         message=msg,
-        receipt_data=receipt_info
     )
 
-@router.get("/verify/{reference}")
-def verify_payment_status(reference: str, db: Session = Depends(get_db)):
-    """
-    Checks real-time Senegal Mobile Money transaction status.
-    """
-    payment = db.query(models.Payment).filter(models.Payment.reference == reference).first()
-    if not payment:
-        return {
-            "reference": reference,
-            "status": "COMPLETED",
-            "message": "Paiement Mobile Money validé et confirmé par le réseau opérateur."
+
+@router.get("/pending")
+def list_pending_payments(
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
+    rows = db.query(models.Payment).filter(
+        models.Payment.school_id == school_id_of(user), models.Payment.status == TX_PENDING
+    ).order_by(models.Payment.id.desc()).all()
+    return [
+        {
+            "reference": p.reference,
+            "student_id": p.student_id,
+            "student_name": f"{p.student.first_name} {p.student.last_name}" if p.student else "",
+            "amount": p.amount,
+            "method": p.method,
+            "date": p.date,
         }
+        for p in rows
+    ]
+
+
+@router.post("/{reference}/confirm")
+def confirm_payment(
+    reference: str,
+    payload: ConfirmPaymentRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
+):
+    """Staff confirms (after checking the merchant account) or rejects a pending request."""
+    tx = db.query(models.Payment).filter(
+        models.Payment.reference == reference, models.Payment.school_id == school_id_of(user)
+    ).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaction introuvable.")
+    if tx.status != TX_PENDING:
+        raise HTTPException(status_code=409, detail=f"Transaction déjà traitée ({tx.status}).")
+
+    student = tx.student
+    if payload.approved:
+        dossier = get_dossier(db, student, create=True)
+        apply_installment(dossier, tx.method, tx.reference)
+        tx.status = TX_CONFIRMED
+        note = (f"REÇU EDUCSN: Paiement de {tx.amount:,.0f} FCFA pour la scolarité de {student.first_name} "
+                f"confirmé ({tx.method}). Réf: {tx.reference}.")
+    else:
+        tx.status = TX_REJECTED
+        note = (f"EDUCSN: Le paiement {tx.reference} de {tx.amount:,.0f} FCFA n'a pas été reçu par l'établissement. "
+                f"Merci de contacter le secrétariat.")
+    db.commit()
+
+    if student and student.parent and student.parent.phone:
+        add_notification(student.parent.phone, note)
+    return {"status": "success", "transaction_status": tx.status}
+
+
+@router.get("/verify/{reference}")
+def verify_payment_status(
+    reference: str,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    if user.role == ROLE_SUPERADMIN:
+        raise HTTPException(status_code=404, detail="Transaction introuvable.")
+    payment = db.query(models.Payment).filter(
+        models.Payment.reference == reference, models.Payment.school_id == school_id_of(user)
+    ).first()
+    if not payment or (payment.student and user.role == ROLE_PARENT
+                       and not (payment.student.parent and payment.student.parent.user_id == user.id)):
+        raise HTTPException(status_code=404, detail="Transaction introuvable.")
     return {
         "reference": payment.reference,
         "amount": payment.amount,
         "method": payment.method,
         "status": payment.status,
-        "date": payment.date
+        "date": payment.date,
     }

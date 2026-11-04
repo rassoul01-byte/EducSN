@@ -1,4 +1,4 @@
-import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, triggerAlert, API_BASE_URL } from '../api.js';
+import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, triggerAlert, API_BASE_URL, apiFetch } from '../api.js';
 import { openStudentImportModal } from './import_students_modal.js';
 
 let attendanceChart = null;
@@ -11,7 +11,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
     const risks = await fetchDropoutRisk();
     
     // Fetch pending justifications under CCTF v2
-    const justifRes = await fetch(`${API_BASE_URL}/director/justifications`);
+    const justifRes = await apiFetch(`${API_BASE_URL}/director/justifications`);
     const justifications = justifRes.ok ? await justifRes.json() : [];
     
     // Top 3 highest risk students
@@ -199,7 +199,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
     const importBtn = document.getElementById('director-import-students-btn');
     if (importBtn) {
         importBtn.addEventListener('click', () => {
-            openStudentImportModal("1", () => renderDirectorDashboard(container, onViewProfile));
+            openStudentImportModal(() => renderDirectorDashboard(container, onViewProfile));
         });
     }
 
@@ -215,7 +215,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
             const id = btn.dataset.id;
             btn.disabled = true;
             try {
-                const res = await fetch(`${API_BASE_URL}/director/justifications/${id}/validate`, {
+                const res = await apiFetch(`${API_BASE_URL}/director/justifications/${id}/validate`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ approved: true })
@@ -235,7 +235,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
             const id = btn.dataset.id;
             btn.disabled = true;
             try {
-                const res = await fetch(`${API_BASE_URL}/director/justifications/${id}/validate`, {
+                const res = await apiFetch(`${API_BASE_URL}/director/justifications/${id}/validate`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ approved: false })

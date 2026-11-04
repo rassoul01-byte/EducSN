@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   educsn-app:
     build:
@@ -9,9 +7,11 @@ services:
     ports:
       - "3000:3000"
       - "8000:8000"
+    # Secrets come from backend/.env (not committed, not copied into the image)
+    env_file:
+      - backend/.env
     environment:
-      - DATABASE_URL=sqlite:///./educsn.db
-      - SECRET_KEY=educsn_secret_jwt_key_super_secure_hackathon_demo
+      - DATABASE_URL=sqlite:////app/backend/data/educsn.db
     volumes:
       - educsn_data:/app/backend/data
     restart: unless-stopped

@@ -1,18 +1,18 @@
-import { fetchStudentDetail, API_BASE_URL } from '../api.js';
+import { fetchStudentDetail, API_BASE_URL, apiFetch } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderStudentPortal(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
     
-    // Default to Moussa Diop (ID 1)
-    const studentId = state.selectedParentStudentId || 1;
+    // Student linked to the logged-in account (set by app.js)
+    const studentId = state.selectedParentStudentId;
     const s = await fetchStudentDetail(studentId);
     
     // Fetch timetable and homework
-    const timetableRes = await fetch(`${API_BASE_URL}/timetable/${s.class_id}`);
+    const timetableRes = await apiFetch(`${API_BASE_URL}/timetable/${s.class_id}`);
     const timetable = timetableRes.ok ? await timetableRes.json() : [];
     
-    const homeworkRes = await fetch(`${API_BASE_URL}/homework/${s.class_id}`);
+    const homeworkRes = await apiFetch(`${API_BASE_URL}/homework/${s.class_id}`);
     const homeworks = homeworkRes.ok ? await homeworkRes.json() : [];
     
     container.innerHTML = `

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api.js';
+import { API_BASE_URL, apiFetch } from '../api.js';
 
 export function renderLoginPortal(container, onLoginSuccess) {
     container.innerHTML = `
@@ -33,30 +33,11 @@ export function renderLoginPortal(container, onLoginSuccess) {
                 </button>
             </form>
 
-            <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border-color); text-align:center;">
-                <p style="font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:12px;">Raccourcis Démo (Mots de passe : <code>password123</code>) :</p>
-                <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
-                    <button class="demo-login-shortcut table-action-btn" data-email="director@educsn.sn" style="font-size:11px; padding:4px 8px;">👨‍💼 Directeur</button>
-                    <button class="demo-login-shortcut table-action-btn" data-email="comptable@educsn.sn" style="font-size:11px; padding:4px 8px;">💵 Comptable</button>
-                    <button class="demo-login-shortcut table-action-btn" data-email="enseignant@educsn.sn" style="font-size:11px; padding:4px 8px;">👩‍🏫 Enseignant</button>
-                    <button class="demo-login-shortcut table-action-btn" data-email="parent@educsn.sn" style="font-size:11px; padding:4px 8px;">👨‍👩‍👧 Parent</button>
-                    <button class="demo-login-shortcut table-action-btn" data-email="student@educsn.sn" style="font-size:11px; padding:4px 8px;">🎒 Élève</button>
-                </div>
-            </div>
-
             <div style="text-align:center; margin-top:20px; font-size:13px; color:var(--text-secondary);">
                 Pas encore d'espace pour votre école ? <a href="#" id="goto-register-btn" style="color:var(--accent-color); font-weight:600; text-decoration:none;">Inscrire votre établissement</a>
             </div>
         </div>
     `;
-
-    // Handle demo login shortcuts
-    container.querySelectorAll('.demo-login-shortcut').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('login-email').value = btn.dataset.email;
-            document.getElementById('login-password').value = "password123";
-        });
-    });
 
     // Handle goto register
     const gotoRegister = document.getElementById('goto-register-btn');
@@ -79,7 +60,7 @@ export function renderLoginPortal(container, onLoginSuccess) {
         submitBtn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Connexion...";
 
         try {
-            const res = await fetch(`${API_BASE_URL}/v1/auth/login`, {
+            const res = await apiFetch(`${API_BASE_URL}/v1/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password })
