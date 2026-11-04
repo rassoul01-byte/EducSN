@@ -9,6 +9,7 @@ from typing import List, Optional
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db, SessionLocal
@@ -47,20 +48,35 @@ def bootstrap_superadmin():
                 email=email,
                 password_hash=security.hash_password(password),
                 full_name="Super Admin EducSN",
-                phone=SAAS_ADMIN_PHONE,
+                phone=None,  # the SaaS inbox is keyed by SAAS_ADMIN_PHONE, not by this account
                 role=ROLE_SUPERADMIN,
                 school_id=None,
             ))
             db.commit()
             logger.info("Compte super-admin créé pour %s", email)
+    except IntegrityError:
+        db.rollback()  # created concurrently by another instance
     finally:
         db.close()
 
 
+_started = False
+
+
+def startup():
+    """Applies pending migrations and creates the super-admin. Idempotent and cheap
+    once done; also called explicitly on Vercel where ASGI lifespan may not run."""
+    global _started
+    if _started:
+        return
+    seed_educsn.init_db()  # Alembic migrations, never drops data
+    bootstrap_superadmin()
+    _started = True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    seed_educsn.init_db()  # create missing tables, never drops data
-    bootstrap_superadmin()
+    startup()
     yield
 
 

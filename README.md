@@ -62,7 +62,7 @@ Exécutez le script d'initialisation et de démarrage :
 ```
 
 Ce script effectue automatiquement :
-1. La création des tables manquantes (sans effacer les données existantes).
+1. L'application des migrations de base de données (sans effacer les données existantes).
 2. Le lancement de l'API FastAPI Backend sur `http://localhost:8000`.
 3. Le lancement du serveur Web Frontend sur `http://localhost:3000`.
 
@@ -101,9 +101,42 @@ python -m pytest
 
 ---
 
+## 🗄️ Base de données & migrations (Alembic)
+
+Le schéma est versionné avec **Alembic** (`backend/migrations/`). Au démarrage, l'API applique automatiquement les migrations en attente (sans jamais supprimer de données) ; une base créée avant Alembic est reconnue et alignée.
+
+Après une modification de `backend/models_educsn.py` :
+```bash
+cd backend
+alembic revision --autogenerate -m "description du changement"
+# relire le fichier généré dans migrations/versions/, puis :
+alembic upgrade head
+```
+
+Les tests tournent sur SQLite par défaut ; pour les lancer sur PostgreSQL (base **jetable**, vidée au lancement) :
+```bash
+TEST_DATABASE_URL=postgresql://user:motdepasse@localhost:5432/educsn_test python -m pytest
+```
+
+---
+
+## ☁️ Déploiement Vercel + Supabase
+
+1. **Supabase** : créez un projet, puis copiez la chaîne de connexion *Transaction pooler* (port 6543) dans *Project Settings → Database*.
+2. **Vercel** : importez le dépôt, puis définissez les variables d'environnement du projet :
+   * `DATABASE_URL` : la chaîne Supabase (ajoutez `?sslmode=require`)
+   * `EDUCSN_ENV=production`, `EDUCSN_SECRET_KEY` (longue chaîne aléatoire, différente du développement)
+   * `ALLOWED_ORIGINS` : l'URL publique (ex. `https://educsn.vercel.app`)
+   * `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SAAS_ADMIN_PHONE`
+3. **Déployez.** Au premier démarrage, l'API crée les tables via les migrations et le compte super-admin. Les démarrages simultanés sont sérialisés (verrou PostgreSQL).
+
+Sans `DATABASE_URL` PostgreSQL, l'API refuse de démarrer sur Vercel : aucune donnée n'est jamais stockée sur le disque éphémère de la fonction.
+
+---
+
 ## 🧹 Réinitialisation de la Base de Données
 
-Le démarrage ne supprime plus jamais de données (il crée seulement les tables manquantes).
+Le démarrage ne supprime jamais de données (il applique seulement les migrations en attente).
 Pour effacer volontairement **toutes** les données en développement (refusé si `EDUCSN_ENV=production`) :
 ```bash
 cd backend

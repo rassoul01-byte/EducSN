@@ -1,5 +1,12 @@
-import sys
+"""
+Vercel serverless entry point.
+
+Configuration comes from the Vercel project's environment variables
+(DATABASE_URL = Supabase pooled connection string, EDUCSN_SECRET_KEY, ...).
+Data must never be stored on the function's local disk.
+"""
 import os
+import sys
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 parent_dir = os.path.dirname(current_dir)
@@ -10,14 +17,11 @@ if backend_dir not in sys.path:
 if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
-# Handle Vercel serverless environment database initialization
-if os.environ.get("VERCEL"):
-    os.environ["DATABASE_URL"] = "sqlite:////tmp/educsn.db"
-    try:
-        import seed_educsn
-        if not os.path.exists("/tmp/educsn.db"):
-            seed_educsn.seed_db()
-    except Exception as e:
-        print("Vercel Auto-seed log:", e)
+if os.environ.get("VERCEL") and not os.environ.get("DATABASE_URL", "").startswith(("postgres://", "postgresql")):
+    raise RuntimeError("DATABASE_URL (Supabase PostgreSQL) doit être défini dans les variables d'environnement Vercel.")
 
-from main import app
+from main import app, startup  # noqa: E402
+
+# ASGI lifespan events are not guaranteed on Vercel: run migrations and the
+# super-admin bootstrap once per cold start (serialised by an advisory lock).
+startup()

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Index, text
 from sqlalchemy.orm import relationship
 from database import Base
 import datetime
@@ -38,7 +38,7 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=True)  # optional: parents may log in by phone
     password_hash = Column(String, nullable=True)  # None until the account is activated
     full_name = Column(String)
-    phone = Column(String, nullable=True, index=True)  # normalized (9 digits for Senegal); login identifier
+    phone = Column(String, nullable=True, index=True, unique=True)  # normalized (9 digits for Senegal); login identifier
     role = Column(String, index=True, default="director") # 'superadmin', 'director', 'accountant', 'teacher', 'parent', 'student'
     is_active = Column(Boolean, default=True)
     created_at = Column(String, default=lambda: datetime.date.today().isoformat())
@@ -95,6 +95,9 @@ class Parent(Base):
 
 class Student(Base):
     __tablename__ = "students"
+    __table_args__ = (
+        Index("uq_students_school_number", "school_id", "student_number", unique=True),
+    )
     id = Column(Integer, primary_key=True, index=True)
     school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=True)
@@ -136,6 +139,9 @@ class Grade(Base):
 
 class Attendance(Base):
     __tablename__ = "attendances"
+    __table_args__ = (
+        Index("uq_attendances_student_date", "student_id", "date", unique=True),
+    )
     id = Column(Integer, primary_key=True, index=True)
     school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
     student_id = Column(Integer, ForeignKey("students.id"), index=True)
@@ -151,8 +157,16 @@ class Attendance(Base):
     student = relationship("Student", back_populates="attendances")
 
 
+DOSSIER_STATUS_SQL = "status IN ('Impayé', 'Partiel', 'Payé')"
+
+
 class Payment(Base):
     __tablename__ = "payments"
+    __table_args__ = (
+        Index("uq_payments_one_dossier", "student_id", unique=True,
+              postgresql_where=text(DOSSIER_STATUS_SQL), sqlite_where=text(DOSSIER_STATUS_SQL)),
+        Index("ix_payments_reference", "reference"),
+    )
     id = Column(Integer, primary_key=True, index=True)
     school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
     student_id = Column(Integer, ForeignKey("students.id"), index=True)

@@ -1,6 +1,11 @@
 """
-Test configuration: isolated SQLite database and fixed test secrets.
+Test configuration: isolated database and fixed test secrets.
 Environment variables must be set BEFORE the application modules are imported.
+
+By default the suite runs on a temporary SQLite file. To run it against
+PostgreSQL (same engine as Supabase), point TEST_DATABASE_URL to a THROWAWAY
+database: it is wiped at the start of the run.
+    TEST_DATABASE_URL=postgresql://user:pwd@host:5432/educsn_test python -m pytest
 """
 import os
 import sys
@@ -8,11 +13,14 @@ import tempfile
 
 import pytest
 
-_DB_PATH = os.path.join(tempfile.gettempdir(), "educsn_pytest.db")
-if os.path.exists(_DB_PATH):
-    os.remove(_DB_PATH)
-
-os.environ["DATABASE_URL"] = f"sqlite:///{_DB_PATH}"
+_TEST_DB_URL = os.environ.get("TEST_DATABASE_URL")
+if _TEST_DB_URL:
+    os.environ["DATABASE_URL"] = _TEST_DB_URL
+else:
+    _DB_PATH = os.path.join(tempfile.gettempdir(), "educsn_pytest.db")
+    if os.path.exists(_DB_PATH):
+        os.remove(_DB_PATH)
+    os.environ["DATABASE_URL"] = f"sqlite:///{_DB_PATH}"
 os.environ["EDUCSN_ENV"] = "test"
 os.environ["EDUCSN_SECRET_KEY"] = "pytest-secret-key-not-used-anywhere-else-0123456789"
 os.environ["SUPERADMIN_EMAIL"] = "sa@test.local"
@@ -23,6 +31,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient  # noqa: E402
 from main import app  # noqa: E402
+
+if _TEST_DB_URL:
+    import seed_educsn  # noqa: E402
+    seed_educsn.reset_db()  # start from an empty, fully migrated database
 
 PASSWORD = "Motdepasse1"
 
