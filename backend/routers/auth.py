@@ -9,7 +9,7 @@ from deps import get_current_user
 from services import accounts, audit, ratelimit
 import models_educsn as models
 from schemas import auth as schemas
-from schemas.auth import PLAN_LIMITS
+from services import subscriptions
 import security
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth & Onboarding"])
@@ -53,7 +53,7 @@ def _revoke_sessions(user: models.User) -> None:
 
 @router.post("/register-school", response_model=schemas.TokenResponse)
 def register_school(payload: schemas.RegisterSchoolRequest, request: Request, db: Session = Depends(get_db)):
-    """Creates School + Director account. Paid plans start in 'Pending_Payment'."""
+    """Creates School + Director account. Paid plans start with a free trial."""
     ip_key = ratelimit.ip_key("register", request)
     ratelimit.check(db, [(ip_key, settings.max_registrations_per_ip_hour)], window_minutes=60)
     ratelimit.record(db, [ip_key])
@@ -76,11 +76,8 @@ def register_school(payload: schemas.RegisterSchoolRequest, request: Request, db
         phone=payload.phone,
         address=payload.address,
         logo_url=payload.logo_url,
-        subscription_plan=plan,
-        # A paid plan is only activated once the payment has been verified.
-        subscription_status="Active" if plan == "freemium" else "Pending_Payment",
-        student_limit=PLAN_LIMITS[plan],
     )
+    subscriptions.start_plan(school, plan)  # freemium: active; paid plan: free trial
     db.add(school)
     db.flush()
 

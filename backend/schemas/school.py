@@ -105,15 +105,22 @@ class CashPaymentRequest(BaseModel):
 
 
 class SchoolStatusUpdateRequest(BaseModel):
+    """Super-admin: suspend / reactivate a school, change its plan or its expiry date (e.g. Entreprise)."""
     status: str
     plan: Optional[str] = None
+    expires_at: Optional[str] = None
 
     @field_validator("status")
     @classmethod
     def valid_status(cls, v: str) -> str:
-        if v not in {"Active", "Suspended", "Pending_Payment", "Expired"}:
-            raise ValueError("Statut invalide.")
+        if v not in {"Active", "Suspended"}:
+            raise ValueError("Statut invalide (Active ou Suspended).")
         return v
+
+    @field_validator("expires_at")
+    @classmethod
+    def valid_expiry(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_iso_date(v)
 
     @field_validator("plan")
     @classmethod

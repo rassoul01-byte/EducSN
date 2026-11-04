@@ -12,12 +12,13 @@ Rules enforced here:
 """
 from typing import Optional, Callable
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from database import get_db
 import models_educsn as models
 import security
+from services import subscriptions
 
 ROLE_SUPERADMIN = "superadmin"
 ROLE_DIRECTOR = "director"
@@ -29,6 +30,10 @@ ROLE_STUDENT = "student"
 STAFF_ROLES = {ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER}
 ALL_SCHOOL_ROLES = STAFF_ROLES | {ROLE_PARENT, ROLE_STUDENT}
 
+# Expired subscription: the staff keeps reading, only these writes stay possible (renewal, own account).
+READ_ONLY_ALLOWED_PATHS = ("/api/subscription", "/api/me/", "/api/v1/auth/")
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
 
 def _unauthorized(detail: str = "Authentification requise.") -> HTTPException:
     return HTTPException(
@@ -39,6 +44,7 @@ def _unauthorized(detail: str = "Authentification requise.") -> HTTPException:
 
 
 def get_current_user(
+    request: Request,
     authorization: Optional[str] = Header(None),
     db: Session = Depends(get_db),
 ) -> models.User:
@@ -58,6 +64,15 @@ def get_current_user(
         school = user.school
         if not school or not school.is_active or school.subscription_status == "Suspended":
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Établissement suspendu ou inexistant.")
+        if subscriptions.refresh(school):  # trial / subscription dates passed since the last request
+            db.commit()
+        if (subscriptions.is_read_only(school) and user.role in STAFF_ROLES and request.method not in SAFE_METHODS
+                and not request.url.path.startswith(READ_ONLY_ALLOWED_PATHS)):
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Abonnement expiré : l'établissement est en lecture seule. "
+                       "Le directeur peut le renouveler depuis « Mon abonnement ».",
+            )
     return user
 
 

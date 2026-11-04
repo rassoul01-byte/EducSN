@@ -143,6 +143,16 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## 🧾 Abonnements EducSN
+
+* **Un seul catalogue** : prix, limites d'élèves et contenu des forfaits sont définis dans `backend/services/plans.py` et servis par `GET /api/plans` (page d'accueil, inscription, « Mon abonnement », console).
+* **Essai gratuit** : un forfait payant démarre par 30 jours d'essai ; Freemium n'expire jamais.
+* **Paiement** : le directeur paie 1, 3, 6 ou 12 mois par Wave ou Orange Money depuis « Mon abonnement » (montant calculé par le serveur) ; EducSN confirme la réception dans la console, et la période s'ajoute à la fin de la période en cours.
+* **Expiration automatique** : à l'échéance, 7 jours de grâce avec bandeau d'alerte, puis **lecture seule** pour le personnel (consultation possible, plus de saisie) jusqu'au renouvellement. Les parents et élèves ne sont pas bloqués.
+* **Relances** : tâche quotidienne `/api/cron/subscriptions` (Vercel Cron, `CRON_SECRET`) : rappels au directeur à J-7, J-3, J-1, à l'expiration et au passage en lecture seule (une seule fois chacun), alerte à EducSN.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

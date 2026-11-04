@@ -1,17 +1,14 @@
 """SaaS super-admin console: schools and subscriptions."""
-import datetime
-
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
 import models_educsn as models
 from deps import require_roles, ROLE_SUPERADMIN, ROLE_DIRECTOR
-from schemas.auth import PLAN_LIMITS
 from schemas.school import SchoolStatusUpdateRequest
-from services import audit
+from services import audit, subscriptions as subs
 from services.notifications import add_notification
+from services.plans import PLANS, PLAN_LIMITS, plan_name
 
 router = APIRouter(tags=["Console SaaS"])
 
@@ -19,7 +16,10 @@ router = APIRouter(tags=["Console SaaS"])
 @router.get("/api/saas/schools")
 def get_saas_schools(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_SUPERADMIN))):
     results = []
-    for s in db.query(models.School).all():
+    changed = False
+    for s in db.query(models.School).order_by(models.School.name).all():
+        changed |= subs.refresh(s)
+        price = PLANS.get(s.subscription_plan, {}).get("monthly_price") or 0
         director = db.query(models.User).filter(models.User.school_id == s.id, models.User.role == ROLE_DIRECTOR).first()
         results.append({
             "id": str(s.id),
@@ -31,12 +31,19 @@ def get_saas_schools(db: Session = Depends(get_db), user: models.User = Depends(
             "director_email": director.email if director else "",
             "director_phone": (director.phone if director and director.phone else s.phone) or "",
             "plan": s.subscription_plan or "basic",
+            "plan_name": plan_name(s.subscription_plan),
             "status": s.subscription_status or "Active",
+            "status_label": subs.STATUS_LABELS.get(s.subscription_status, s.subscription_status),
+            "expires_at": s.subscription_expires_at,
+            # Monthly recurring revenue counts paying schools only (not trials, not expired ones)
+            "monthly_value": price if s.subscription_status in (subs.ACTIVE, subs.PAST_DUE) else 0,
             "last_payment_ref": s.last_payment_ref,
             "student_count": db.query(models.Student).filter(models.Student.school_id == s.id).count(),
             "student_limit": s.student_limit or 200,
             "created_at": s.created_at or "",
         })
+    if changed:
+        db.commit()
     return results
 
 
@@ -52,21 +59,32 @@ def update_saas_school_status(
     if not school:
         raise HTTPException(status_code=404, detail="Établissement non trouvé")
 
-    school.subscription_status = payload.status
     if payload.plan:
         school.subscription_plan = payload.plan
         school.student_limit = PLAN_LIMITS[payload.plan]
-    if payload.status == "Active":
-        school.subscription_expires_at = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+    if payload.expires_at:
+        school.subscription_expires_at = payload.expires_at
+        school.subscription_reminder = None
+    if payload.status == "Suspended":
+        school.subscription_status = subs.SUSPENDED
+    else:  # reactivation: the status follows the dates again (paid period, grace, read-only)
+        if school.subscription_status in (subs.SUSPENDED, subs.TRIAL) and payload.expires_at:
+            school.subscription_status = subs.ACTIVE
+        elif school.subscription_status == subs.SUSPENDED:
+            school.subscription_status = subs.ACTIVE
+        subs.refresh(school)
     audit.log(db, "school.status", user, school_id=school.id, target_type="school", target_id=school.id,
-              details={"status": payload.status, "plan": school.subscription_plan})
+              details={"status": school.subscription_status, "plan": school.subscription_plan,
+                       "expires_at": school.subscription_expires_at})
     db.commit()
 
     director = db.query(models.User).filter(models.User.school_id == school.id, models.User.role == ROLE_DIRECTOR).first()
     if director and director.phone:
         add_notification(db, director.phone,
                          f"NOTIFICATION SAAS EDUCSN: Le statut de votre établissement {school.name} a été mis à jour : "
-                         f"{payload.status} (Forfait : {school.subscription_plan.upper()}).",
+                         f"{subs.STATUS_LABELS.get(school.subscription_status, school.subscription_status)} "
+                         f"(Forfait : {plan_name(school.subscription_plan)}).",
                          kind="saas", school_id=school.id)
         db.commit()
-    return {"status": "success", "message": f"Statut de l'établissement {school.name} mis à jour : {payload.status}"}
+    return {"status": "success", "subscription_status": school.subscription_status,
+            "message": f"Établissement {school.name} : {subs.STATUS_LABELS.get(school.subscription_status)}"}

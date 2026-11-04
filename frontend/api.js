@@ -244,3 +244,13 @@ export function formatDateFr(iso) {
     const d = new Date(`${iso}T12:00:00`);
     return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+
+// --------------------------------------------------------------------------- //
+// SaaS plans and subscription
+// --------------------------------------------------------------------------- //
+export const fetchPlans = () => getJson('/plans', 'Impossible de charger les forfaits.');
+export const fetchSubscription = () => getJson('/subscription', "Impossible de charger l'abonnement.");
+export const subscriptionCheckout = (body) => postJson('/subscription/checkout', body, 'Demande de paiement impossible.');
+export const fetchSaasInvoices = (status) => getJson(`/saas/invoices${status ? `?status=${encodeURIComponent(status)}` : ''}`, 'Impossible de charger les paiements.');
+export const decideSaasInvoice = (id, approved) => postJson(`/saas/invoices/${id}/confirm`, { approved }, 'Traitement du paiement impossible.');
+export const updateSchoolStatus = (id, body) => postJson(`/saas/schools/${encodeURIComponent(id)}/update-status`, body, 'Mise à jour impossible.');

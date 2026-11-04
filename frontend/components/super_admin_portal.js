@@ -1,193 +1,136 @@
-// SaaS Super Admin Portal: Multi-Tenancy Management & School Monitoring
+// SaaS super-admin console: schools, subscriptions, payments to verify, alerts.
 
-import { API_BASE_URL, apiFetch } from '../api.js';
+import { API_BASE_URL, apiFetch, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr } from '../api.js';
+import { money } from './subscription_portal.js';
+
+const STATUS_STYLE = {
+    Active: ['#dcfce7', '#15803d'], Trial: ['#e0f2fe', '#0369a1'], Past_Due: ['#fef3c7', '#b45309'],
+    Expired: ['#fee2e2', '#b91c1c'], Suspended: ['#fee2e2', '#b91c1c'],
+};
+
+function card(title, value, sub, color = 'inherit') {
+    return `<div class="summary-card"><div class="card-title">${title}</div>
+        <div class="card-value" style="color:${color};">${value}</div>
+        <div class="card-trend neutral">${sub}</div></div>`;
+}
 
 export async function renderSuperAdminPortal(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
 
     try {
-        const res = await apiFetch(`${API_BASE_URL}/saas/schools`);
-        const schools = res.ok ? await res.json() : [];
-
-        // Super-admin inbox (phone resolved server-side from the authenticated account)
-        const notifRes = await apiFetch(`${API_BASE_URL}/notifications/me`);
+        const [schoolsRes, notifRes, pending] = await Promise.all([
+            apiFetch(`${API_BASE_URL}/saas/schools`),
+            apiFetch(`${API_BASE_URL}/notifications/me`),
+            fetchSaasInvoices('En attente'),
+        ]);
+        const schools = schoolsRes.ok ? await schoolsRes.json() : [];
         const notifications = notifRes.ok ? await notifRes.json() : [];
 
-        // Calculate SaaS Metrics
-        const totalSchools = schools.length;
-        const activeSchools = schools.filter(s => s.status === 'Active').length;
-        const pendingPaymentSchools = schools.filter(s => s.status === 'Pending_Payment').length;
+        const count = (st) => schools.filter(s => s.status === st).length;
+        const mrr = schools.reduce((sum, s) => sum + (s.monthly_value || 0), 0);
+        const paying = schools.filter(s => s.monthly_value > 0).length;
         const totalStudents = schools.reduce((sum, s) => sum + s.student_count, 0);
-
-        // MRR Calculation
-        const mrr = schools.reduce((sum, s) => {
-            if (s.status !== 'Active') return sum;
-            if (s.plan === 'basic') return sum + 45000;
-            if (s.plan === 'premium') return sum + 90000;
-            return sum;
-        }, 0);
 
         container.innerHTML = `
             <div class="view-title-container">
                 <div>
-                    <h1 class="view-title"><i class="fa-solid fa-crown" style="color:#d97706;"></i> Console Super Administrateur SaaS EducSN</h1>
-                    <div class="view-subtitle">Supervision multi-établissements, gestion des abonnements et notifications en temps réel</div>
+                    <h1 class="view-title"><i class="fa-solid fa-crown" style="color:#d97706;"></i> Console EducSN</h1>
+                    <div class="view-subtitle">Établissements, abonnements et paiements à vérifier</div>
                 </div>
             </div>
 
-            <!-- SaaS Key Metrics Grid -->
-            <div class="summary-cards-grid" style="margin-bottom:32px;">
-                <div class="summary-card">
-                    <div class="card-title">Établissements Inscrits</div>
-                    <div class="card-value" style="color:var(--accent-color);">${totalSchools}</div>
-                    <div class="card-trend up"><i class="fa-solid fa-school"></i> ${activeSchools} Actifs | ${pendingPaymentSchools} En attente</div>
-                    <div class="card-icon-bg"><i class="fa-solid fa-building-columns"></i></div>
-                </div>
-
-                <div class="summary-card">
-                    <div class="card-title">Revenu Mensuel Récurrent (MRR)</div>
-                    <div class="card-value" style="color:#16a34a;">${mrr.toLocaleString()} FCFA</div>
-                    <div class="card-trend up"><i class="fa-solid fa-arrow-up"></i> Compte marchand 78 237 39 42</div>
-                    <div class="card-icon-bg"><i class="fa-solid fa-sack-dollar"></i></div>
-                </div>
-
-                <div class="summary-card">
-                    <div class="card-title">Total Élèves Hébergés</div>
-                    <div class="card-value">${totalStudents}</div>
-                    <div class="card-trend neutral"><i class="fa-solid fa-user-graduate"></i> Multi-tenancy isolé</div>
-                    <div class="card-icon-bg"><i class="fa-solid fa-users"></i></div>
-                </div>
-
-                <div class="summary-card">
-                    <div class="card-title">Notifications Administrateur</div>
-                    <div class="card-value" style="color:#25d366;">${notifications.length}</div>
-                    <div class="card-trend up"><i class="fa-brands fa-whatsapp"></i> Alertes WhatsApp Directes</div>
-                    <div class="card-icon-bg"><i class="fa-solid fa-bell"></i></div>
-                </div>
+            <div class="summary-cards-grid" style="margin-bottom:24px;">
+                ${card('Établissements', schools.length, `${paying} payants · ${count('Trial')} en essai`, 'var(--accent-color)')}
+                ${card('Revenu mensuel récurrent', money(mrr), 'Écoles payantes à jour ou en délai de grâce', '#16a34a')}
+                ${card('À surveiller', count('Past_Due') + count('Expired'), `${count('Past_Due')} en grâce · ${count('Expired')} en lecture seule`, 'var(--warning-color)')}
+                ${card('Élèves hébergés', totalStudents, `${count('Suspended')} école(s) suspendue(s)`)}
             </div>
 
-            <!-- Main Content: Schools Table + Admin Notifications Feed -->
+            <div class="profile-section-card" style="margin-bottom:24px;">
+                <div class="section-card-title"><span><i class="fa-solid fa-money-check-dollar"></i> Paiements à vérifier</span>
+                    <span class="badge" style="font-size:12px; font-weight:700;">${pending.length}</span></div>
+                ${pending.length === 0 ? '<p style="font-size:13px; color:var(--text-secondary);">Aucun paiement en attente.</p>' : `
+                <p style="font-size:12px; color:var(--text-secondary); margin:0 0 12px;">Vérifiez la réception sur le compte marchand (montant et référence) avant de confirmer : l'abonnement est alors prolongé automatiquement.</p>
+                <div style="overflow-x:auto;"><table class="data-table" style="font-size:13px;">
+                    <thead><tr><th>Date</th><th>Établissement</th><th>Forfait</th><th>Montant</th><th>Opérateur · payeur</th><th>Référence</th><th></th></tr></thead>
+                    <tbody>${pending.map(i => `<tr>
+                        <td style="white-space:nowrap;">${i.date}</td><td><strong>${i.school_name}</strong></td>
+                        <td>${i.plan_name} · ${i.months} mois</td><td><strong>${money(i.amount)}</strong></td>
+                        <td>${i.method} · <code>${i.payer_phone || ''}</code></td><td><code>${i.reference}</code></td>
+                        <td style="white-space:nowrap; text-align:right;">
+                            <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="1" style="background:#16a34a; color:white; border:none;">Confirmer</button>
+                            <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="0">Rejeter</button>
+                        </td></tr>`).join('')}</tbody>
+                </table></div>`}
+            </div>
+
             <div class="parent-dashboard-grid" style="align-items:flex-start;">
-                
-                <!-- Left: Registered Schools Table -->
                 <div class="profile-section-card" style="flex:2;">
-                    <div class="section-card-title" style="display:flex; justify-content:space-between; align-items:center;">
-                        <span><i class="fa-solid fa-list-check"></i> Liste des Établissements Inscrits</span>
-                        <span class="badge" style="background:var(--accent-light); color:var(--accent-color); font-size:12px; font-weight:700; padding:4px 10px; border-radius:12px;">${totalSchools} Écoles</span>
-                    </div>
-
+                    <div class="section-card-title"><span><i class="fa-solid fa-list-check"></i> Établissements</span></div>
                     <div style="overflow-x:auto;">
                         <table class="data-table" style="font-size:13px;">
-                            <thead>
-                                <tr>
-                                    <th>Établissement</th>
-                                    <th>Directeur & Contact</th>
-                                    <th>Forfait</th>
-                                    <th>Statut</th>
-                                    <th>Élèves</th>
-                                    <th style="text-align:right;">Actions SaaS</th>
-                                </tr>
-                            </thead>
+                            <thead><tr><th>Établissement</th><th>Directeur</th><th>Forfait</th><th>Statut</th><th>Échéance</th><th>Élèves</th><th></th></tr></thead>
                             <tbody>
-                                ${schools.length === 0 ? `
-                                    <tr><td colspan="6" style="text-align:center; padding:20px;">Aucun établissement inscrit pour le moment.</td></tr>
-                                ` : schools.map(s => `
-                                    <tr>
-                                        <td>
-                                            <strong>${s.name}</strong>
-                                            <div style="font-size:11px; color:var(--text-secondary);"><i class="fa-solid fa-location-dot"></i> ${s.address || 'Dakar'}</div>
-                                        </td>
-                                        <td>
-                                            <div style="font-weight:600;">${s.director_name}</div>
-                                            <div style="font-size:11px; color:var(--text-secondary);"><i class="fa-solid fa-phone"></i> ${s.director_phone}</div>
-                                        </td>
-                                        <td>
-                                            <span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:700; text-transform:uppercase; font-size:10px; padding:3px 8px; border-radius:6px;">
-                                                ${s.plan}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span class="badge" style="background:${s.status === 'Active' ? '#dcfce7' : (s.status === 'Pending_Payment' ? '#fef3c7' : '#fee2e2')}; color:${s.status === 'Active' ? '#15803d' : (s.status === 'Pending_Payment' ? '#b45309' : '#b91c1c')}; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px;">
-                                                ${s.status === 'Active' ? '✓ Actif' : (s.status === 'Pending_Payment' ? '⏳ Attente Règlement' : '🚫 Suspendu')}
-                                            </span>
-                                        </td>
+                                ${schools.length === 0 ? '<tr><td colspan="7" style="text-align:center; padding:20px;">Aucun établissement inscrit.</td></tr>'
+                                : schools.map(s => {
+                                    const [bg, fg] = STATUS_STYLE[s.status] || ['#f1f5f9', '#334155'];
+                                    return `<tr>
+                                        <td><strong>${s.name}</strong><div style="font-size:11px; color:var(--text-secondary);">${s.address || ''}</div></td>
+                                        <td>${s.director_name}<div style="font-size:11px; color:var(--text-secondary);">${s.director_phone}</div></td>
+                                        <td>${s.plan_name}</td>
+                                        <td><span class="badge" style="background:${bg}; color:${fg}; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px;">${s.status_label}</span></td>
+                                        <td style="white-space:nowrap;">${s.expires_at ? formatDateFr(s.expires_at) : '—'}</td>
                                         <td><strong>${s.student_count}</strong> / ${s.student_limit}</td>
                                         <td style="text-align:right; white-space:nowrap;">
-                                            ${s.status !== 'Active' ? `
-                                                <button class="table-action-btn activate-school-btn" data-id="${s.id}" style="background:#16a34a; color:white; border:none; font-weight:700; padding:4px 10px; border-radius:6px; font-size:11px;">
-                                                    <i class="fa-solid fa-check"></i> Activer
-                                                </button>
-                                            ` : `
-                                                <button class="table-action-btn suspend-school-btn" data-id="${s.id}" style="background:#dc2626; color:white; border:none; font-weight:700; padding:4px 10px; border-radius:6px; font-size:11px;">
-                                                    <i class="fa-solid fa-ban"></i> Suspendre
-                                                </button>
-                                            `}
-                                        </td>
-                                    </tr>
-                                `).join('')}
+                                            ${s.status === 'Suspended'
+                                                ? `<button class="table-action-btn school-status" data-id="${s.id}" data-status="Active">Réactiver</button>`
+                                                : `<button class="table-action-btn school-status" data-id="${s.id}" data-status="Suspended" style="color:var(--danger-color);">Suspendre</button>`}
+                                        </td></tr>`;
+                                }).join('')}
                             </tbody>
                         </table>
                     </div>
                 </div>
 
-                <!-- Right: Instant Notifications Center (Phone 782373942) -->
                 <div class="profile-section-card" style="flex:1;">
-                    <div class="section-card-title"><i class="fa-solid fa-bell" style="color:#25d366;"></i> Alertes Inscriptions (78 237 39 42)</div>
-                    <p style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;">
-                        Notifications automatiques envoyées au numéro marchand lors de chaque nouvelle inscription d'école.
-                    </p>
-
+                    <div class="section-card-title"><span><i class="fa-solid fa-bell"></i> Alertes</span></div>
                     <div style="display:flex; flex-direction:column; gap:12px; max-height:450px; overflow-y:auto;">
-                        ${notifications.length === 0 ? `
-                            <div style="text-align:center; color:var(--text-secondary); padding:20px; font-size:13px;">Aucune nouvelle alerte.</div>
-                        ` : notifications.map(n => `
+                        ${notifications.length === 0 ? '<div style="text-align:center; color:var(--text-secondary); padding:20px; font-size:13px;">Aucune alerte.</div>'
+                        : notifications.map(n => `
                             <div style="background:var(--bg-primary); border:1px solid var(--border-color); border-radius:12px; padding:12px 14px; font-size:12px; line-height:1.5;">
-                                <div style="display:flex; justify-content:space-between; color:var(--accent-color); font-weight:700; font-size:11px; margin-bottom:4px;">
-                                    <span><i class="fa-brands fa-whatsapp"></i> WhatsApp Notif</span>
-                                    <span>${n.date}</span>
-                                </div>
+                                <div style="color:var(--text-secondary); font-size:11px; margin-bottom:4px;">${n.date}</div>
                                 <div style="white-space:pre-line;">${n.text}</div>
-                            </div>
-                        `).join('')}
+                            </div>`).join('')}
                     </div>
                 </div>
-
             </div>
         `;
 
-        // Event Handlers
-        container.querySelectorAll('.activate-school-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const schoolId = btn.dataset.id;
-                const updateRes = await apiFetch(`${API_BASE_URL}/saas/schools/${schoolId}/update-status`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: 'Active' })
-                });
-                if (updateRes.ok) {
-                    if (window.showToast) window.showToast("Abonnement activé avec succès !");
-                    renderSuperAdminPortal(container);
-                }
-            });
-        });
+        const refresh = () => renderSuperAdminPortal(container);
 
-        container.querySelectorAll('.suspend-school-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const schoolId = btn.dataset.id;
-                const updateRes = await apiFetch(`${API_BASE_URL}/saas/schools/${schoolId}/update-status`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: 'Suspended' })
-                });
-                if (updateRes.ok) {
-                    if (window.showToast) window.showToast("Établissement suspendu.", "warning");
-                    renderSuperAdminPortal(container);
-                }
-            });
-        });
+        container.querySelectorAll('.inv-decide').forEach(btn => btn.addEventListener('click', async () => {
+            const approved = btn.dataset.approved === '1';
+            if (!confirm(approved ? 'Confirmer la réception de ce paiement ?' : 'Rejeter ce paiement ?')) return;
+            btn.disabled = true;
+            try {
+                await decideSaasInvoice(btn.dataset.id, approved);
+                window.showToast?.(approved ? 'Paiement confirmé, abonnement prolongé.' : 'Paiement rejeté.');
+                refresh();
+            } catch (err) { alert(err.message); btn.disabled = false; }
+        }));
 
+        container.querySelectorAll('.school-status').forEach(btn => btn.addEventListener('click', async () => {
+            const suspend = btn.dataset.status === 'Suspended';
+            if (suspend && !confirm("Suspendre cet établissement ? Plus personne ne pourra s'y connecter.")) return;
+            btn.disabled = true;
+            try {
+                await updateSchoolStatus(btn.dataset.id, { status: btn.dataset.status });
+                window.showToast?.(suspend ? 'Établissement suspendu.' : 'Établissement réactivé.');
+                refresh();
+            } catch (err) { alert(err.message); btn.disabled = false; }
+        }));
     } catch (err) {
         console.error(err);
-        container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--danger-color);">Erreur de chargement du portail Super Admin.</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--danger-color);">Erreur de chargement de la console.</div>`;
     }
 }

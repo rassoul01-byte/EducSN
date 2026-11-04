@@ -16,8 +16,10 @@ class School(Base):
     phone = Column(String, nullable=True)
     address = Column(String, nullable=True)
     subscription_plan = Column(String, default="basic") # 'freemium', 'basic', 'premium', 'entreprise'
-    subscription_status = Column(String, default="Active") # 'Active', 'Trial', 'Expired', 'Pending_Payment'
-    subscription_expires_at = Column(String, nullable=True)
+    # 'Trial', 'Active', 'Past_Due' (expired, grace period), 'Expired' (read-only), 'Suspended'
+    subscription_status = Column(String, default="Active")
+    subscription_expires_at = Column(String, nullable=True)  # ISO date, last day covered (None: freemium)
+    subscription_reminder = Column(String, nullable=True)    # last reminder sent, e.g. "2026-12-01:7"
     last_payment_ref = Column(String, nullable=True)
     student_limit = Column(Integer, default=200)
     is_active = Column(Boolean, default=True)
@@ -343,3 +345,29 @@ class Homework(Base):
     created_at = Column(DateTime, nullable=False, default=utcnow_naive)
 
     author = relationship("User", foreign_keys=[created_by])
+
+
+class SubscriptionInvoice(Base):
+    """A school's SaaS subscription payment (Wave / Orange Money to the EducSN merchant account).
+
+    Created 'En attente' by the director; the super-admin confirms it after checking the
+    merchant account, which extends the subscription by `months`.
+    """
+    __tablename__ = "subscription_invoices"
+    id = Column(Integer, primary_key=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=False, index=True)
+    plan = Column(String, nullable=False)
+    months = Column(Integer, nullable=False)
+    amount = Column(Integer, nullable=False)  # FCFA, computed by the server from the plan catalogue
+    method = Column(String, nullable=False)
+    payer_phone = Column(String, nullable=True)
+    reference = Column(String, nullable=False, unique=True)
+    status = Column(String, nullable=False, default="En attente")  # En attente | Confirmé | Rejeté
+    period_start = Column(String, nullable=True)  # set on confirmation (ISO dates)
+    period_end = Column(String, nullable=True)
+    created_by = Column(String, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    confirmed_by = Column(String, ForeignKey("users.id"), nullable=True)
+    confirmed_at = Column(DateTime, nullable=True)
+
+    school = relationship("School")

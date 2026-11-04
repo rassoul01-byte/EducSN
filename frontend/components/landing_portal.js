@@ -1,3 +1,23 @@
+import { fetchPlans } from '../api.js';
+
+const landingPrice = (n) => `${Number(n).toLocaleString('fr-FR')} FCFA`;
+
+function landingPlanCard(p) {
+    const featured = !!p.recommended;
+    return `
+        <div style="background:white; border:${featured ? '2.5px solid #15803d' : '1px solid #e2e8f0'}; border-radius:20px; padding:32px; display:flex; flex-direction:column; justify-content:space-between; position:relative; ${featured ? 'box-shadow:0 10px 30px rgba(21,128,61,0.12);' : ''}">
+            ${featured ? '<span style="position:absolute; top:-12px; right:20px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:4px 12px; border-radius:12px;">RECOMMANDÉ</span>' : ''}
+            <div>
+                <div style="font-size:14px; font-weight:800; color:${featured ? '#15803d' : '#64748b'}; text-transform:uppercase;">${p.name}</div>
+                <div style="font-size:32px; font-weight:900; color:#0f172a; margin:12px 0;">${landingPrice(p.monthly_price)} <span style="font-size:13px; font-weight:500; color:#64748b;">/mois</span></div>
+                <ul style="font-size:13px; color:#475569; padding-left:18px; line-height:1.8;">${p.features.map(f => `<li>${f}</li>`).join('')}</ul>
+            </div>
+            <button class="pricing-plan-btn" data-plan="${p.code}" style="margin-top:24px; width:100%; padding:14px; font-weight:800; border-radius:12px; cursor:pointer; ${featured ? 'background:#15803d; color:white; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.3);' : 'border:1.5px solid #15803d; color:#15803d; background:transparent;'}">
+                ${p.monthly_price ? `Essayer ${p.name} gratuitement` : 'Démarrer gratuitement'}
+            </button>
+        </div>`;
+}
+
 export function renderLandingPortal(container, onNavigateLogin, onNavigateRegister, onNavigateDemo) {
     container.innerHTML = `
         <div class="landing-page-wrapper" style="background-color:var(--bg-primary); color:var(--text-primary); font-family:'Outfit', sans-serif;">
@@ -172,65 +192,16 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                     <h2 style="font-size:32px; font-weight:800; color:#0f172a; margin-top:6px;">Des tarifs adaptés à chaque établissement</h2>
                 </div>
 
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:24px;">
-                    <!-- Freemium -->
-                    <div style="background:white; border:1px solid #e2e8f0; border-radius:20px; padding:32px; display:flex; flex-direction:column; justify-content:space-between;">
-                        <div>
-                            <div style="font-size:14px; font-weight:800; color:#64748b;">FREEMIUM</div>
-                            <div style="font-size:32px; font-weight:900; color:#0f172a; margin:12px 0;">0 FCFA <span style="font-size:13px; font-weight:500; color:#64748b;">/mois</span></div>
-                            <ul style="font-size:13px; color:#475569; padding-left:18px; line-height:1.8;">
-                                <li>Jusqu'à <strong>50 élèves</strong></li>
-                                <li>Gestion de notes & absences</li>
-                                <li>Support communautaire</li>
-                            </ul>
-                        </div>
-                        <button class="pricing-plan-btn" data-plan="freemium" style="margin-top:24px; width:100%; padding:14px; border:1.5px solid #15803d; color:#15803d; background:transparent; font-weight:800; border-radius:12px; cursor:pointer;">
-                            Démarrer Gratuitement
-                        </button>
-                    </div>
-
-                    <!-- Basic -->
-                    <div style="background:white; border:2.5px solid #15803d; border-radius:20px; padding:32px; display:flex; flex-direction:column; justify-content:space-between; position:relative; box-shadow:0 10px 30px rgba(21,128,61,0.12);">
-                        <span style="position:absolute; top:-12px; right:20px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:4px 12px; border-radius:12px;">RECOMMANDÉ</span>
-                        <div>
-                            <div style="font-size:14px; font-weight:800; color:#15803d;">BASIC</div>
-                            <div style="font-size:32px; font-weight:900; color:#0f172a; margin:12px 0;">45 000 FCFA <span style="font-size:13px; font-weight:500; color:#64748b;">/mois</span></div>
-                            <ul style="font-size:13px; color:#475569; padding-left:18px; line-height:1.8;">
-                                <li>Jusqu'à <strong>200 élèves</strong></li>
-                                <li>Module Caisse & Reliquats</li>
-                                <li>IA Prévention Décrochage</li>
-                                <li>Notifications WhatsApp</li>
-                            </ul>
-                        </div>
-                        <button class="pricing-plan-btn" data-plan="basic" style="margin-top:24px; width:100%; padding:14px; background:#15803d; color:white; font-weight:800; border-radius:12px; border:none; cursor:pointer; box-shadow:0 4px 14px rgba(21,128,61,0.3);">
-                            Choisir le Forfait Basic
-                        </button>
-                    </div>
-
-                    <!-- Premium -->
-                    <div style="background:white; border:1px solid #e2e8f0; border-radius:20px; padding:32px; display:flex; flex-direction:column; justify-content:space-between;">
-                        <div>
-                            <div style="font-size:14px; font-weight:800; color:#d97706;">PREMIUM</div>
-                            <div style="font-size:32px; font-weight:900; color:#0f172a; margin:12px 0;">90 000 FCFA <span style="font-size:13px; font-weight:500; color:#64748b;">/mois</span></div>
-                            <ul style="font-size:13px; color:#475569; padding-left:18px; line-height:1.8;">
-                                <li>Jusqu'à <strong>1 000 élèves</strong></li>
-                                <li>Multi-Établissements</li>
-                                <li>Support prioritaire 24h/7d</li>
-                                <li>Toutes les fonctionnalités</li>
-                            </ul>
-                        </div>
-                        <button class="pricing-plan-btn" data-plan="premium" style="margin-top:24px; width:100%; padding:14px; border:1.5px solid #15803d; color:#15803d; background:transparent; font-weight:800; border-radius:12px; cursor:pointer;">
-                            Choisir le Forfait Premium
-                        </button>
-                    </div>
-                </div>
+                <!-- Filled from GET /api/plans (single source of truth for prices) -->
+                <div id="landing-plans" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:24px;"></div>
+                <p id="landing-trial-note" style="text-align:center; font-size:13px; color:#64748b; margin-top:20px;"></p>
             </section>
 
             <!-- CTA Final Banner -->
             <section style="background:linear-gradient(135deg, #15803d, #166534); padding:70px 20px; text-align:center; color:white;">
                 <div style="max-width:800px; margin:0 auto;">
                     <h2 style="font-size:32px; font-weight:900; margin-bottom:12px;">Prêt à moderniser la gestion de votre école ?</h2>
-                    <p style="font-size:16px; opacity:0.9; margin-bottom:30px;">Inscrivez votre établissement en 4 étapes simples et commencez l'aventure EducSN dès aujourd'hui.</p>
+                    <p style="font-size:16px; opacity:0.9; margin-bottom:30px;">Inscrivez votre établissement en 3 étapes simples et commencez l'aventure EducSN dès aujourd'hui.</p>
                     <button id="cta-bottom-register-btn" style="background:white; color:#15803d; font-size:16px; font-weight:800; padding:16px 36px; border-radius:14px; border:none; cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,0.2);">
                         <i class="fa-solid fa-rocket"></i> Inscrire mon école maintenant
                     </button>
@@ -258,9 +229,16 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
     document.getElementById('cta-bottom-register-btn')?.addEventListener('click', onNavigateRegister);
     document.getElementById('hero-demo-btn')?.addEventListener('click', onNavigateDemo);
 
-    container.querySelectorAll('.pricing-plan-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (onNavigateRegister) onNavigateRegister(btn.dataset.plan);
+    fetchPlans().then(cat => {
+        const grid = container.querySelector('#landing-plans');
+        if (!grid) return;
+        grid.innerHTML = cat.plans.filter(p => p.public).map(landingPlanCard).join('');
+        const note = container.querySelector('#landing-trial-note');
+        if (note) note.textContent = `Forfaits payants : ${cat.trial_days} jours d'essai gratuit, sans engagement. Plus de 1 000 élèves : forfait Entreprise sur devis.`;
+        grid.querySelectorAll('.pricing-plan-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (onNavigateRegister) onNavigateRegister(btn.dataset.plan);
+            });
         });
-    });
+    }).catch(() => { /* pricing unavailable: the rest of the page still works */ });
 }

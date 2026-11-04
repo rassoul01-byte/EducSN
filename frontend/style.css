@@ -2264,3 +2264,18 @@ body {
     border-color: var(--accent-color);
     color: #ffffff;
 }
+
+/* Subscription banner (trial ending, expired, read-only) */
+.subscription-banner {
+    margin: 16px 24px 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    border: 1px solid;
+}
+.subscription-banner.warning { background: rgba(255, 179, 0, 0.12); border-color: var(--warning-color); color: var(--text-primary); }
+.subscription-banner.danger { background: rgba(220, 38, 38, 0.10); border-color: var(--danger-color); color: var(--text-primary); }
+@media (max-width: 768px) {
+    .subscription-banner { margin: 12px 12px 0; }
+}

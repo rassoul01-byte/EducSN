@@ -20,16 +20,15 @@ from deps import (
 )
 import models_educsn as models
 from services import audit
-from services.notifications import add_notification, send_after_action, SAAS_ADMIN_PHONE
+from services.notifications import add_notification, send_after_action
 from services.payments import fcfa, confirm_transaction, new_reference, TX_PENDING, TX_REJECTED
 from services.gateway import GatewayError
 from services.online_payments import create_tuition_request
+from services import subscriptions
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Mobile Money Payments"])
 
-SAAS_MERCHANT_PHONE = SAAS_ADMIN_PHONE
 SUPPORTED_METHODS = {"Wave", "Orange Money"}
-SAAS_PLANS = {"basic", "premium", "entreprise"}
 
 
 class MobileMoneyPaymentRequest(BaseModel):
@@ -73,6 +72,7 @@ def initiate_mobile_money_payment(
     ref = new_reference(method)
     checkout_url = None
     ussd_code = None
+    amount = payload.amount
 
     if payload.payment_type == "tuition":
         if not payload.student_id:
@@ -89,35 +89,22 @@ def initiate_mobile_money_payment(
     elif payload.payment_type == "saas_subscription":
         if user.role != ROLE_DIRECTOR:
             raise HTTPException(status_code=403, detail="Seul le directeur peut régler l'abonnement.")
-        plan = (payload.plan_name or "basic").lower()
-        if plan not in SAAS_PLANS:
-            raise HTTPException(status_code=400, detail="Forfait inconnu.")
-        school = user.school
-        school.last_payment_ref = ref
-        if school.subscription_status != "Active":
-            school.subscription_status = "Pending_Payment"
-        audit.log(db, "subscription.payment_request", user, target_type="school", target_id=school.id,
-                  details={"amount": payload.amount, "method": method, "plan": plan, "reference": ref})
+        # Legacy entry point: one month, amount taken from the catalogue (the client amount is ignored).
+        try:
+            res = subscriptions.create_invoice(db, user.school, user, (payload.plan_name or "basic").lower(), 1,
+                                               method, phone)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
         db.commit()
-
-        if method == "Wave":
-            checkout_url = f"https://pay.wave.com/m/M-{SAAS_MERCHANT_PHONE}-EDUCSN?amount={int(payload.amount)}"
-        else:
-            ussd_code = f"#144#39#{SAAS_MERCHANT_PHONE}*{int(payload.amount)}#"
-        add_notification(db, SAAS_ADMIN_PHONE,
-                         f"💳 PAIEMENT SAAS À VÉRIFIER : {fcfa(payload.amount)} via {method} depuis le {phone} "
-                         f"pour {school.name} (forfait {plan.upper()}, Réf: {ref}). Activez l'école après vérification.",
-                         kind="saas")
-        db.commit()
-        msg = (f"Réglez {fcfa(payload.amount)} au compte marchand EducSN ({SAAS_MERCHANT_PHONE}). "
-               f"Votre abonnement sera activé dès vérification du paiement (Réf: {ref}).")
+        ref, msg = res["invoice"]["reference"], res["message"]
+        checkout_url, ussd_code, amount = res["checkout_url"], res["ussd_code"], res["invoice"]["amount"]
     else:
         raise HTTPException(status_code=400, detail="Type de paiement inconnu.")
 
     return MobileMoneyPaymentResponse(
         success=True,
         transaction_reference=ref,
-        amount=payload.amount,
+        amount=amount,
         method=method,
         phone_number=phone,
         status="PENDING",

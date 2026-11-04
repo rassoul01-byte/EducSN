@@ -3,8 +3,9 @@ from typing import Optional
 
 import security
 
-PLAN_LIMITS = {"freemium": 50, "basic": 200, "premium": 1000, "entreprise": 10000}
-ALLOWED_PLANS = set(PLAN_LIMITS)
+from services.plans import PLANS, PLAN_LIMITS  # noqa: F401  (single source of truth for plans)
+
+ALLOWED_PLANS = {code for code, p in PLANS.items() if p["public"]}  # plans a school can register with
 
 
 def check_password_strength(v: str) -> str:
@@ -114,6 +115,7 @@ class SchoolOut(BaseModel):
     address: Optional[str] = None
     subscription_plan: str
     subscription_status: Optional[str] = None
+    subscription_expires_at: Optional[str] = None
     student_limit: int
 
 

@@ -1,4 +1,5 @@
-import { renderDirectorDashboard, renderStudentsList, renderDetailedAiAlerts, renderPricingRoadmap, renderStudentProfile } from './components/director_dashboard.js';
+import { renderDirectorDashboard, renderStudentsList, renderDetailedAiAlerts, renderStudentProfile } from './components/director_dashboard.js';
+import { renderSubscriptionPortal, subscriptionBannerHtml } from './components/subscription_portal.js';
 import { renderTeacherQrCode, renderTeacherAttendance, renderTeacherGrades } from './components/teacher_portal.js';
 import { renderParentDashboard, renderParentPayment, renderParentNotifications, updateParentSmsBadge } from './components/parent_portal.js';
 import { renderComptablePortal } from './components/comptable_portal.js';
@@ -11,7 +12,7 @@ import { renderTeamPortal } from './components/team_portal.js';
 import { renderSmsPortal } from './components/sms_portal.js';
 import { renderDirectorTimetable, renderTeacherSchedule } from './components/timetable_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
-import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment, fetchSubscription } from './api.js';
 
 // Backend role -> frontend space
 const ROLE_MAP = {
@@ -160,7 +161,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
         render();
         updateGlobalBadges();
+        refreshSubscriptionBanner();
     }
+
+    // Trial ending, expired or read-only school: one banner above every screen of the staff.
+    async function refreshSubscriptionBanner() {
+        const el = document.getElementById('subscription-banner');
+        if (!el) return;
+        el.style.display = 'none';
+        if (!['director', 'comptable', 'teacher'].includes(state.role)) return;
+        try {
+            const banner = subscriptionBannerHtml(await fetchSubscription(), state.role);
+            if (!banner) return;
+            el.className = `subscription-banner ${banner.tone}`;
+            el.innerHTML = banner.html;
+            el.style.display = 'block';
+            el.querySelector('[data-goto]')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                setView(e.currentTarget.dataset.goto);
+            });
+        } catch (_) { /* the banner is a hint: never block the screen */ }
+    }
+    window.refreshSubscriptionBanner = refreshSubscriptionBanner;
 
     function setView(view, extraId = null) {
         if (!isViewAllowed(view)) {
@@ -211,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sidebarEl) sidebarEl.style.display = isPublicView ? 'none' : 'flex';
         if (headerEl) headerEl.style.display = isPublicView ? 'none' : 'flex';
         if (mobileBottomNavEl) mobileBottomNavEl.style.display = isPublicView ? 'none' : ''; // '' lets the CSS hide it on desktop
+        if (isPublicView) document.getElementById('subscription-banner')?.style.setProperty('display', 'none');
         if (mainLayoutEl) mainLayoutEl.style.marginLeft = isPublicView ? '0' : 'var(--sidebar-width)';
         if (mainContentEl) mainContentEl.style.padding = isPublicView ? '0' : '24px';
 
@@ -255,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     await renderDetailedAiAlerts(mainContainer);
                     break;
                 case 'director-pricing':
-                    await renderPricingRoadmap(mainContainer);
+                    await renderSubscriptionPortal(mainContainer);
                     break;
                 case 'comptable-portal':
                     await renderComptablePortal(mainContainer);
@@ -290,12 +313,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'landing':
                     renderLandingPortal(mainContainer,
                         () => setView('login'),
-                        () => setView('register'),
+                        (plan) => { state.registerPlan = typeof plan === 'string' ? plan : null; setView('register'); },
                         () => setView('login')
                     );
                     break;
                 case 'register':
-                    renderOnboardingPortal(mainContainer, (authData) => handleAuthSuccess(authData));
+                    renderOnboardingPortal(mainContainer, (authData) => handleAuthSuccess(authData), state.registerPlan);
                     break;
                 case 'login':
                     renderLoginPortal(mainContainer, (authData) => handleAuthSuccess(authData));

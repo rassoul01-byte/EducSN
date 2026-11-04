@@ -70,9 +70,9 @@ def test_duplicate_email_refused_case_insensitive(client, world):
     assert r.status_code == 400
 
 
-def test_paid_plan_starts_pending_payment(world):
+def test_paid_plan_starts_with_trial(world):
     assert world["A"]["school"]["subscription_status"] == "Active"
-    assert world["B"]["school"]["subscription_status"] == "Pending_Payment"
+    assert world["B"]["school"]["subscription_status"] == "Trial"
 
 
 # --------------------------------------------------------------------------- #
