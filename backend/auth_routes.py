@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from deps import get_current_user
+import accounts
 import models_educsn as models
 import schemas_saas as schemas
 import security
@@ -14,7 +15,9 @@ router = APIRouter(prefix="/api/v1/auth", tags=["Auth & Onboarding"])
 PLAN_LIMITS = {"freemium": 50, "basic": 200, "premium": 1000, "entreprise": 10000}
 DEFAULT_CLASSES = ["6ème A", "5ème A", "4ème A", "3ème A"]
 
-INVALID_CREDENTIALS = "Email ou mot de passe incorrect."
+INVALID_CREDENTIALS = ("Identifiant ou mot de passe incorrect. Si votre établissement vous a remis un code "
+                       "d'activation, activez d'abord votre compte.")
+INVALID_CODE = "Identifiant ou code d'activation invalide ou expiré. Demandez un nouveau code à votre établissement."
 
 
 def slugify(text: str) -> str:
@@ -29,11 +32,29 @@ def _token_for(user: models.User) -> str:
     return security.create_access_token({"user_id": user.id})
 
 
+def _ensure_school_open(user: models.User) -> models.School:
+    school = user.school if user.school_id else None
+    if user.role != "superadmin" and (not school or not school.is_active or school.subscription_status == "Suspended"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Établissement suspendu. Contactez EducSN.")
+    return school
+
+
+def _token_response(user: models.User, school) -> schemas.TokenResponse:
+    return schemas.TokenResponse(
+        access_token=_token_for(user),
+        user=schemas.UserOut.model_validate(user),
+        school=schemas.SchoolOut.model_validate(school) if school else None,
+    )
+
+
 @router.post("/register-school", response_model=schemas.TokenResponse)
 def register_school(payload: schemas.RegisterSchoolRequest, db: Session = Depends(get_db)):
     """Creates School + Director account. Paid plans start in 'Pending_Payment'."""
+    director_phone = accounts.normalize_phone(payload.phone_director or payload.phone)
     if db.query(models.User).filter(models.User.email == payload.email).first():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Un compte avec cet email existe déjà.")
+    if director_phone and db.query(models.User).filter(models.User.phone == director_phone).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Un compte utilise déjà ce numéro de téléphone.")
 
     slug = slugify(payload.slug or payload.school_name)
     if db.query(models.School).filter(models.School.slug == slug).first():
@@ -59,7 +80,7 @@ def register_school(payload: schemas.RegisterSchoolRequest, db: Session = Depend
         email=payload.email,
         password_hash=security.hash_password(payload.password),
         full_name=payload.director_name.strip(),
-        phone=payload.phone_director or payload.phone,
+        phone=director_phone,
         role="director",
     )
     db.add(user)
@@ -70,38 +91,57 @@ def register_school(payload: schemas.RegisterSchoolRequest, db: Session = Depend
     db.commit()
     db.refresh(user)
     db.refresh(school)
-
-    return schemas.TokenResponse(
-        access_token=_token_for(user),
-        user=schemas.UserOut.model_validate(user),
-        school=schemas.SchoolOut.model_validate(school),
-    )
+    return _token_response(user, school)
 
 
 @router.post("/login", response_model=schemas.TokenResponse)
 def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
-    """Unified login for every role."""
-    user = db.query(models.User).filter(models.User.email == payload.email).first()
+    """Unified login for every role, by email or phone number."""
+    user = accounts.find_user_by_identifier(db, payload.email)
     if not user or not security.verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
 
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Ce compte utilisateur est désactivé.")
-
-    school = user.school if user.school_id else None
-    if user.role != "superadmin" and (not school or not school.is_active or school.subscription_status == "Suspended"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Établissement suspendu. Contactez EducSN.")
+    school = _ensure_school_open(user)
 
     # Transparent migration of hashes produced by the old SHA-256 fallback.
     if security.is_legacy_hash(user.password_hash) and len(payload.password.encode("utf-8")) <= security.MAX_PASSWORD_BYTES:
         user.password_hash = security.hash_password(payload.password)
         db.commit()
 
-    return schemas.TokenResponse(
-        access_token=_token_for(user),
-        user=schemas.UserOut.model_validate(user),
-        school=schemas.SchoolOut.model_validate(school) if school else None,
-    )
+    return _token_response(user, school)
+
+
+@router.post("/activate", response_model=schemas.TokenResponse)
+def activate_account(payload: schemas.ActivateAccountRequest, db: Session = Depends(get_db)):
+    """First activation or forgotten password: one-time code given by the school + new password."""
+    user = accounts.find_user_by_identifier(db, payload.identifier)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE)
+    if not accounts.check_activation_code(user, payload.code):
+        db.commit()  # persist the failed-attempt counter
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE)
+
+    school = _ensure_school_open(user)
+    user.password_hash = security.hash_password(payload.password)
+    accounts.clear_activation_code(user)
+    db.commit()
+    return _token_response(user, school)
+
+
+@router.post("/change-password")
+def change_password(
+    payload: schemas.ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    if not security.verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mot de passe actuel incorrect.")
+    user.password_hash = security.hash_password(payload.new_password)
+    accounts.clear_activation_code(user)
+    db.commit()
+    return {"status": "success", "message": "Mot de passe modifié."}
 
 
 @router.get("/me", response_model=schemas.MeResponse)

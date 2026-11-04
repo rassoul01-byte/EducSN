@@ -51,6 +51,11 @@
                         </a>
                     </li>
                     <li>
+                        <a href="#" class="nav-item" data-view="director-team">
+                            <span class="nav-icon"><i class="fa-solid fa-users-gear"></i></span> Équipe & Comptes
+                        </a>
+                    </li>
+                    <li>
                         <a href="#" class="nav-item" data-view="director-ai">
                             <span class="nav-icon"><i class="fa-solid fa-brain"></i></span> IA Décrochage <span class="badge-alert-count" id="ai-alert-badge" style="display:none;">0</span>
                         </a>
@@ -140,8 +145,11 @@
                 <div class="help-step-badge">Étape 1 du pitch</div>
             </div>
 
-            <div class="sidebar-footer">
-                <button id="header-logout-btn" class="sync-action-btn" style="display:none;">
+            <div class="sidebar-footer" style="display:flex; flex-direction:column; gap:8px;">
+                <button id="change-password-btn" class="sidebar-account-btn" style="display:none;">
+                    <span><i class="fa-solid fa-key"></i></span> Changer mon mot de passe
+                </button>
+                <button id="header-logout-btn" class="sidebar-account-btn" style="display:none;">
                     <span><i class="fa-solid fa-right-from-bracket"></i></span> Se déconnecter
                 </button>
             </div>
@@ -219,6 +227,6 @@
     </nav>
 
     <!-- Main JS Application code -->
-    <script type="module" src="app.js?v=9999"></script>
+    <script type="module" src="app.js"></script>
 </body>
 </html>

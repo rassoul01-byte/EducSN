@@ -100,3 +100,13 @@ export const initiateMobileMoneyPayment = (paymentData) => postJson('/v1/payment
 export const fetchPendingPayments = () => getJson('/v1/payments/pending', 'Failed to fetch pending payments');
 export const confirmPayment = (reference, approved) => postJson(`/v1/payments/${encodeURIComponent(reference)}/confirm`, { approved }, 'Échec de la confirmation');
 export const sendWhatsAppNotification = (payload) => postJson('/v1/whatsapp/send-notification', payload, 'Envoi WhatsApp échoué');
+
+// Accounts (director "Équipe & Comptes" screen, activation, password)
+export const fetchTeam = () => getJson('/team', "Impossible de charger l'équipe");
+export const createStaffAccount = (payload) => postJson('/team/staff', payload, 'Création du compte impossible');
+export const createParentAccount = (studentId, payload = {}) => postJson(`/team/students/${encodeURIComponent(studentId)}/parent-account`, payload, 'Création du compte parent impossible');
+export const createStudentAccount = (studentId, payload = {}) => postJson(`/team/students/${encodeURIComponent(studentId)}/student-account`, payload, 'Création du compte élève impossible');
+export const regenerateActivationCode = (userId) => postJson(`/team/users/${encodeURIComponent(userId)}/activation-code`, undefined, 'Génération du code impossible');
+export const setAccountStatus = (userId, active) => postJson(`/team/users/${encodeURIComponent(userId)}/status`, { active }, 'Modification impossible');
+export const activateAccount = (payload) => postJson('/v1/auth/activate', payload, 'Activation impossible');
+export const changePassword = (payload) => postJson('/v1/auth/change-password', payload, 'Changement de mot de passe impossible');

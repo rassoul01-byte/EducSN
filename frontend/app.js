@@ -6,9 +6,10 @@ import { renderStudentPortal } from './components/student_portal.js';
 import { renderBulletinGenerator } from './components/bulletin_generator.js';
 import { renderSuperAdminPortal } from './components/super_admin_portal.js';
 import { renderOnboardingPortal } from './components/onboarding_portal.js';
-import { renderLoginPortal } from './components/login_portal.js';
+import { renderLoginPortal, renderActivatePortal } from './components/login_portal.js';
+import { renderTeamPortal } from './components/team_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
-import { fetchDropoutRisk, fetchMyStudents } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents, changePassword } from './api.js';
 
 // Backend role -> frontend space
 const ROLE_MAP = {
@@ -32,14 +33,14 @@ const ROLE_LABELS = {
 // Views each space may open. Every API call is also authorized server-side;
 // this only keeps the UI from showing screens the user cannot use.
 const VIEWS_BY_ROLE = {
-    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-ai', 'director-pricing', 'bulletin-generator'],
+    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'director-ai', 'director-pricing', 'bulletin-generator'],
     comptable: ['comptable-portal'],
     teacher: ['teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
     parent: ['parent-dashboard', 'parent-payment', 'parent-notifications'],
     student: ['student-portal'],
     superadmin: ['super-admin-portal']
 };
-const PUBLIC_VIEWS = ['landing', 'login', 'register'];
+const PUBLIC_VIEWS = ['landing', 'login', 'register', 'activate'];
 
 function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
@@ -235,6 +236,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         setView('director-dashboard');
                     }
                     break;
+                case 'director-team':
+                    await renderTeamPortal(mainContainer);
+                    break;
                 case 'director-ai':
                     await renderDetailedAiAlerts(mainContainer);
                     break;
@@ -283,6 +287,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     break;
                 case 'login':
                     renderLoginPortal(mainContainer, (authData) => handleAuthSuccess(authData));
+                    break;
+                case 'activate':
+                    renderActivatePortal(mainContainer, (authData) => handleAuthSuccess(authData));
                     break;
                 default:
                     setView('landing');
@@ -372,6 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const headerLogoutBtn = document.getElementById('header-logout-btn');
+    const changePasswordBtn = document.getElementById('change-password-btn');
     const schoolLogoImg = document.getElementById('school-logo-img');
     const schoolNameEl = document.getElementById('school-name-text');
 
@@ -390,6 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         if (headerLogoutBtn) headerLogoutBtn.style.display = state.user ? 'inline-flex' : 'none';
+        if (changePasswordBtn) changePasswordBtn.style.display = state.user ? 'inline-flex' : 'none';
     }
 
     function handleAuthSuccess(authData) {
@@ -426,6 +435,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.navigateToLogin = () => setView('login');
     window.navigateToRegister = () => setView('register');
+    window.navigateToActivate = () => setView('activate');
 
     document.getElementById('go-to-landing-btn')?.addEventListener('click', () => setView('landing'));
 
@@ -437,6 +447,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (headerLogoutBtn) {
         headerLogoutBtn.addEventListener('click', () => logout("Vous avez été déconnecté."));
+    }
+
+    // Change own password (any role)
+    if (changePasswordBtn) {
+        changePasswordBtn.addEventListener('click', () => {
+            document.getElementById('password-modal')?.remove();
+            const modal = document.createElement('div');
+            modal.id = 'password-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
+            modal.innerHTML = `
+                <form id="password-form" style="background:var(--card-bg); color:var(--text-primary); width:100%; max-width:420px; border-radius:18px; border:1px solid var(--border-color); padding:26px; display:grid; gap:14px;">
+                    <h2 style="font-size:19px; font-weight:800; margin:0;"><i class="fa-solid fa-key" style="color:var(--accent-color);"></i> Changer mon mot de passe</h2>
+                    <div><label class="phone-input-lbl" for="pwd-current">MOT DE PASSE ACTUEL</label>
+                        <input id="pwd-current" type="password" class="phone-text-field" required autocomplete="current-password" style="width:100%; margin-top:6px;"></div>
+                    <div><label class="phone-input-lbl" for="pwd-new">NOUVEAU MOT DE PASSE</label>
+                        <input id="pwd-new" type="password" class="phone-text-field" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum, lettres et chiffres" style="width:100%; margin-top:6px;"></div>
+                    <div><label class="phone-input-lbl" for="pwd-new2">CONFIRMER</label>
+                        <input id="pwd-new2" type="password" class="phone-text-field" required minlength="8" autocomplete="new-password" style="width:100%; margin-top:6px;"></div>
+                    <div style="display:flex; gap:10px; justify-content:flex-end;">
+                        <button type="button" class="table-action-btn" id="pwd-cancel">Annuler</button>
+                        <button type="submit" class="save-section-btn">Enregistrer</button>
+                    </div>
+                </form>`;
+            document.body.appendChild(modal);
+            modal.querySelector('#pwd-current').focus();
+            modal.querySelector('#pwd-cancel').addEventListener('click', () => modal.remove());
+            modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+            modal.querySelector('#password-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const newPassword = modal.querySelector('#pwd-new').value;
+                if (newPassword !== modal.querySelector('#pwd-new2').value) {
+                    alert('Les deux mots de passe ne correspondent pas.');
+                    return;
+                }
+                try {
+                    await changePassword({ current_password: modal.querySelector('#pwd-current').value, new_password: newPassword });
+                    modal.remove();
+                    window.showToast?.('Mot de passe modifié.');
+                } catch (err) {
+                    alert(err.message);
+                }
+            });
+        });
     }
 
     // Startup: resume an existing session, otherwise show the public landing page.

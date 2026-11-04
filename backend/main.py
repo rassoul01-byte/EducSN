@@ -17,6 +17,8 @@ import security
 import auth_routes
 import payment_routes
 import whatsapp_service
+import team_routes
+import accounts
 import seed_educsn
 from deps import (
     get_current_user, require_roles, school_id_of, get_accessible_student,
@@ -67,6 +69,7 @@ app = FastAPI(title="EDUCSN School Platform API", version="2.1.0", lifespan=life
 app.include_router(auth_routes.router)
 app.include_router(payment_routes.router)
 app.include_router(whatsapp_service.router)
+app.include_router(team_routes.router)
 
 # CORS: explicit origins only. Auth uses a Bearer header, so no credentials/cookies.
 _origins = [o.strip() for o in os.getenv(
@@ -887,15 +890,16 @@ def import_students_batch(
             db.flush()
 
         parent = None
-        if item.parent_phone:
+        parent_phone = accounts.normalize_phone(item.parent_phone)
+        if parent_phone:
             parent = db.query(models.Parent).filter(
-                models.Parent.school_id == school.id, models.Parent.phone == item.parent_phone
+                models.Parent.school_id == school.id, models.Parent.phone == parent_phone
             ).first()
         if not parent:
             parent = models.Parent(
                 school_id=school.id,
                 name=item.parent_name or f"Parent {item.last_name}",
-                phone=item.parent_phone,
+                phone=parent_phone,
                 email=None,
             )
             db.add(parent)

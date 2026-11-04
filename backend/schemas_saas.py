@@ -6,6 +6,16 @@ import security
 ALLOWED_PLANS = {"freemium", "basic", "premium", "entreprise"}
 
 
+def check_password_strength(v: str) -> str:
+    if len(v) < security.MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Le mot de passe doit contenir au moins {security.MIN_PASSWORD_LENGTH} caractères.")
+    if len(v.encode("utf-8")) > security.MAX_PASSWORD_BYTES:
+        raise ValueError("Mot de passe trop long (72 octets maximum).")
+    if v.isdigit() or v.isalpha():
+        raise ValueError("Le mot de passe doit mélanger lettres et chiffres.")
+    return v
+
+
 class RegisterSchoolRequest(BaseModel):
     school_name: str = Field(min_length=2, max_length=150)
     slug: Optional[str] = Field(default=None, max_length=80)
@@ -26,13 +36,7 @@ class RegisterSchoolRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def strong_password(cls, v: str) -> str:
-        if len(v) < security.MIN_PASSWORD_LENGTH:
-            raise ValueError(f"Le mot de passe doit contenir au moins {security.MIN_PASSWORD_LENGTH} caractères.")
-        if len(v.encode("utf-8")) > security.MAX_PASSWORD_BYTES:
-            raise ValueError("Mot de passe trop long (72 octets maximum).")
-        if v.isdigit() or v.isalpha():
-            raise ValueError("Le mot de passe doit mélanger lettres et chiffres.")
-        return v
+        return check_password_strength(v)
 
     @field_validator("subscription_plan")
     @classmethod
@@ -51,13 +55,35 @@ class RegisterSchoolRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(max_length=254)
+    # Login identifier: email OR phone number (field name kept for compatibility)
+    email: str = Field(min_length=3, max_length=254)
     password: str = Field(max_length=256)
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, v: str) -> str:
-        return v.strip().lower()
+    def strip_identifier(cls, v: str) -> str:
+        return v.strip()
+
+
+class ActivateAccountRequest(BaseModel):
+    identifier: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=8, max_length=20)
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, v: str) -> str:
+        return check_password_strength(v)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(max_length=256)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def strong_password(cls, v: str) -> str:
+        return check_password_strength(v)
 
 
 class UserOut(BaseModel):
@@ -65,7 +91,7 @@ class UserOut(BaseModel):
 
     id: str
     school_id: Optional[str] = None
-    email: str
+    email: Optional[str] = None
     full_name: str
     phone: Optional[str] = None
     role: str

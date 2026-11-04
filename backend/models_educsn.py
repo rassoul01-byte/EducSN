@@ -35,13 +35,18 @@ class User(Base):
     __tablename__ = "users"
     id = Column(String, primary_key=True, default=generate_uuid)
     school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
-    email = Column(String, unique=True, index=True)
-    password_hash = Column(String)
+    email = Column(String, unique=True, index=True, nullable=True)  # optional: parents may log in by phone
+    password_hash = Column(String, nullable=True)  # None until the account is activated
     full_name = Column(String)
-    phone = Column(String, nullable=True)
-    role = Column(String, index=True, default="director") # 'director', 'accountant', 'teacher', 'parent', 'student'
+    phone = Column(String, nullable=True, index=True)  # normalized (9 digits for Senegal); login identifier
+    role = Column(String, index=True, default="director") # 'superadmin', 'director', 'accountant', 'teacher', 'parent', 'student'
     is_active = Column(Boolean, default=True)
     created_at = Column(String, default=lambda: datetime.date.today().isoformat())
+
+    # One-time activation / password reset code (only its hash is stored)
+    activation_code_hash = Column(String, nullable=True)
+    activation_expires_at = Column(String, nullable=True)  # ISO datetime (UTC)
+    activation_attempts = Column(Integer, default=0)
 
     # Relationships
     school = relationship("School", back_populates="users")

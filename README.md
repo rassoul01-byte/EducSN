@@ -79,6 +79,17 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 👥 Comptes utilisateurs
+
+* **Directeur** : créé à l'inscription de l'établissement.
+* **Comptables, enseignants, parents, élèves** : créés par le directeur depuis **Équipe & Comptes**. Aucun mot de passe n'est choisi par le directeur : EducSN génère un **code d'activation à usage unique** (valable 7 jours) à transmettre à la personne (message prêt à copier ou à envoyer par WhatsApp).
+* **Activation** : la personne clique sur « Activer mon compte », saisit son identifiant (email **ou** numéro de téléphone), le code, puis choisit son mot de passe.
+* **Mot de passe oublié** : le directeur génère un nouveau code depuis Équipe & Comptes.
+* Un seul compte parent couvre tous ses enfants inscrits avec le même numéro.
+* Chacun peut changer son mot de passe (bouton dans la barre latérale).
+
+---
+
 ## ✅ Tests automatisés
 
 Les tests de sécurité (authentification, isolation entre écoles, paiements, règles métier) utilisent une base SQLite temporaire :
