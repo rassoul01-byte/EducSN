@@ -1,4 +1,5 @@
 import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, triggerAlert, API_BASE_URL } from '../api.js';
+import { openStudentImportModal } from './import_students_modal.js';
 
 let attendanceChart = null;
 let paymentChart = null;
@@ -17,11 +18,14 @@ export async function renderDirectorDashboard(container, onViewProfile) {
     const topRisks = risks.slice(0, 3);
     
     container.innerHTML = `
-        <div class="view-title-container">
+        <div class="view-title-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
                 <h1 class="view-title">Tableau de Bord Directeur</h1>
                 <div class="view-subtitle">Aperçu analytique de l'établissement en temps réel</div>
             </div>
+            <button id="director-import-students-btn" class="save-section-btn" style="background:var(--accent-color); color:white; font-weight:800; padding:10px 20px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
+                <i class="fa-solid fa-file-excel"></i> Importer des Élèves (Excel/CSV)
+            </button>
         </div>
         
         <!-- Summary Cards Grid -->
@@ -29,7 +33,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
             <div class="summary-card">
                 <div class="card-title">Élèves Inscrits</div>
                 <div class="card-value">${summary.total_students}</div>
-                <div class="card-trend neutral"><i class="fa-solid fa-location-dot"></i> Collège Sacré-Cœur</div>
+                <div class="card-trend neutral"><i class="fa-solid fa-location-dot"></i> ${summary.school_name || 'Mon Établissement'}</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-school"></i></div>
             </div>
             
@@ -192,6 +196,13 @@ export async function renderDirectorDashboard(container, onViewProfile) {
     `;
     
     // Attach click events to student profile links in AI list
+    const importBtn = document.getElementById('director-import-students-btn');
+    if (importBtn) {
+        importBtn.addEventListener('click', () => {
+            openStudentImportModal("1", () => renderDirectorDashboard(container, onViewProfile));
+        });
+    }
+
     container.querySelectorAll('.student-profile-link').forEach(link => {
         link.addEventListener('click', () => {
             onViewProfile(parseInt(link.dataset.id));
@@ -706,12 +717,12 @@ export async function renderStudentProfile(container, studentId, onBack) {
                             <div class="senegal-gov-title">RÉPUBLIQUE DU SÉNÉGAL</div>
                             <div class="senegal-ia-title">IA : DAKAR</div>
                             <div class="senegal-ief-title">IEF : DAKAR PLATEAU</div>
-                            <div class="senegal-school-title">COLLÈGE SACRÉ-CŒUR DE DAKAR</div>
+                            <div class="senegal-school-title">${summary.school_name || 'MON ÉTABLISSEMENT'}</div>
                         </div>
                         <div class="bulletin-header-right">
                             <div class="school-logo-box">
                                 <i class="fa-solid fa-graduation-cap" style="font-size:28px; color:var(--accent-color);"></i>
-                                <div style="font-weight:800; font-size:11px; margin-top:2px;">SACRÉ-CŒUR</div>
+                                <div style="font-weight:800; font-size:11px; margin-top:2px;">ÉTABLISSEMENT</div>
                             </div>
                         </div>
                     </div>
@@ -1015,7 +1026,7 @@ export async function renderPricingRoadmap(container) {
             <div class="summary-card" style="border-left: 4px solid var(--accent-color);">
                 <strong style="color:var(--accent-color); display:block; margin-bottom:8px;">Mois 1-3 : MVP (Actuel)</strong>
                 <p style="font-size:12px; color:var(--text-secondary); line-height:1.4;">
-                    Gestion de base des élèves, notes, présences et tableau de bord décisionnel (validé sur le terrain au Collège Sacré-Cœur).
+                    Gestion de base des élèves, notes, présences et tableau de bord décisionnel.
                 </p>
             </div>
             

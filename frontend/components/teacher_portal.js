@@ -11,7 +11,7 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
         </div>
         
         <div class="qr-scanner-card">
-            <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">Établissement : Collège Sacré-Cœur</h3>
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">Établissement : Mon Établissement</h3>
             <p class="qr-scanner-instructions">
                 Pour des raisons de sécurité et de traçabilité, veuillez scanner le QR code affiché dans la salle de classe ou sur la fiche de cours pour charger la liste d'appel.
             </p>

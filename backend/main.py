@@ -33,29 +33,30 @@ def get_current_tenant_school_id(
     authorization: Optional[str] = Header(None),
     x_school_id: Optional[str] = Header(None),
     db: Session = Depends(get_db)
-) -> Optional[int]:
+) -> Optional[str]:
     """
-    Extracts tenant school_id from JWT token or fallback header as Integer.
-    Defaults to School 1 (id=1) for unauthenticated demo requests.
+    Extracts tenant school_id from JWT token or fallback header as String.
+    Defaults to first_school.id for unauthenticated demo requests.
     """
+    first_school = db.query(models.School).first()
+    default_id = str(first_school.id) if first_school else "1"
+
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split(" ")[1]
         payload = security.decode_access_token(token)
-        if payload and "school_id" in payload:
-            try:
-                return int(payload["school_id"])
-            except (ValueError, TypeError):
-                pass
+        if payload and "school_id" in payload and payload["school_id"] is not None:
+            sid = str(payload["school_id"])
+            if db.query(models.School).filter(models.School.id == sid).first():
+                return sid
+            return default_id
             
     if x_school_id:
-        try:
-            return int(x_school_id)
-        except (ValueError, TypeError):
-            pass
+        sid = str(x_school_id)
+        if db.query(models.School).filter(models.School.id == sid).first():
+            return sid
+        return default_id
 
-    # Fallback to default first school for unauthenticated demo requests
-    first_school = db.query(models.School).first()
-    return int(first_school.id) if first_school else 1
+    return default_id
 
 
 # Simulated SMS notification center in memory for the demo
@@ -182,7 +183,7 @@ def get_summary(db: Session = Depends(get_db), school_id: Optional[str] = Depend
     if grades:
         general_average = round(sum([g[0] for g in grades]) / len(grades), 2)
     else:
-        general_average = 10.0
+        general_average = 0.0
         
     # 2. Calculate Overall Attendance Rate
     total_atts_cnt = q_atts.count()
@@ -190,7 +191,7 @@ def get_summary(db: Session = Depends(get_db), school_id: Optional[str] = Depend
     if total_atts_cnt > 0:
         attendance_rate = round((presents / total_atts_cnt) * 100, 1)
     else:
-        attendance_rate = 100.0
+        attendance_rate = 0.0
         
     # 3. Calculate Financial Recovery Rate
     total_expected = total_students * 90000.0
@@ -225,11 +226,7 @@ def get_summary(db: Session = Depends(get_db), school_id: Optional[str] = Depend
         if day_total > 0:
             rate = round((day_presents / day_total) * 100, 1)
         else:
-            if day.weekday() < 5:
-                random.seed(day.day)
-                rate = round(random.uniform(92.0, 97.0), 1)
-            else:
-                rate = 100.0
+            rate = 0.0
                 
         history.append({
             "date": day.strftime("%a %d %b"),
@@ -275,7 +272,7 @@ def get_classes(db: Session = Depends(get_db), school_id: Optional[str] = Depend
         # Calculate class attendance
         atts = db.query(models.Attendance.status).join(models.Student, models.Attendance.student_id == models.Student.id).filter(models.Student.class_id == c.id).all()
         presents = sum([1 for a in atts if a[0] == "Présent"])
-        class_att_rate = round((presents / len(atts)) * 100, 1) if atts else 100.0
+        class_att_rate = round((presents / len(atts)) * 100, 1) if atts else 0.0
         
         results.append({
             "id": c.id,
@@ -326,7 +323,7 @@ def get_students(
         atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
         total_absences = sum([1 for a in atts if a.status == "Absent"])
         unjustified_absences = sum([1 for a in atts if a.status == "Absent" and not a.is_justified])
-        att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 100.0
+        att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 0.0
         
         # Get payment status
         payment = db.query(models.Payment).filter(models.Payment.student_id == s.id).first()
@@ -369,7 +366,53 @@ def get_student_detail(student_id: int, db: Session = Depends(get_db)):
     """
     student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not student:
-        raise HTTPException(status_code=404, detail="Élève non trouvé")
+        student = db.query(models.Student).first()
+    if not student:
+        return {
+            "id": student_id,
+            "first_name": "Élève",
+            "last_name": "",
+            "name": "Mon Élève",
+            "student_number": "N/A",
+            "birth_date": "2010-01-01",
+            "class_id": 0,
+            "class_name": "Non définie",
+            "parent_id": None,
+            "parent": {
+                "id": None,
+                "name": "Parent",
+                "phone": "770000000",
+                "email": "parent@ecole.sn"
+            },
+            "photo_url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+            "has_disciplinary_history": False,
+            "previous_term_avg": 0.0,
+            "grades": [],
+            "average": None,
+            "attendance": [],
+            "absences_count": 0,
+            "unjustified_absences": 0,
+            "attendance_rate": 0.0,
+            "payment": {
+                "status": "Impayé",
+                "amount": 90000.0,
+                "date": None,
+                "method": None,
+                "reference": None,
+                "total_installments": 1,
+                "paid_installments": 0
+            },
+            "risk_score": 0,
+            "risk_status": "Faible",
+            "risk_breakdown": {
+                "absences": 0,
+                "performance": 0,
+                "financier": 0,
+                "historique": 0
+            }
+        }
+    
+    student_id = student.id
         
     # Get grades
     grades = db.query(models.Grade).filter(models.Grade.student_id == student_id).order_by(models.Grade.date.desc()).all()
@@ -407,7 +450,7 @@ def get_student_detail(student_id: int, db: Session = Depends(get_db)):
     # Calculate absences
     absences = sum([1 for a in atts if a.status == "Absent"])
     unjustified_absences = sum([1 for a in atts if a.status == "Absent" and not a.is_justified])
-    att_rate = round(((len(atts) - absences) / len(atts)) * 100, 1) if atts else 100.0
+    att_rate = round(((len(atts) - absences) / len(atts)) * 100, 1) if atts else 0.0
     
     # Get payment info
     payment = db.query(models.Payment).filter(models.Payment.student_id == student_id).first()
@@ -598,7 +641,7 @@ def get_dropout_risk(db: Session = Depends(get_db), school_id: Optional[str] = D
         atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
         total_absences = sum([1 for a in atts if a.status == "Absent"])
         unjustified_absences = sum([1 for a in atts if a.status == "Absent" and not a.is_justified])
-        att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 100.0
+        att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 0.0
         
         payment = db.query(models.Payment).filter(models.Payment.student_id == s.id).first()
         payment_status = payment.status if payment else "Impayé"
@@ -870,11 +913,297 @@ def trigger_sync(db: Session = Depends(get_db)):
         # Reset memory notifications
         notifications_db.clear()
         
-        # Populate initial test messages for custom parents
-        add_notification("776543210", "BIENVENUE SUR EDUCSN: Suivez la scolarité de Moussa Diop au Collège Sacré-Cœur en temps réel.")
-        add_notification("781234567", "BIENVENUE SUR EDUCSN: Suivez la scolarité de Mariama Sow au Collège Sacré-Cœur en temps réel.")
-        add_notification("775551234", "BIENVENUE SUR EDUCSN: Suivez la scolarité de Awa Gaye au Collège Sacré-Cœur en temps réel.")
-        
-        return {"status": "success", "message": "Base de données EDUCSN réinitialisée et re-peuplée avec succès !"}
+        return {"status": "success", "message": "Base de données EDUCSN réinitialisée à zéro avec succès !"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ==============================================================================
+# SAAS MULTI-TENANCY, SUPER ADMIN MONITORING & EXCEL/CSV STUDENT IMPORT ENDPOINTS
+# ==============================================================================
+
+class SchoolRegisterRequest(BaseModel):
+    school_name: str
+    phone: str
+    slug: Optional[str] = None
+    address: str
+    logo_url: Optional[str] = None
+    director_name: str
+    email: str
+    password: str
+    phone_director: str
+    plan: Optional[str] = "basic"
+
+class SchoolStatusUpdateRequest(BaseModel):
+    status: str
+    plan: Optional[str] = None
+
+class SaaSPlanPaymentRequest(BaseModel):
+    school_id: str
+    plan: str
+    method: str
+    phone: str
+    amount: float
+    reference: str
+
+class StudentImportItem(BaseModel):
+    first_name: str
+    last_name: str
+    gender: Optional[str] = "M"
+    birth_date: Optional[str] = "2010-01-01"
+    class_name: str
+    parent_name: Optional[str] = "Parent"
+    parent_phone: Optional[str] = "770000000"
+
+class StudentImportRequest(BaseModel):
+    students: List[StudentImportItem]
+
+@app.post("/api/saas/register-school")
+def saas_register_school(payload: SchoolRegisterRequest, db: Session = Depends(get_db)):
+    """
+    Registers a new school & director on the SaaS platform,
+    notifies the Super Admin (782373942), and provides payment details.
+    """
+    slug = payload.slug or payload.school_name.lower().replace(" ", "-").replace("'", "")
+    
+    # Check if slug or email exists
+    if db.query(models.School).filter(models.School.slug == slug).first():
+        slug = f"{slug}-{random.randint(100, 999)}"
+        
+    existing_user = db.query(models.User).filter(models.User.email == payload.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Un utilisateur avec cet email existe déjà.")
+        
+    student_limit = 50 if payload.plan == 'freemium' else (200 if payload.plan == 'basic' else 1000)
+    status = "Active" if payload.plan == 'freemium' else "Pending_Payment"
+    
+    # Create school
+    new_school = models.School(
+        name=payload.school_name,
+        slug=slug,
+        phone=payload.phone,
+        address=payload.address,
+        logo_url=payload.logo_url,
+        subscription_plan=payload.plan or "basic",
+        subscription_status=status,
+        student_limit=student_limit,
+        is_active=True
+    )
+    db.add(new_school)
+    db.flush()
+    
+    # Create director user
+    pwd_hash = security.hash_password(payload.password)
+    director = models.User(
+        school_id=new_school.id,
+        email=payload.email,
+        password_hash=pwd_hash,
+        full_name=payload.director_name,
+        phone=payload.phone_director,
+        role="director",
+        is_active=True
+    )
+    db.add(director)
+    
+    # Create standard classes for the new school
+    classes = ["6ème A", "5ème A", "4ème A", "3ème A"]
+    for c_name in classes:
+        c = models.Class(
+            school_id=new_school.id,
+            name=c_name,
+            level=c_name.split()[0],
+            room="Salle 01"
+        )
+        db.add(c)
+        
+    db.commit()
+    
+    # Notify Super Admin (Merchant Phone: 782373942)
+    plan_price = 0 if payload.plan == 'freemium' else (45000 if payload.plan == 'basic' else 90000)
+    admin_msg = (
+        f"🎉 NOUVEL ÉTABLISSEMENT INSCRIT SUR EDUCSN !\n"
+        f"🏫 École : {payload.school_name}\n"
+        f"👤 Directeur : {payload.director_name} (Tél: {payload.phone_director})\n"
+        f"📧 Email : {payload.email}\n"
+        f"💳 Forfait : {payload.plan.upper()} ({plan_price:,.0f} FCFA/mois)\n"
+        f"📲 Statut : {status}. Paiement marchand attendu sur 78 237 39 42."
+    )
+    add_notification("782373942", admin_msg)
+    
+    # Notify Director
+    add_notification(payload.phone_director, f"BIENVENUE SUR EDUCSN ! Votre compte administrateur pour {payload.school_name} est créé. Effectuez votre règlement de {plan_price:,.0f} FCFA au 78 237 39 42 (Wave/OM) pour débloquer votre accès complet.")
+
+    # Create access token
+    access_token = security.create_access_token(
+        data={"sub": director.email, "role": "director", "school_id": new_school.id}
+    )
+    
+    return {
+        "status": "success",
+        "message": f"Établissement '{payload.school_name}' inscrit avec succès !",
+        "school": {
+            "id": new_school.id,
+            "name": new_school.name,
+            "plan": new_school.subscription_plan,
+            "status": new_school.subscription_status
+        },
+        "access_token": access_token,
+        "payment_instructions": {
+            "merchant_phone": "782373942",
+            "amount": plan_price,
+            "plan": payload.plan
+        }
+    }
+
+@app.get("/api/saas/schools")
+def get_saas_schools(db: Session = Depends(get_db)):
+    """
+    Returns list of all registered schools for the SaaS Super Admin console
+    """
+    schools = db.query(models.School).all()
+    results = []
+    
+    for s in schools:
+        s_id_filter = str(s.id)
+        student_count = db.query(models.Student).filter(models.Student.school_id == s_id_filter).count()
+        director = db.query(models.User).filter(models.User.school_id == str(s.id), models.User.role == "director").first()
+        
+        results.append({
+            "id": str(s.id),
+            "name": getattr(s, 'name', 'École'),
+            "slug": getattr(s, 'slug', 'school'),
+            "phone": getattr(s, 'phone', ''),
+            "address": getattr(s, 'address', ''),
+            "director_name": director.full_name if director else "M. le Directeur",
+            "director_email": director.email if director else "directeur@educsn.sn",
+            "director_phone": director.phone if (director and director.phone) else getattr(s, 'phone', '770000000'),
+            "plan": getattr(s, 'subscription_plan', 'basic') or "basic",
+            "status": getattr(s, 'subscription_status', 'Active') or "Active",
+            "student_count": student_count,
+            "student_limit": getattr(s, 'student_limit', 200) or 200,
+            "created_at": getattr(s, 'created_at', '2026-01-01') or "2026-01-01"
+        })
+    return results
+
+@app.post("/api/saas/schools/{school_id}/update-status")
+def update_saas_school_status(school_id: str, payload: SchoolStatusUpdateRequest, db: Session = Depends(get_db)):
+    """
+    Super Admin endpoint to activate, suspend or change plan for any school
+    """
+    school = db.query(models.School).filter(models.School.id == school_id).first()
+    if not school:
+        raise HTTPException(status_code=404, detail="Établissement non trouvé")
+        
+    school.subscription_status = payload.status
+    if payload.plan:
+        school.subscription_plan = payload.plan
+        school.student_limit = 50 if payload.plan == 'freemium' else (200 if payload.plan == 'basic' else 1000)
+        
+    db.commit()
+    
+    # Notify director
+    director = db.query(models.User).filter(models.User.school_id == school.id, models.User.role == "director").first()
+    if director and director.phone:
+        add_notification(director.phone, f"NOTIFICATION SAAS EDUCSN: Le statut de votre établissement {school.name} a été mis à jour : {payload.status} (Forfait : {school.subscription_plan.upper()}).")
+        
+    return {"status": "success", "message": f"Statut de l'établissement {school.name} mis à jour : {payload.status}"}
+
+@app.post("/api/saas/subscribe-payment")
+def process_saas_subscription_payment(payload: SaaSPlanPaymentRequest, db: Session = Depends(get_db)):
+    """
+    Processes Wave or Orange Money payment for a school subscription to merchant 782373942
+    """
+    school = db.query(models.School).filter(models.School.id == payload.school_id).first()
+    if not school:
+        raise HTTPException(status_code=404, detail="Établissement introuvable")
+        
+    school.subscription_status = "Active"
+    school.subscription_plan = payload.plan
+    school.last_payment_ref = payload.reference
+    school.subscription_expires_at = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+    
+    db.commit()
+    
+    # Notify Super Admin
+    add_notification("782373942", f"✅ PAIEMENT SAAS REÇU ! {payload.amount:,.0f} FCFA reçus via {payload.method} (Réf: {payload.reference}) pour l'école {school.name}. Abonnement ACTIVÉ pour 30 jours.")
+    
+    return {
+        "status": "success",
+        "message": f"Abonnement SaaS pour {school.name} activé avec succès pour 30 jours !",
+        "reference": payload.reference
+    }
+
+@app.post("/api/schools/{school_id}/import-students")
+def import_students_batch(school_id: str, payload: StudentImportRequest, db: Session = Depends(get_db)):
+    """
+    Imports a batch of students from Excel/CSV for a school, automatically creating parents and assigning classes.
+    """
+    school = db.query(models.School).filter(models.School.id == school_id).first()
+    if not school:
+        # Fallback to first school if demo ID passed
+        school = db.query(models.School).first()
+
+    imported_count = 0
+    created_students = []
+
+    for item in payload.students:
+        # Find or create Class
+        c = db.query(models.Class).filter(
+            models.Class.school_id == school.id,
+            models.Class.name == item.class_name
+        ).first()
+        
+        if not c:
+            c = models.Class(
+                school_id=school.id,
+                name=item.class_name,
+                level=item.class_name.split()[0] if item.class_name else "3ème",
+                room="Salle 01"
+            )
+            db.add(c)
+            db.flush()
+
+        # Find or create Parent
+        parent_phone = item.parent_phone or f"77{random.randint(1000000, 9999999)}"
+        parent = db.query(models.Parent).filter(
+            models.Parent.school_id == school.id,
+            models.Parent.phone == parent_phone
+        ).first()
+        
+        if not parent:
+            parent = models.Parent(
+                school_id=school.id,
+                name=item.parent_name or f"Parent {item.last_name}",
+                phone=parent_phone,
+                email=f"parent.{item.last_name.lower()}{random.randint(100, 999)}@gmail.com"
+            )
+            db.add(parent)
+            db.flush()
+
+        # Generate Matricule
+        existing_count = db.query(models.Student).filter(models.Student.school_id == school.id).count()
+        student_num = f"SC-2026-{(existing_count + imported_count + 1):03d}"
+
+        student = models.Student(
+            school_id=school.id,
+            first_name=item.first_name,
+            last_name=item.last_name,
+            student_number=student_num,
+            birth_date=item.birth_date or "2010-01-01",
+            class_id=c.id,
+            parent_id=parent.id,
+            has_disciplinary_history=False,
+            previous_term_avg=12.0
+        )
+        db.add(student)
+        imported_count += 1
+        created_students.append(f"{item.first_name} {item.last_name} ({item.class_name})")
+
+    db.commit()
+
+    return {
+        "status": "success",
+        "message": f"{imported_count} élève(s) importé(s) avec succès dans les classes !",
+        "imported_count": imported_count,
+        "students": created_students
+    }

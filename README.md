@@ -1,0 +1,120 @@
+# 🇸🇳 EDUCSN — Plateforme SaaS de Gestion Scolaire Locale & Connectée
+
+**EDUCSN** est une application web moderne, multi-tenant et entièrement intégrée dédiée à la gestion des établissements scolaires au Sénégal et en Afrique de l'Ouest. 
+
+Elle offre une solution globale allant de l'inscription d'un établissement jusqu'à la génération officielle des bulletins scolaires au format A4, le suivi de la scolarité par Mobile Money (Wave, Orange Money), et la détection précoce du risque de décrochage scolaire grâce à un algorithme d'IA prédictive.
+
+---
+
+## 🌟 Fonctionnalités Clés
+
+### 🏫 1. Modèle SaaS & Multi-Tenant ("Inscrire mon école")
+* **Inscription en ligne d'établissements** : Créez et activez votre école en quelques clics via un assistant pas-à-pas (plans *Freemium*, *Basic* ou *Premium*).
+* **Isolation complète des données** : Architecture multi-tenant sécurisée par `school_id` et jetons d'accès JWT.
+* **Tableau de bord Directeur** : Indicateurs en temps réel (effectifs, moyenne générale, taux de présence, taux de recouvrement financier).
+
+### 📄 2. Bulletin Scolaire Officiel du Sénégal (Impression A4)
+* **Conformité officielle** : Respecte scrupuleusement la mise en page officielle du Ministère de l'Éducation Nationale du Sénégal (République du Sénégal, IA, IEF).
+* **Impression parfaite A4 (`window.print()`)** : Optimisée par des règles CSS `@media print` strictes (tenant exactement sur **1 seule page A4 portrait**, masquant intégralement la navigation et les boutons applicatifs).
+* **Calculs 100% automatiques** : Calcul dynamique des moyennes par matière, de la moyenne générale, du classement et des appréciations.
+
+### 🤖 3. IA Prédictive & Détection du Décrochage
+* **Score de risque intelligent (0-100%)** : Combine les notes faibles, les absences répétées non justifiées et le retard de paiement de la scolarité.
+* **Alertes en temps réel** : Permet au Directeur de déclencher un SMS d'alerte immédiat à l'attention des parents.
+
+### 💳 4. Encaissement Mobile Money & Comptabilité Caisse
+* **Paiements distants** : Intégration simulée des paiements Mobile Money (Wave & Orange Money).
+* **Gestion au guichet** : Portail Caissier/Comptable pour l'enregistrement des paiements en espèces (Cash) et la gestion des reliquats.
+
+### 📱 5. Espaces Dédiés par Rôle
+* **Directeur** : Supervision globale, gestion des classes, élèves, et relances.
+* **Enseignant** : Appel numérique (Présences) et saisie des notes par classe.
+* **Comptable** : Encaissement des scolarités au guichet et suivi des impayés.
+* **Parent** : Consultation des notes, suivi des absences, boîte SMS et paiement en ligne.
+* **Élève** : Consultation de l'emploi du temps hebdomadaire, du carnet de devoirs et des résultats.
+
+---
+
+## 🛠️ Architecture & Technologies
+
+* **Frontend** : HTML5 Semantic, CSS3 Vanilla (Glassmorphism & animations fluides), JavaScript ES Modules.
+* **Backend** : Python 3.10+, FastAPI (Asynchronous REST API), SQLAlchemy ORM, Pydantic, Security (Passlib / JWT).
+* **Base de Données** : SQLite (Multi-tenant schema via SQLAlchemy).
+* **Serveur Web** : Uvicorn (ASGI) & Python HTTP Server.
+
+---
+
+## 🚀 Installation & Lancement Rapide
+
+### Prérequis
+* Python 3.10+ & `pip`
+* Navigateur Web moderne (Chrome, Firefox, Edge)
+
+### 1. Démarrage de l'application
+Exécutez le script d'initialisation et de démarrage :
+```bash
+./start.sh
+```
+
+Ce script effectue automatiquement :
+1. L'initialisation de la base de données SQLite vierge.
+2. Le lancement de l'API FastAPI Backend sur `http://localhost:8000`.
+3. Le lancement du serveur Web Frontend sur `http://localhost:3000`.
+
+### 2. Accès à la plateforme
+* 🌐 **Application Web (Frontend)** : [http://localhost:3000](http://localhost:3000)
+* ⚙️ **API REST (Backend)** : [http://localhost:8000](http://localhost:8000)
+* 📖 **Documentation Swagger API** : [http://localhost:8000/docs](http://localhost:8000/docs)
+
+### 3. Arrêt de l'application
+Pour arrêter proprement l'ensemble des serveurs :
+```bash
+./stop.sh
+```
+
+---
+
+## 🧹 Réinitialisation de la Base de Données
+
+Pour réinitialiser complètement la base de données à zéro (base vierge pour les tests) :
+```bash
+cd backend
+python3 seed_educsn.py
+```
+
+---
+
+## 📂 Structure du Projet
+
+```text
+EducSN/
+├── backend/
+│   ├── main.py              # Application FastAPI & Routes API
+│   ├── models_educsn.py     # Modèles de données SQLAlchemy (Multi-tenant)
+│   ├── database.py          # Configuration de la base de données
+│   ├── security.py          # Hachage des mots de passe & Tokens JWT
+│   ├── seed_educsn.py       # Script d'initialisation à zéro
+│   └── requirements.txt     # Dépendances Python backend
+├── frontend/
+│   ├── index.html           # Page principale de l'application
+│   ├── style.css            # Styles applicatifs et règles d'impression @media print
+│   ├── app.js               # Routeur frontend & gestion de l'état global
+│   ├── api.js               # Service d'appel HTTP vers l'API Backend
+│   └── components/          # Composants modulaires par rôle
+│       ├── director_dashboard.js
+│       ├── parent_portal.js
+│       ├── teacher_portal.js
+│       ├── comptable_portal.js
+│       ├── student_portal.js
+│       ├── bulletin_generator.js
+│       └── onboarding_portal.js
+├── start.sh                 # Script Bash de lancement automatique
+├── stop.sh                  # Script Bash d'arrêt
+└── README.md                # Documentation globale du projet
+```
+
+---
+
+## 📜 Licence & Crédits
+
+Développé par l'équipe **EDUCSN** — Plateforme de gestion scolaire locale & connectée au Sénégal.

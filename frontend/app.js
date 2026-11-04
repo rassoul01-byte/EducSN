@@ -4,6 +4,7 @@ import { renderParentDashboard, renderParentPayment, renderParentNotifications, 
 import { renderComptablePortal } from './components/comptable_portal.js';
 import { renderStudentPortal } from './components/student_portal.js';
 import { renderBulletinGenerator } from './components/bulletin_generator.js';
+import { renderSuperAdminPortal } from './components/super_admin_portal.js';
 import { renderOnboardingPortal } from './components/onboarding_portal.js';
 import { renderLoginPortal } from './components/login_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
@@ -15,7 +16,16 @@ export const state = {
     view: 'landing', // Default to public SunuEcole-inspired landing page
     token: localStorage.getItem('educsn_token') || null,
     user: JSON.parse(localStorage.getItem('educsn_user') || 'null'),
-    school: JSON.parse(localStorage.getItem('educsn_school') || 'null'),
+    school: (() => {
+        const s = JSON.parse(localStorage.getItem('educsn_school') || 'null');
+        if (s && s.name && (s.name.toLowerCase().includes("sacr") || s.name.toLowerCase().includes("coeur") || s.name.toLowerCase().includes("cœur"))) {
+            localStorage.removeItem('educsn_school');
+            localStorage.removeItem('educsn_user');
+            localStorage.removeItem('educsn_token');
+            return null;
+        }
+        return s;
+    })(),
     selectedStudentId: null, // For director viewing student details
     selectedTeacherClassId: 4, // Default to class 3ème A (ID: 4) for teachers
     selectedParentStudentId: 1, // Default to Moussa Diop (ID: 1) for parent
@@ -24,6 +34,14 @@ export const state = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Purge legacy demo school cache
+    if (!localStorage.getItem('educsn_token')) {
+        localStorage.removeItem('educsn_school');
+        localStorage.removeItem('educsn_user');
+        state.school = null;
+        state.user = null;
+    }
+
     const mainContainer = document.getElementById('main-viewport');
     const roleButtons = document.querySelectorAll('.role-btn');
     const navItems = document.querySelectorAll('.nav-item');
@@ -109,9 +127,9 @@ document.addEventListener('DOMContentLoaded', () => {
             helpCard.step.textContent = 'Étape 3 : Familles';
         } else if (role === 'student') {
             state.view = 'student-portal';
-            userDisplay.name.textContent = 'Moussa Diop';
+            userDisplay.name.textContent = 'Élève Démo';
             userDisplay.role.textContent = 'Élève (3ème A)';
-            userDisplay.avatar.textContent = 'MD';
+            userDisplay.avatar.textContent = 'EL';
             headerChildSelector.style.display = 'none';
             
             helpCard.text.textContent = 'Élève : Consultez votre emploi du temps, faites vos devoirs dans votre carnet de textes et suivez vos résultats scolaires.';
@@ -133,17 +151,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateParentHeaderInfo() {
         if (state.selectedParentStudentId == 1) {
-            userDisplay.name.textContent = 'M. Abdoulaye Diop';
-            userDisplay.role.textContent = 'Parent de Moussa Diop (3ème A)';
-            userDisplay.avatar.textContent = 'AD';
+            userDisplay.name.textContent = 'Parent d\'Élève';
+            userDisplay.role.textContent = 'Parent d\'élève (3ème A)';
+            userDisplay.avatar.textContent = 'PA';
         } else if (state.selectedParentStudentId == 2) {
-            userDisplay.name.textContent = 'Mme Fatou Sow';
-            userDisplay.role.textContent = 'Parent de Mariama Sow (4ème A)';
-            userDisplay.avatar.textContent = 'FS';
+            userDisplay.name.textContent = 'Parent d\'Élève';
+            userDisplay.role.textContent = 'Parent d\'élève (4ème A)';
+            userDisplay.avatar.textContent = 'PA';
         } else if (state.selectedParentStudentId == 3) {
-            userDisplay.name.textContent = 'M. Ousmane Gaye';
-            userDisplay.role.textContent = 'Parent de Awa Gaye (6ème A)';
-            userDisplay.avatar.textContent = 'OG';
+            userDisplay.name.textContent = 'Parent d\'Élève';
+            userDisplay.role.textContent = 'Parent d\'élève (6ème A)';
+            userDisplay.avatar.textContent = 'PA';
         }
     }
 
@@ -256,6 +274,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'bulletin-generator':
                     await renderBulletinGenerator(mainContainer);
                     break;
+                case 'super-admin-portal':
+                    await renderSuperAdminPortal(mainContainer);
+                    break;
 
                 // Auth, Onboarding & Landing Views
                 case 'landing':
@@ -292,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateHelpTextForSubView() {
         if (state.role === 'director') {
             if (state.view === 'director-dashboard') {
-                helpCard.text.textContent = 'Directeur : Vérifiez les statistiques globales (118 élèves du Collège Sacré-Cœur, 82% d\'assiduité, 68% de recouvrement). Observez la liste d\'alerte IA des élèves en risque de décrochage scolaire en bas.';
+                helpCard.text.textContent = 'Directeur : Suivez en temps réel les statistiques globales de votre établissement (effectifs, moyenne générale, assiduité et recouvrement financier).';
             } else if (state.view === 'director-students') {
                 helpCard.text.textContent = 'Directeur : Liste complète des classes et élèves. Cliquez sur "Profil" pour voir le bulletin scolaire numérique détaillé de l\'enfant.';
             } else if (state.view === 'director-ai') {
@@ -462,14 +483,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const schoolNameEl = document.getElementById('school-name-text');
 
     function updateHeaderSchoolInfo() {
-        if (state.school) {
+        if (state.school && state.school.name && !state.school.name.toLowerCase().includes("sacr") && !state.school.name.toLowerCase().includes("coeur")) {
             if (schoolNameEl) schoolNameEl.textContent = state.school.name;
             if (schoolLogoImg && state.school.logo_url) {
                 schoolLogoImg.src = state.school.logo_url;
                 schoolLogoImg.style.display = 'inline-block';
+            } else if (schoolLogoImg) {
+                schoolLogoImg.src = "";
+                schoolLogoImg.style.display = 'none';
             }
         } else {
-            if (schoolNameEl) schoolNameEl.textContent = "Collège Sacré-Cœur";
+            state.school = null;
+            localStorage.removeItem('educsn_school');
+            if (schoolNameEl) schoolNameEl.textContent = "Mon Établissement";
+            if (schoolLogoImg) {
+                schoolLogoImg.src = "";
+                schoolLogoImg.style.display = 'none';
+            }
         }
 
         if (state.user) {

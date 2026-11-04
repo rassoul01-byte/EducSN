@@ -1142,7 +1142,6 @@ body {
     flex-direction: column;
     transform: rotate(-3deg);
 }
-}
 
 .bulletin-signature-space {
     height: 60px;
@@ -2007,47 +2006,236 @@ body {
     .card-value {
         font-size: 20px !important;
     }
+}
 
-/* Official Senegal Report Card A4 Print Stylesheet */
+/* Official Senegal Report Card A4 Print Stylesheet (Single-page A4 Fit) */
+@page {
+    size: A4 portrait;
+    margin: 6mm 8mm;
+}
+
 @media print {
-    body {
+    /* 1. Complete UI Masking: Force display:none on all app UI bars */
+    html, body {
         background: white !important;
-        color: black !important;
-        padding: 0 !important;
+        color: #0f172a !important;
         margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
     }
 
-    .sidebar, .app-header, .mobile-bottom-nav, .no-print, header, nav, button, .delete-subj-btn {
+    /* Force collapse of outer layout containers */
+    .app-container,
+    .main-layout,
+    #main-viewport,
+    .bulletin-system-container {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+        border: none !important;
+        box-shadow: none !important;
+        width: 100% !important;
+    }
+
+    /* Explicitly collapse and remove top header, sidebar, mobile nav & action bar */
+    header,
+    aside,
+    nav,
+    .sidebar,
+    .app-header,
+    .mobile-bottom-nav,
+    .role-selector-container,
+    .role-selector-label,
+    .role-buttons,
+    .header-actions,
+    .school-badge,
+    #go-to-landing-btn,
+    #theme-toggle-btn,
+    .header-user-profile,
+    .sidebar-help-card,
+    .sidebar-footer,
+    .sync-overlay,
+    .no-print,
+    #add-subject-btn,
+    #print-a4-btn,
+    #export-excel-btn,
+    .delete-subj-btn,
+    th.no-print,
+    td.no-print {
         display: none !important;
+        visibility: hidden !important;
+        height: 0 !important;
+        width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
     }
 
-    .app-container, .main-layout, #main-viewport, .bulletin-system-container {
-        padding: 0 !important;
-        margin: 0 !important;
+    /* 2. Isolation: Show ONLY the printable bulletin container */
+    #printable-bulletin,
+    #printable-bulletin * {
+        visibility: visible !important;
+    }
+
+    /* 3. Position #printable-bulletin at absolute top of the page */
+    #printable-bulletin {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
-        box-shadow: none !important;
-        border: none !important;
-    }
-
-    .official-a4-bulletin {
-        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 14px 18px !important;
+        background: white !important;
+        color: #0f172a !important;
         border: 1.5px solid #0f172a !important;
-        padding: 20px !important;
-        page-break-inside: avoid;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        font-family: 'Outfit', sans-serif !important;
+        box-sizing: border-box !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        z-index: 9999999 !important;
     }
 
-    .bulletin-input {
+    /* 4. Remove scrollbars and table clipping */
+    .bulletin-table-wrapper,
+    #printable-bulletin div {
+        overflow: visible !important;
+        overflow-x: visible !important;
+    }
+
+    #printable-bulletin table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin-bottom: 10px !important;
+        font-size: 10.5px !important;
+    }
+
+    #printable-bulletin th,
+    #printable-bulletin td {
+        padding: 4px 6px !important;
+        border: 1px solid #0f172a !important;
+    }
+
+    /* 5. Transform inputs to clean plain text */
+    #printable-bulletin input.bulletin-input {
         border: none !important;
         background: transparent !important;
         box-shadow: none !important;
+        outline: none !important;
         appearance: none !important;
         -webkit-appearance: none !important;
+        -moz-appearance: textfield !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        font-family: inherit !important;
+        font-size: inherit !important;
+        font-weight: inherit !important;
+        color: inherit !important;
+        text-align: center !important;
+        width: 100% !important;
     }
 
-    @page {
-        size: A4 portrait;
-        margin: 10mm;
+    #printable-bulletin input::-webkit-outer-spin-button,
+    #printable-bulletin input::-webkit-inner-spin-button {
+        -webkit-appearance: none !important;
+        margin: 0 !important;
+    }
+
+    /* 6. Fit-to-page typography & vertical spacing adjustments */
+    #printable-bulletin .official-header-grid {
+        padding-bottom: 8px !important;
+        margin-bottom: 8px !important;
+        gap: 12px !important;
+    }
+
+    #printable-bulletin .main-title-banner {
+        padding: 6px 10px !important;
+        margin-bottom: 8px !important;
+        font-size: 14px !important;
+    }
+
+    #printable-bulletin .student-metadata-grid {
+        padding: 6px 10px !important;
+        margin-bottom: 8px !important;
+        gap: 4px 8px !important;
+        font-size: 10.5px !important;
+    }
+
+    #printable-bulletin .summary-stats-grid {
+        margin-bottom: 10px !important;
+        gap: 10px !important;
+    }
+
+    #printable-bulletin .summary-stats-grid > div {
+        padding: 8px 10px !important;
+        font-size: 10px !important;
+        line-height: 1.3 !important;
+    }
+
+    #printable-bulletin .signatures-grid {
+        margin-top: 10px !important;
+        padding-top: 8px !important;
+        gap: 10px !important;
+        font-size: 10px !important;
+    }
+
+    #printable-bulletin .signature-spacer {
+        height: 26px !important;
+    }
+
+    #printable-bulletin .official-seal-circle {
+        width: 52px !important;
+        height: 52px !important;
+        font-size: 8px !important;
+        margin: 2px auto !important;
+    }
+
+    /* 7. Dynamic Auto-Fit scaling for 1-page A4 when subjects count >= 8 */
+    #printable-bulletin.compact-fit {
+        padding: 8px 12px !important;
+    }
+    #printable-bulletin.compact-fit table {
+        font-size: 9px !important;
+        margin-bottom: 6px !important;
+    }
+    #printable-bulletin.compact-fit th,
+    #printable-bulletin.compact-fit td {
+        padding: 2.5px 4px !important;
+    }
+    #printable-bulletin.compact-fit input.bulletin-input {
+        font-size: 9px !important;
+    }
+    #printable-bulletin.compact-fit .official-header-grid {
+        padding-bottom: 4px !important;
+        margin-bottom: 4px !important;
+    }
+    #printable-bulletin.compact-fit .main-title-banner {
+        padding: 4px 8px !important;
+        font-size: 12px !important;
+        margin-bottom: 6px !important;
+    }
+    #printable-bulletin.compact-fit .student-metadata-grid {
+        padding: 4px 8px !important;
+        font-size: 9.5px !important;
+        margin-bottom: 6px !important;
+    }
+    #printable-bulletin.compact-fit .summary-stats-grid {
+        margin-bottom: 6px !important;
+    }
+    #printable-bulletin.compact-fit .signatures-grid {
+        margin-top: 6px !important;
+        padding-top: 4px !important;
+    }
+    #printable-bulletin.compact-fit .signature-spacer {
+        height: 18px !important;
     }
 }
 

@@ -8,7 +8,7 @@ echo "=== EDUCSN Hackathon Starter Script ==="
 cd backend
 
 # Programmatically initialize and seed SQLite database
-echo "Initialisation et population de la base de données EDUCSN (Collège Sacré-Cœur)..."
+echo "Initialisation de la base de données EDUCSN..."
 python3 seed_educsn.py
 
 # Start FastAPI server on port 8000

@@ -16,6 +16,9 @@ class School(Base):
     phone = Column(String, nullable=True)
     address = Column(String, nullable=True)
     subscription_plan = Column(String, default="basic") # 'freemium', 'basic', 'premium', 'entreprise'
+    subscription_status = Column(String, default="Active") # 'Active', 'Trial', 'Expired', 'Pending_Payment'
+    subscription_expires_at = Column(String, nullable=True)
+    last_payment_ref = Column(String, nullable=True)
     student_limit = Column(Integer, default=200)
     is_active = Column(Boolean, default=True)
     created_at = Column(String, default=lambda: datetime.date.today().isoformat())

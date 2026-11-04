@@ -21,3 +21,9 @@ env/
 # Node / Build files
 node_modules/
 .vercel
+*.log
+*.pid
+*.db
+certs/
+.env
+venv/
