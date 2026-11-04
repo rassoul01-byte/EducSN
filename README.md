@@ -149,29 +149,37 @@ python3 seed_educsn.py --reset
 
 ```text
 EducSN/
+├── api/index.py                 # Point d'entrée Vercel (serverless)
 ├── backend/
-│   ├── main.py              # Application FastAPI & Routes API
-│   ├── models_educsn.py     # Modèles de données SQLAlchemy (Multi-tenant)
-│   ├── database.py          # Configuration de la base de données
-│   ├── security.py          # Hachage des mots de passe & Tokens JWT
-│   ├── seed_educsn.py       # Script d'initialisation à zéro
-│   └── requirements.txt     # Dépendances Python backend
+│   ├── main.py                  # Assemblage de l'application (middleware, routeurs, démarrage)
+│   ├── config.py                # Toute la configuration (variables d'environnement / .env)
+│   ├── database.py              # Connexion SQLAlchemy (SQLite en dev, PostgreSQL/Supabase en prod)
+│   ├── models_educsn.py         # Modèles de données (multi-établissements)
+│   ├── security.py              # Hachage des mots de passe (bcrypt) & jetons JWT
+│   ├── deps.py                  # Authentification, rôles, isolation par école
+│   ├── seed_educsn.py           # Application des migrations (--reset en dev uniquement)
+│   ├── routers/                 # Routes HTTP par domaine
+│   │   ├── auth.py              #   inscription, connexion, activation, mot de passe
+│   │   ├── team.py              #   équipe & comptes (directeur)
+│   │   ├── dashboard.py         #   statistiques, classes, risque de décrochage, alertes
+│   │   ├── students.py          #   élèves, fiche élève, import
+│   │   ├── pedagogy.py          #   notes, présences, justificatifs, emploi du temps
+│   │   ├── payments.py          #   scolarité (demandes, tranches, espèces)
+│   │   ├── mobile_money.py      #   Wave / Orange Money (demandes, confirmation)
+│   │   ├── notifications.py     #   boîtes SMS simulées
+│   │   ├── saas.py              #   console super-admin
+│   │   └── whatsapp.py          #   liens WhatsApp
+│   ├── schemas/                 # Formats des requêtes / réponses (Pydantic)
+│   ├── services/                # Logique métier (comptes, paiements, risque, notifications)
+│   ├── migrations/              # Migrations Alembic
+│   └── tests/                   # Tests pytest (SQLite ou PostgreSQL)
 ├── frontend/
-│   ├── index.html           # Page principale de l'application
-│   ├── style.css            # Styles applicatifs et règles d'impression @media print
-│   ├── app.js               # Routeur frontend & gestion de l'état global
-│   ├── api.js               # Service d'appel HTTP vers l'API Backend
-│   └── components/          # Composants modulaires par rôle
-│       ├── director_dashboard.js
-│       ├── parent_portal.js
-│       ├── teacher_portal.js
-│       ├── comptable_portal.js
-│       ├── student_portal.js
-│       ├── bulletin_generator.js
-│       └── onboarding_portal.js
-├── start.sh                 # Script Bash de lancement automatique
-├── stop.sh                  # Script Bash d'arrêt
-└── README.md                # Documentation globale du projet
+│   ├── index.html, style.css    # Page principale et styles (dont impression A4)
+│   ├── app.js                   # Navigation, rôles, session
+│   ├── api.js                   # Appels à l'API (jeton, échappement HTML)
+│   └── components/              # Écrans par rôle
+├── start.sh / stop.sh           # Lancement / arrêt en local
+└── vercel.json                  # Configuration Vercel
 ```
 
 ---

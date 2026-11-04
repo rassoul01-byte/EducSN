@@ -7,16 +7,16 @@ status is 'En attente' until a staff member confirms that the money was really
 received ('Confirmé') or rejects it ('Rejeté'). Only dossier rows are counted in
 financial statistics, so a pending request never inflates the recovery rate.
 """
-import os
 import datetime
 import secrets
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from config import settings
 import models_educsn as models
 
-TUITION_AMOUNT = float(os.getenv("EDUCSN_TUITION_AMOUNT", "90000"))
+TUITION_AMOUNT = settings.tuition_amount
 
 DOSSIER_STATUSES = ("Impayé", "Partiel", "Payé")
 TX_PENDING = "En attente"

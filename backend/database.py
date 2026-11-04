@@ -1,19 +1,11 @@
-import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
-from dotenv import load_dotenv
 
-# Load environment variables from backend/.env (never committed)
-load_dotenv()
+from config import settings
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./educsn.db")
-
-# Supabase / Heroku style URLs use the deprecated "postgres://" scheme.
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
-
-IS_SERVERLESS = bool(os.getenv("VERCEL"))
+DATABASE_URL = settings.sqlalchemy_url
+IS_SERVERLESS = settings.is_serverless
 
 if DATABASE_URL.startswith("sqlite"):
     engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})

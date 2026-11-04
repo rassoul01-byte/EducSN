@@ -36,6 +36,14 @@ def normalize_phone(phone: Optional[str]) -> Optional[str]:
     return digits if len(digits) >= 7 else None
 
 
+def format_senegal_phone(phone: str) -> str:
+    """Formats a Senegalese phone number to international 221XXXXXXXXX format (wa.me links)."""
+    clean = phone.replace(" ", "").replace("+", "").replace("-", "")
+    if not clean.startswith("221") and len(clean) == 9:
+        clean = "221" + clean
+    return clean
+
+
 def normalize_email(email: Optional[str]) -> Optional[str]:
     email = (email or "").strip().lower()
     return email or None

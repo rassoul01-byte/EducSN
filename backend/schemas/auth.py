@@ -3,7 +3,8 @@ from typing import Optional
 
 import security
 
-ALLOWED_PLANS = {"freemium", "basic", "premium", "entreprise"}
+PLAN_LIMITS = {"freemium": 50, "basic": 200, "premium": 1000, "entreprise": 10000}
+ALLOWED_PLANS = set(PLAN_LIMITS)
 
 
 def check_password_strength(v: str) -> str:

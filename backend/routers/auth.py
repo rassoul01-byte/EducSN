@@ -5,14 +5,14 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from deps import get_current_user
-import accounts
+from services import accounts
 import models_educsn as models
-import schemas_saas as schemas
+from schemas import auth as schemas
+from schemas.auth import PLAN_LIMITS
 import security
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth & Onboarding"])
 
-PLAN_LIMITS = {"freemium": 50, "basic": 200, "premium": 1000, "entreprise": 10000}
 DEFAULT_CLASSES = ["6ème A", "5ème A", "4ème A", "3ème A"]
 
 INVALID_CREDENTIALS = ("Identifiant ou mot de passe incorrect. Si votre établissement vous a remis un code "

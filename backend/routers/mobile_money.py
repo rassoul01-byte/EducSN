@@ -20,8 +20,8 @@ from deps import (
     ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_PARENT, ROLE_SUPERADMIN,
 )
 import models_educsn as models
-from notifications import add_notification, SAAS_ADMIN_PHONE
-from payments_core import (
+from services.notifications import add_notification, SAAS_ADMIN_PHONE
+from services.payments import (
     get_dossier, apply_installment, new_reference, TX_PENDING, TX_CONFIRMED, TX_REJECTED,
 )
 

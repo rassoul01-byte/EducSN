@@ -1,4 +1,3 @@
-import os
 import hmac
 import hashlib
 import secrets
@@ -8,9 +7,8 @@ from typing import Optional
 
 import bcrypt
 import jwt
-from dotenv import load_dotenv
 
-load_dotenv()
+from config import settings
 
 logger = logging.getLogger("educsn.security")
 
@@ -19,16 +17,15 @@ logger = logging.getLogger("educsn.security")
 # without it; in development we generate an ephemeral one (tokens are then
 # invalidated at every restart, which is acceptable locally).
 # ---------------------------------------------------------------------------
-ENVIRONMENT = os.getenv("EDUCSN_ENV", "development").lower()
-SECRET_KEY = os.getenv("EDUCSN_SECRET_KEY")
+SECRET_KEY = settings.secret_key
 if not SECRET_KEY:
-    if ENVIRONMENT == "production":
+    if settings.is_production:
         raise RuntimeError("EDUCSN_SECRET_KEY doit être défini en production.")
     SECRET_KEY = secrets.token_urlsafe(48)
     logger.warning("EDUCSN_SECRET_KEY absent : clé JWT éphémère générée (développement uniquement).")
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_HOURS = int(os.getenv("EDUCSN_TOKEN_HOURS", "12"))
+ACCESS_TOKEN_EXPIRE_HOURS = settings.token_hours
 
 # bcrypt only considers the first 72 bytes of a password.
 MAX_PASSWORD_BYTES = 72

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from deps import require_roles, get_accessible_student, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER
 import models_educsn as models
+from services.accounts import format_senegal_phone
 
 router = APIRouter(prefix="/api/v1/whatsapp", tags=["WhatsApp School Notifications"])
 
@@ -28,14 +29,6 @@ class WhatsAppNotificationResponse(BaseModel):
     formatted_message: str
     status: str = "LINK_READY"  # a wa.me link is generated; delivery is not tracked
     message_info: str
-
-
-def format_senegal_phone(phone: str) -> str:
-    """Formats Senegalese phone number to international 221XXXXXXXXX format."""
-    clean = phone.replace(" ", "").replace("+", "").replace("-", "")
-    if not clean.startswith("221") and len(clean) == 9:
-        clean = "221" + clean
-    return clean
 
 
 def _student_context(student: models.Student):

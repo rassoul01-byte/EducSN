@@ -16,10 +16,10 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, text
 
+from config import settings, BACKEND_DIR
 from database import engine, Base
 import models_educsn  # noqa: F401  (registers the models on Base)
 
-BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 BASELINE_REVISION = "0001"
 
 
@@ -59,7 +59,7 @@ def init_db():
 
 def reset_db():
     """Destroys ALL data. Development use only."""
-    if os.getenv("EDUCSN_ENV", "development").lower() == "production":
+    if settings.is_production:
         raise RuntimeError("Réinitialisation interdite en production.")
     Base.metadata.drop_all(bind=engine)
     with engine.begin() as conn:

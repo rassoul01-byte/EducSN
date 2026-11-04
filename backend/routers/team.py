@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER, ROLE_PARENT, ROLE_STUDENT
-import accounts
+from services import accounts
 import models_educsn as models
-from whatsapp_service import format_senegal_phone
+from services.accounts import format_senegal_phone
 
 router = APIRouter(prefix="/api/team", tags=["Équipe & Comptes"])
 
