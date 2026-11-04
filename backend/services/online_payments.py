@@ -1,0 +1,117 @@
+"""
+Online tuition payments through a gateway (PayDunya...).
+
+  start_online_payment()  creates the provider checkout for a pending transaction;
+  sync_with_provider()    re-reads the status from the provider and applies it:
+                            completed + same amount -> confirmed (receipt issued)
+                            failed / cancelled      -> rejected
+                            amount mismatch         -> stays pending, flagged for review
+It is idempotent: a transaction that is no longer pending is left untouched, so a
+notification received twice (or a webhook racing with the return page) is harmless.
+"""
+import datetime
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+from config import settings
+import models_educsn as models
+from services import audit
+from services.gateway import GatewayError, gateway_by_name, get_gateway
+from services.notifications import add_notification
+from services.payments import TX_PENDING, TX_REJECTED, confirm_transaction, fcfa, new_reference
+
+
+def start_online_payment(db: Session, gateway, tx: models.Payment, student: models.Student) -> str:
+    school = student.school
+    checkout = gateway.create_checkout(
+        amount=round(tx.amount),
+        description=f"Scolarité {student.first_name} {student.last_name} ({school.name}) - {tx.reference}",
+        store_name=school.name,
+        reference=tx.reference,
+        return_url=f"{settings.public_app_url}/?payment_ref={tx.reference}",
+        cancel_url=f"{settings.public_app_url}/?payment_ref={tx.reference}&cancelled=1",
+        callback_url=f"{settings.public_api_url}/api/v1/payments/webhooks/{gateway.name}",
+        custom_data={"student_id": student.id, "school_id": school.id},
+    )
+    tx.provider = gateway.name
+    tx.provider_token = checkout.token
+    tx.checkout_url = checkout.url
+    return checkout.url
+
+
+def sync_with_provider(db: Session, tx: models.Payment, actor: Optional[models.User] = None) -> str:
+    """Applies the provider's status to a pending transaction. Caller commits."""
+    if tx.status != TX_PENDING or not tx.provider or not tx.provider_token:
+        return tx.status
+    gateway = gateway_by_name(tx.provider)
+    if gateway is None:
+        return tx.status
+    status = gateway.fetch_status(tx.provider_token)  # GatewayError propagates to the caller
+
+    student = tx.student
+    if status.status == "completed":
+        if status.amount is None or round(status.amount) != round(tx.amount):
+            if not (tx.note or "").startswith("A VÉRIFIER"):
+                tx.note = f"A VÉRIFIER : montant opérateur {status.amount} différent de {tx.amount}"
+                audit.log(db, "payment.amount_mismatch", actor, school_id=tx.school_id, target_type="payment",
+                          target_id=tx.reference, details={"expected": tx.amount, "provider_amount": status.amount})
+            return tx.status
+        confirm_transaction(db, tx, None)
+        audit.log(db, "payment.gateway_confirm", actor, school_id=tx.school_id, target_type="payment",
+                  target_id=tx.reference, details={"provider": tx.provider, "amount": tx.amount, "receipt": tx.receipt_number})
+        if student and student.parent and student.parent.phone:
+            add_notification(student.parent.phone,
+                             f"REÇU EDUCSN {tx.receipt_number}: paiement de {fcfa(tx.amount)} pour la scolarité de "
+                             f"{student.first_name} confirmé.")
+    elif status.status == "failed":
+        tx.status = TX_REJECTED
+        tx.note = f"Paiement {status.raw_status or 'échoué'} chez l'opérateur"
+        audit.log(db, "payment.gateway_failed", actor, school_id=tx.school_id, target_type="payment",
+                  target_id=tx.reference, details={"provider": tx.provider, "status": status.raw_status})
+    return tx.status
+
+
+def reconcile(db: Session, school_id: Optional[str] = None, actor: Optional[models.User] = None) -> dict:
+    """Checks every pending online payment (of a school, or of all schools) with its provider."""
+    q = db.query(models.Payment).filter(models.Payment.status == TX_PENDING, models.Payment.provider.isnot(None))
+    if school_id:
+        q = q.filter(models.Payment.school_id == school_id)
+    result = {"checked": 0, "confirmed": 0, "rejected": 0, "still_pending": 0, "errors": 0}
+    for tx in q.all():
+        result["checked"] += 1
+        try:
+            status = sync_with_provider(db, tx, actor)
+        except GatewayError:
+            result["errors"] += 1
+            continue
+        key = {"Confirmé": "confirmed", "Rejeté": "rejected"}.get(status, "still_pending")
+        result[key] += 1
+    return result
+
+
+def create_tuition_request(db: Session, student: models.Student, amount: float, method: str,
+                           user: models.User) -> dict:
+    """
+    Records a tuition payment request (always 'En attente') and, when a gateway is
+    configured, opens the provider checkout the parent is redirected to. Caller commits.
+    """
+    tx = models.Payment(
+        school_id=student.school_id, student_id=student.id, amount=round(amount),
+        date=datetime.date.today().isoformat(), status=TX_PENDING, method=method,
+        reference=new_reference(method), recorded_by=user.id,
+    )
+    db.add(tx)
+    gateway = get_gateway()  # GatewayError if the configured provider is incomplete
+    checkout_url = None
+    if gateway is not None:
+        db.flush()
+        checkout_url = start_online_payment(db, gateway, tx, student)
+    audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
+              details={"amount": tx.amount, "method": method, "reference": tx.reference, "provider": tx.provider})
+    if checkout_url:
+        message = f"Vous allez être redirigé vers la page de paiement sécurisée pour régler {fcfa(tx.amount)}."
+    else:
+        message = (f"Demande de paiement de {fcfa(tx.amount)} via {method} enregistrée (Réf: {tx.reference}). "
+                   f"Elle sera validée par l'établissement après réception des fonds.")
+    return {"reference": tx.reference, "checkout_url": checkout_url, "message": message, "transaction": tx}

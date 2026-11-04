@@ -3,7 +3,7 @@
 
 import {
     fetchSummary, fetchStudents, fetchPendingPayments, confirmPayment, triggerAlert,
-    fetchFeePlans, saveFeePlan, resetFeePlan, fetchStudentAccount, payCash, openPdf, downloadFile
+    fetchFeePlans, saveFeePlan, resetFeePlan, fetchStudentAccount, payCash, openPdf, downloadFile, reconcilePayments
 } from '../api.js';
 import { state } from '../app.js';
 
@@ -109,7 +109,8 @@ export async function renderComptablePortal(container) {
         </div>
 
         <div class="profile-section-card" style="margin-bottom:28px;">
-            <div class="section-card-title"><span><i class="fa-solid fa-hourglass-half"></i> Paiements Mobile Money à confirmer (${pending.length})</span></div>
+            <div class="section-card-title"><span><i class="fa-solid fa-hourglass-half"></i> Paiements Mobile Money à confirmer (${pending.length})</span>
+                <button id="reconcile-btn" class="table-action-btn" title="Interroge l'opérateur pour les paiements en ligne en attente"><i class="fa-solid fa-rotate"></i> Vérifier auprès de l'opérateur</button></div>
             <p style="font-size:13px; color:var(--text-secondary); margin:0 0 14px;">Vérifiez sur le compte marchand Wave / Orange Money que les fonds sont arrivés avant de confirmer. Un reçu est alors émis.</p>
             <div style="overflow-x:auto;"><table class="data-table">
                 <thead><tr><th>Référence</th><th>Élève</th><th>Montant</th><th>Moyen</th><th>Date</th><th style="text-align:right;">Actions</th></tr></thead>
@@ -191,6 +192,17 @@ export async function renderComptablePortal(container) {
         downloadFile('/finance/export/balances.csv', `soldes_scolarite_${plans.school_year.replace(/\s/g, '')}.csv`).catch(err => alert(err.message)));
     container.querySelector('#export-journal').addEventListener('click', () =>
         downloadFile('/finance/export/transactions.csv', 'journal_encaissements.csv').catch(err => alert(err.message)));
+
+    container.querySelector('#reconcile-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+            const r = await reconcilePayments();
+            window.showToast?.(r.checked === 0 ? 'Aucun paiement en ligne en attente.'
+                : `${r.checked} vérifié(s) : ${r.confirmed} confirmé(s), ${r.rejected} rejeté(s), ${r.still_pending} toujours en attente.`);
+            refresh();
+        } catch (err) { alert(err.message); btn.disabled = false; }
+    });
 
     container.querySelectorAll('.confirm-payment-btn').forEach(btn => btn.addEventListener('click', async () => {
         const approved = btn.dataset.approved === 'true';

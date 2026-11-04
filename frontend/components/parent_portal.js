@@ -3,13 +3,13 @@ import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     const s = await fetchStudentDetail(state.selectedParentStudentId);
-    
+
     const bulletins = await fetchStudentReportCards(s.id).catch(() => []);
     const averageText = s.average !== null ? `${s.average}/20` : 'Pas de note';
     const riskColor = s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)';
-    
+
     // Tuition account (fee plan schedule, confirmed payments only)
     const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
     const acc = s.payment;
@@ -26,7 +26,7 @@ export async function renderParentDashboard(container) {
                 <div class="view-subtitle">Espace parent d'accès direct au cahier de notes et de présences</div>
             </div>
         </div>
-        
+
         <!-- Parent Stats Cards Grid -->
         <div class="summary-cards-grid">
             <div class="summary-card">
@@ -35,7 +35,7 @@ export async function renderParentDashboard(container) {
                 <div class="card-trend neutral">Trimestre 1</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-chart-simple"></i></div>
             </div>
-            
+
             <div class="summary-card">
                 <div class="card-title">Présence en classe</div>
                 <div class="card-value" style="color:${s.absences_count > 0 && s.attendance_rate < 90 ? 'var(--danger-color)' : 'var(--text-primary)'};">
@@ -44,7 +44,7 @@ export async function renderParentDashboard(container) {
                 <div class="card-trend neutral">${s.absences_count} absence(s)</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-calendar-days"></i></div>
             </div>
-            
+
             <div class="summary-card">
                 <div class="card-title">Scolarité</div>
                 <div class="card-value">
@@ -96,7 +96,7 @@ export async function renderParentDashboard(container) {
                     </table>
                 </div>
             </div>
-            
+
             <!-- Right: School Bulletin Preview Button -->
             <div class="profile-section-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
                 <div style="font-size:48px; margin-bottom:12px;">📜</div>
@@ -207,6 +207,11 @@ export async function renderParentDashboard(container) {
                 method: selectedMethod,
                 phone_number: phone
             });
+            // A payment gateway is configured: continue on its secure page (Wave, Orange Money, card...)
+            if (res.checkout_url) {
+                window.location.href = res.checkout_url;
+                return;
+            }
 
             payModal.style.display = 'none';
             if (window.showToast) {
@@ -252,22 +257,22 @@ export async function renderParentDashboard(container) {
         submitJustifBtn.addEventListener('click', async () => {
             const date = document.getElementById('justif-modal-date-text').textContent;
             const text = document.getElementById('justif-textarea-field').value;
-            
+
             if (!text.trim()) {
                 alert("Veuillez saisir un motif.");
                 return;
             }
-            
+
             submitJustifBtn.disabled = true;
             submitJustifBtn.innerHTML = "Envoi...";
-            
+
             try {
                 const res = await apiFetch(`${API_BASE_URL}/students/${s.id}/justification`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ date, text })
                 });
-                
+
                 if (res.ok) {
                     if (window.showToast) window.showToast("Justificatif envoyé à la direction.");
                     document.getElementById('parent-justif-modal').style.display = 'none';
@@ -285,9 +290,9 @@ export async function renderParentDashboard(container) {
 
 export async function renderParentPayment(container, onPaymentSuccess) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     const s = await fetchStudentDetail(state.selectedParentStudentId);
-    
+
     const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
     const acc = s.payment;
     const receiptsHtml = acc.transactions.filter(t => t.receipt_number).length === 0 ? '' : `
@@ -369,7 +374,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                 <div class="view-subtitle">Paiement mobile instantané pour : <strong>${s.name}</strong></div>
             </div>
         </div>
-        
+
         <div class="parent-dashboard-grid">
             <!-- Left: Bill Details & Method Selector -->
             <div class="mobile-money-card">
@@ -377,10 +382,10 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                 <div style="background-color:var(--bg-primary); border:1px solid var(--border-color); padding:16px; border-radius:12px; margin-bottom:24px;">
                     ${invoiceHtml}
                 </div>
-                
+
                 <h3 style="font-size:15px; font-weight:700; margin-bottom:8px;">Choisissez votre Moyen de Paiement</h3>
                 <p style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;">Intégration directe Wave & Orange Money sans intermédiaire bancaire</p>
-                
+
                 <div class="payment-options-grid">
                     <div class="payment-brand-btn wave active" id="pay-select-wave">
                         <span class="payment-brand-logo">🐧</span>
@@ -392,7 +397,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                     </div>
                 </div>
             </div>
-            
+
             <!-- Right: Simulated Mobile App Screen -->
             <div>
                 <div class="phone-simulation-wrapper">
@@ -401,44 +406,44 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                         <span>10:45 AM</span>
                         <span>🔋 94%</span>
                     </div>
-                    
+
                     <div class="phone-app-content wave-theme" id="simulated-app-screen">
                         <div id="phone-app-input-stage" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                             <div>
                                 <div class="phone-logo" id="phone-app-logo">🐧</div>
                                 <h3 id="phone-app-title" style="font-size:16px; font-weight:800; text-align:center; margin-bottom:20px;">Paiement Sécurisé Wave</h3>
-                                
+
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">ÉTABLISSEMENT BÉNÉFICIAIRE</label>
                                     <div style="font-size:13px; font-weight:bold; margin-bottom:12px;">Mon Établissement</div>
                                 </div>
-                                
+
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">SCOLARITÉ DE</label>
                                     <div style="font-size:13px; font-weight:bold; margin-bottom:12px;">${appHeaderTitle}</div>
                                 </div>
-                                
+
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">MONTANT DE TRANSACTION</label>
                                     <div style="font-size:18px; font-weight:800; margin-bottom:16px;" id="phone-app-amount-text">${trancheAmount.toLocaleString()} FCFA</div>
                                 </div>
-                                
+
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">NUMÉRO MOBILE MONEY</label>
                                     <input type="text" id="parent-phone-field" class="phone-text-field" value="${s.parent.phone || '776543210'}" placeholder="77 000 00 00">
                                 </div>
                             </div>
-                            
+
                             <button id="phone-pay-trigger-btn" class="phone-submit-btn">Payer ${trancheAmount.toLocaleString()} FCFA</button>
                         </div>
-                        
+
                         <!-- Transaction Loading Stage -->
                         <div id="phone-app-loading-stage" style="display:none; height:100%;" class="phone-status-overlay">
                             <div class="loader" style="border-top-color:white; width:40px; height:40px;"></div>
                             <h4 style="font-weight:700; margin-top:16px;">Traitement Wave...</h4>
                             <p style="font-size:11px; opacity:0.8; margin-top:8px;">Veuillez confirmer la transaction sur votre téléphone principal.</p>
                         </div>
-                        
+
                         <!-- Transaction Success Stage -->
                         <div id="phone-app-success-stage" style="display:none; height:100%;" class="phone-status-overlay">
                             <div class="phone-status-icon">🎉</div>
@@ -463,9 +468,9 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     const submitBtn = document.getElementById('phone-pay-trigger-btn');
     const phoneField = document.getElementById('parent-phone-field');
     const amountText = document.getElementById('phone-app-amount-text');
-    
+
     let activeMethod = 'Wave';
-    
+
     selectWave.addEventListener('click', () => {
         selectWave.classList.add('active');
         selectOM.classList.remove('active');
@@ -475,7 +480,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         submitBtn.textContent = `Payer ${trancheAmount.toLocaleString()} FCFA`;
         activeMethod = 'Wave';
     });
-    
+
     selectOM.addEventListener('click', () => {
         selectWave.classList.remove('active');
         selectOM.classList.add('active');
@@ -492,13 +497,13 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             alert("Veuillez saisir votre numéro.");
             return;
         }
-        
+
         // Switch to loading
         document.getElementById('phone-app-input-stage').style.display = 'none';
         const loadingStage = document.getElementById('phone-app-loading-stage');
         loadingStage.style.display = 'flex';
         loadingStage.querySelector('h4').textContent = `Traitement ${activeMethod}...`;
-        
+
         try {
             // Trigger payment API with dynamic tranche amount
             const res = await processPayment(s.id, {
@@ -506,7 +511,12 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                 method: activeMethod,
                 phone: phone
             });
-            
+            // A payment gateway is configured: continue on its secure page (Wave, Orange Money, card...)
+            if (res.checkout_url) {
+                window.location.href = res.checkout_url;
+                return;
+            }
+
             // Wait 1.5s for realistic loading visual feel
             setTimeout(() => {
                 loadingStage.style.display = 'none';
@@ -519,7 +529,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                     window.showToast(`Demande de ${trancheAmount.toLocaleString()} FCFA envoyée via ${activeMethod}. En attente de confirmation.`);
                 }
             }, 1800);
-            
+
         } catch (e) {
             console.error(e);
             alert("Erreur lors de la transaction.");
@@ -535,10 +545,10 @@ export async function renderParentPayment(container, onPaymentSuccess) {
 
 export async function renderParentNotifications(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     const s = await fetchStudentDetail(state.selectedParentStudentId);
     const notifications = await fetchNotifications(s.parent.phone);
-    
+
     container.innerHTML = `
         <div class="view-title-container">
             <div>
@@ -549,7 +559,7 @@ export async function renderParentNotifications(container) {
                 🗑️ Effacer les messages
             </button>
         </div>
-        
+
         <div class="sms-inbox-container">
             ${notifications.length === 0 ? `
                 <div style="text-align:center; padding:40px; color:var(--text-secondary);">
@@ -589,17 +599,17 @@ export async function renderParentNotifications(container) {
 export async function updateParentSmsBadge() {
     const parentBadge = document.getElementById('parent-sms-badge');
     if (!parentBadge) return;
-    
+
     if (state.role !== 'parent') {
         parentBadge.style.display = 'none';
         return;
     }
-    
+
     try {
         const s = await fetchStudentDetail(state.selectedParentStudentId);
         const notifications = await fetchNotifications(s.parent.phone);
         const unreadCount = notifications.length; // Count all messages in simulation
-        
+
         if (unreadCount > 0) {
             parentBadge.textContent = unreadCount;
             parentBadge.style.display = 'inline-block';

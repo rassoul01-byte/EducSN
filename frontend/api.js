@@ -145,6 +145,8 @@ export const fetchMyNotifications = () => getJson('/notifications/me', 'Failed t
 export const clearNotifications = (phone) => postJson(`/notifications/${encodeURIComponent(phone)}/clear`, undefined, 'Failed to clear notifications');
 export const initiateMobileMoneyPayment = (paymentData) => postJson('/v1/payments/initiate', paymentData, 'Paiement Mobile Money échoué');
 export const fetchPendingPayments = () => getJson('/v1/payments/pending', 'Failed to fetch pending payments');
+export const syncPayment = (reference) => postJson(`/v1/payments/${encodeURIComponent(reference)}/sync`, undefined, 'Vérification du paiement impossible');
+export const reconcilePayments = () => postJson('/v1/payments/reconcile', undefined, 'Vérification auprès de l\'opérateur impossible');
 export const confirmPayment = (reference, approved) => postJson(`/v1/payments/${encodeURIComponent(reference)}/confirm`, { approved }, 'Échec de la confirmation');
 export const sendWhatsAppNotification = (payload) => postJson('/v1/whatsapp/send-notification', payload, 'Envoi WhatsApp échoué');
 

@@ -108,6 +108,23 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 📲 Paiement en ligne (PayDunya)
+
+Les parents paient la scolarité via **PayDunya** (Wave, Orange Money, Free Money, carte), sur la page de paiement sécurisée de PayDunya.
+
+1. Créez un compte marchand sur [paydunya.com](https://paydunya.com), puis une application dans *Intégrez notre API* ; récupérez la clé principale, la clé privée et le token (d'abord en **mode test**).
+2. Variables d'environnement (Vercel ou `backend/.env`) :
+   * `PAYMENT_PROVIDER=paydunya`, `PAYDUNYA_MODE=test` (puis `live`)
+   * `PAYDUNYA_MASTER_KEY`, `PAYDUNYA_PRIVATE_KEY`, `PAYDUNYA_TOKEN`
+   * `PUBLIC_API_URL` et `PUBLIC_APP_URL` : l'adresse publique du site (ex. `https://educsn.vercel.app`)
+   * `CRON_SECRET` : longue chaîne aléatoire (vérification quotidienne automatique, voir `vercel.json`)
+3. Fonctionnement : le paiement est créé « en attente », le parent est redirigé vers PayDunya ; à la notification (`/api/v1/payments/webhooks/paydunya`) **et** à son retour sur le site, EducSN **revérifie le statut et le montant auprès de l'API PayDunya** avant de valider et d'émettre le reçu. Une notification rejouée n'est jamais comptée deux fois ; un montant différent reste « à vérifier ».
+4. Filet de sécurité : bouton « Vérifier auprès de l'opérateur » dans *Caisse & Frais*, et vérification quotidienne (Vercel Cron).
+
+Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements à la main. En développement, `PAYMENT_PROVIDER=simulator` remplace PayDunya par une page de paiement simulée.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

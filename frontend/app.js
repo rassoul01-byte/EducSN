@@ -9,7 +9,7 @@ import { renderOnboardingPortal } from './components/onboarding_portal.js';
 import { renderLoginPortal, renderActivatePortal } from './components/login_portal.js';
 import { renderTeamPortal } from './components/team_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
-import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment } from './api.js';
 
 // Backend role -> frontend space
 const ROLE_MAP = {
@@ -554,10 +554,30 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Back from the payment gateway: ask the server for the real status (never trust the URL)
+    async function handlePaymentReturn() {
+        const params = new URLSearchParams(window.location.search);
+        const ref = params.get('payment_ref');
+        if (!ref) return;
+        window.history.replaceState({}, '', window.location.pathname);
+        if (!state.token) return;
+        try {
+            const r = await syncPayment(ref);
+            const messages = {
+                'Confirmé': `Paiement confirmé. Reçu ${r.receipt_number}.`,
+                'Rejeté': "Le paiement n'a pas abouti. Aucun montant n'a été débité.",
+            };
+            window.showToast?.(messages[r.status] || (params.get('cancelled') ? 'Paiement annulé.' : 'Paiement en cours de validation par l\'opérateur.'));
+            if (state.role === 'parent') setView('parent-payment');
+        } catch (e) {
+            window.showToast?.(e.message);
+        }
+    }
+
     // Startup: resume an existing session, otherwise show the public landing page.
     updateHeaderSchoolInfo();
     if (state.token && state.user && ROLE_MAP[state.user.role]) {
-        setRole(ROLE_MAP[state.user.role]);
+        setRole(ROLE_MAP[state.user.role]).then(handlePaymentReturn);
     } else {
         state.view = 'landing';
         render();

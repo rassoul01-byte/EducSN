@@ -7,7 +7,6 @@ confirmed by school staff (tuition) or by the super-admin (SaaS subscription) af
 checking the merchant account. Replace the manual confirmation by a signed
 operator webhook when the Wave / Orange Money integration is done.
 """
-import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,6 +22,8 @@ import models_educsn as models
 from services import audit
 from services.notifications import add_notification, SAAS_ADMIN_PHONE
 from services.payments import fcfa, confirm_transaction, new_reference, TX_PENDING, TX_REJECTED
+from services.gateway import GatewayError
+from services.online_payments import create_tuition_request
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Mobile Money Payments"])
 
@@ -77,20 +78,13 @@ def initiate_mobile_money_payment(
         if not payload.student_id:
             raise HTTPException(status_code=400, detail="student_id requis.")
         student = get_accessible_student(db, payload.student_id, user)
-        db.add(models.Payment(
-            school_id=student.school_id,
-            student_id=student.id,
-            amount=payload.amount,
-            date=datetime.date.today().isoformat(),
-            status=TX_PENDING,
-            method=method,
-            reference=ref,
-        ))
-        audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
-                  details={"amount": payload.amount, "method": method, "reference": ref})
+        try:
+            req = create_tuition_request(db, student, payload.amount, method, user)
+        except GatewayError as e:
+            db.rollback()
+            raise HTTPException(status_code=502, detail=str(e)) from e
         db.commit()
-        msg = (f"Demande de paiement de {fcfa(payload.amount)} via {method} enregistrée (Réf: {ref}). "
-               f"Elle sera validée par l'établissement après réception des fonds.")
+        ref, msg, checkout_url = req["reference"], req["message"], req["checkout_url"]
 
     elif payload.payment_type == "saas_subscription":
         if user.role != ROLE_DIRECTOR:

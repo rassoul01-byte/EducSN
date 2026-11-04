@@ -14,8 +14,10 @@ from deps import (
 from schemas.school import PaymentRequest, CashPaymentRequest
 from services import audit
 from services.notifications import add_notification
-from services.payments import fcfa, TX_CONFIRMED, TX_PENDING, confirm_transaction, new_reference, student_account
+from services.payments import fcfa, TX_CONFIRMED, confirm_transaction, new_reference, student_account
 from services.receipts import render_receipt
+from services.gateway import GatewayError
+from services.online_payments import create_tuition_request
 
 router = APIRouter(tags=["Scolarité"])
 
@@ -36,21 +38,13 @@ def pay_fees(
     if payload.method not in ("Wave", "Orange Money"):
         raise HTTPException(status_code=400, detail="Moyen de paiement non supporté.")
 
-    ref = new_reference(payload.method)
-    db.add(models.Payment(
-        school_id=student.school_id, student_id=student.id, amount=round(payload.amount),
-        date=datetime.date.today().isoformat(), status=TX_PENDING, method=payload.method,
-        reference=ref, recorded_by=user.id,
-    ))
-    audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
-              details={"amount": payload.amount, "method": payload.method, "reference": ref})
+    try:
+        req = create_tuition_request(db, student, payload.amount, payload.method, user)
+    except GatewayError as e:
+        db.rollback()
+        raise HTTPException(status_code=502, detail=str(e)) from e
     db.commit()
-    return {
-        "status": "pending",
-        "message": f"Demande de paiement de {fcfa(payload.amount)} via {payload.method} enregistrée. "
-                   f"Elle sera validée par l'établissement après réception des fonds.",
-        "reference": ref,
-    }
+    return {"status": "pending", "message": req["message"], "reference": req["reference"], "checkout_url": req["checkout_url"]}
 
 
 @router.post("/api/payments/cash")

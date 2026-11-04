@@ -189,6 +189,10 @@ class Payment(Base):
     note = Column(String, nullable=True)
     recorded_by = Column(String, ForeignKey("users.id"), nullable=True)
     confirmed_at = Column(DateTime, nullable=True)
+    # Online payment gateway (PayDunya...): provider name and its checkout/invoice token
+    provider = Column(String, nullable=True)
+    provider_token = Column(String, nullable=True, index=True)
+    checkout_url = Column(String, nullable=True)
 
     # Relationships
     student = relationship("Student", back_populates="payments")

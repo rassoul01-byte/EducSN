@@ -45,6 +45,19 @@ class Settings(BaseSettings):
 
     vercel: Optional[str] = Field(None, validation_alias=AliasChoices("VERCEL"))  # set by Vercel ("1")
 
+    # Online payments: "manual" (staff confirms on the merchant account), "paydunya", or
+    # "simulator" (development only: a fake checkout page served by the API itself)
+    payment_provider: str = Field("manual", validation_alias=AliasChoices("PAYMENT_PROVIDER"))
+    paydunya_mode: str = Field("test", validation_alias=AliasChoices("PAYDUNYA_MODE"))  # "test" (sandbox) | "live"
+    paydunya_master_key: Optional[str] = Field(None, validation_alias=AliasChoices("PAYDUNYA_MASTER_KEY"))
+    paydunya_private_key: Optional[str] = Field(None, validation_alias=AliasChoices("PAYDUNYA_PRIVATE_KEY"))
+    paydunya_token: Optional[str] = Field(None, validation_alias=AliasChoices("PAYDUNYA_TOKEN"))
+    # Public URLs used in the provider callbacks (no trailing slash)
+    public_api_url: str = Field("http://localhost:8000", validation_alias=AliasChoices("PUBLIC_API_URL"))
+    public_app_url: str = Field("http://localhost:3000", validation_alias=AliasChoices("PUBLIC_APP_URL"))
+    # Secret sent by Vercel Cron in "Authorization: Bearer <CRON_SECRET>"
+    cron_secret: Optional[str] = Field(None, validation_alias=AliasChoices("CRON_SECRET"))
+
     @property
     def behind_proxy(self) -> bool:
         return self.trust_proxy if self.trust_proxy is not None else self.is_serverless

@@ -84,5 +84,11 @@
         "Content-Security-Policy": "frame-ancestors 'none'"
       }
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/reconcile",
+      "schedule": "0 6 * * *"
+    }
   ]
 }
