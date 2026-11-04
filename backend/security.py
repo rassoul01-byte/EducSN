@@ -25,7 +25,8 @@ if not SECRET_KEY:
     logger.warning("EDUCSN_SECRET_KEY absent : clé JWT éphémère générée (développement uniquement).")
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_HOURS = settings.token_hours
+ACCESS_TOKEN_TYPE = "access"
+REFRESH_TOKEN_TYPE = "refresh"
 
 # bcrypt only considers the first 72 bytes of a password.
 MAX_PASSWORD_BYTES = 72
@@ -63,16 +64,36 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return hmac.compare_digest(legacy, hashed_password)
 
 
-def create_access_token(data: dict, expires_delta: Optional[datetime.timedelta] = None) -> str:
-    to_encode = data.copy()
+def _encode(user_id: str, token_version: int, token_type: str, lifetime: datetime.timedelta) -> str:
     now = datetime.datetime.now(datetime.timezone.utc)
-    expire = now + (expires_delta or datetime.timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS))
-    to_encode.update({"exp": expire, "iat": now})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    payload = {
+        "user_id": user_id,
+        "ver": token_version or 0,  # session version: bumping it revokes the token
+        "typ": token_type,
+        "iat": now,
+        "exp": now + lifetime,
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_access_token(token: str) -> Optional[dict]:
+def create_access_token(user_id: str, token_version: int = 0) -> str:
+    """Short-lived token sent with every API call."""
+    return _encode(user_id, token_version, ACCESS_TOKEN_TYPE,
+                   datetime.timedelta(minutes=settings.access_token_minutes))
+
+
+def create_refresh_token(user_id: str, token_version: int = 0) -> str:
+    """Longer-lived token only used to obtain a new access token."""
+    return _encode(user_id, token_version, REFRESH_TOKEN_TYPE,
+                   datetime.timedelta(days=settings.refresh_token_days))
+
+
+def decode_token(token: str, expected_type: str) -> Optional[dict]:
+    """Returns the payload if the signature, expiry and token type are valid."""
     try:
-        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
+    if payload.get("typ") != expected_type or not payload.get("user_id"):
+        return None
+    return payload

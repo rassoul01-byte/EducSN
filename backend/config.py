@@ -22,7 +22,17 @@ class Settings(BaseSettings):
 
     env: str = Field("development", validation_alias=AliasChoices("EDUCSN_ENV"))
     secret_key: Optional[str] = Field(None, validation_alias=AliasChoices("EDUCSN_SECRET_KEY"))
-    token_hours: int = Field(12, validation_alias=AliasChoices("EDUCSN_TOKEN_HOURS"))
+    # Sessions: short access token + longer refresh token (renewed automatically)
+    access_token_minutes: int = Field(60, validation_alias=AliasChoices("EDUCSN_ACCESS_TOKEN_MINUTES"))
+    refresh_token_days: int = Field(14, validation_alias=AliasChoices("EDUCSN_REFRESH_TOKEN_DAYS"))
+
+    # Brute-force protection (failed attempts within the window)
+    rate_limit_window_minutes: int = Field(15, validation_alias=AliasChoices("EDUCSN_RATE_LIMIT_WINDOW_MINUTES"))
+    max_failures_per_identifier: int = Field(5, validation_alias=AliasChoices("EDUCSN_MAX_FAILURES_PER_IDENTIFIER"))
+    max_failures_per_ip: int = Field(30, validation_alias=AliasChoices("EDUCSN_MAX_FAILURES_PER_IP"))
+    max_registrations_per_ip_hour: int = Field(5, validation_alias=AliasChoices("EDUCSN_MAX_REGISTRATIONS_PER_IP_HOUR"))
+    # Read the client IP from X-Forwarded-For (only behind a trusted proxy such as Vercel)
+    trust_proxy: Optional[bool] = Field(None, validation_alias=AliasChoices("EDUCSN_TRUST_PROXY"))
 
     database_url: str = Field("sqlite:///./educsn.db", validation_alias=AliasChoices("DATABASE_URL"))
     allowed_origins_csv: str = Field("http://localhost:3000,http://127.0.0.1:3000",
@@ -34,6 +44,10 @@ class Settings(BaseSettings):
     tuition_amount: float = Field(90000.0, validation_alias=AliasChoices("EDUCSN_TUITION_AMOUNT"))
 
     vercel: Optional[str] = Field(None, validation_alias=AliasChoices("VERCEL"))  # set by Vercel ("1")
+
+    @property
+    def behind_proxy(self) -> bool:
+        return self.trust_proxy if self.trust_proxy is not None else self.is_serverless
 
     @property
     def is_production(self) -> bool:

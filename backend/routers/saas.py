@@ -10,6 +10,7 @@ import models_educsn as models
 from deps import require_roles, ROLE_SUPERADMIN, ROLE_DIRECTOR
 from schemas.auth import PLAN_LIMITS
 from schemas.school import SchoolStatusUpdateRequest
+from services import audit
 from services.notifications import add_notification
 
 router = APIRouter(tags=["Console SaaS"])
@@ -57,6 +58,8 @@ def update_saas_school_status(
         school.student_limit = PLAN_LIMITS[payload.plan]
     if payload.status == "Active":
         school.subscription_expires_at = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+    audit.log(db, "school.status", user, school_id=school.id, target_type="school", target_id=school.id,
+              details={"status": payload.status, "plan": school.subscription_plan})
     db.commit()
 
     director = db.query(models.User).filter(models.User.school_id == school.id, models.User.role == ROLE_DIRECTOR).first()

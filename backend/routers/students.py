@@ -14,7 +14,7 @@ from deps import (
     ROLE_DIRECTOR, ROLE_PARENT, ROLE_STUDENT, STAFF_ROLES, ALL_SCHOOL_ROLES,
 )
 from schemas.school import StudentImportRequest
-from services import accounts
+from services import accounts, audit
 from services.payments import TUITION_AMOUNT
 from services.risk import student_metrics
 
@@ -197,6 +197,8 @@ def import_students_batch(
         ))
         created_students.append(f"{item.first_name} {item.last_name} ({item.class_name})")
 
+    audit.log(db, "students.import", user, target_type="school", target_id=school.id,
+              details={"count": len(created_students)})
     db.commit()
     return {
         "status": "success",

@@ -20,6 +20,7 @@ from deps import (
     ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_PARENT, ROLE_SUPERADMIN,
 )
 import models_educsn as models
+from services import audit
 from services.notifications import add_notification, SAAS_ADMIN_PHONE
 from services.payments import (
     get_dossier, apply_installment, new_reference, TX_PENDING, TX_CONFIRMED, TX_REJECTED,
@@ -87,6 +88,8 @@ def initiate_mobile_money_payment(
             method=method,
             reference=ref,
         ))
+        audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
+                  details={"amount": payload.amount, "method": method, "reference": ref})
         db.commit()
         msg = (f"Demande de paiement de {payload.amount:,.0f} FCFA via {method} enregistrée (Réf: {ref}). "
                f"Elle sera validée par l'établissement après réception des fonds.")
@@ -101,6 +104,8 @@ def initiate_mobile_money_payment(
         school.last_payment_ref = ref
         if school.subscription_status != "Active":
             school.subscription_status = "Pending_Payment"
+        audit.log(db, "subscription.payment_request", user, target_type="school", target_id=school.id,
+                  details={"amount": payload.amount, "method": method, "plan": plan, "reference": ref})
         db.commit()
 
         if method == "Wave":
@@ -176,6 +181,9 @@ def confirm_payment(
         tx.status = TX_REJECTED
         note = (f"EDUCSN: Le paiement {tx.reference} de {tx.amount:,.0f} FCFA n'a pas été reçu par l'établissement. "
                 f"Merci de contacter le secrétariat.")
+    audit.log(db, "payment.confirm" if payload.approved else "payment.reject", user,
+              target_type="payment", target_id=tx.reference,
+              details={"amount": tx.amount, "method": tx.method, "student_id": tx.student_id})
     db.commit()
 
     if student and student.parent and student.parent.phone:

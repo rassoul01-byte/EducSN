@@ -9,6 +9,7 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, school_id_of, get_accessible_student, ROLE_DIRECTOR, ROLE_TEACHER, ROLE_PARENT, ALL_SCHOOL_ROLES
 from schemas.school import GradeCreate, AttendanceCreate, JustificationRequest, ValidateJustificationRequest
+from services import audit
 from services.notifications import add_notification
 
 router = APIRouter(tags=["Pédagogie"])
@@ -31,6 +32,8 @@ def add_grade(
         term=payload.term,
         date=datetime.date.today().isoformat(),
     ))
+    audit.log(db, "grade.create", user, target_type="student", target_id=student.id,
+              details={"subject": payload.subject, "score": payload.score, "coefficient": payload.coefficient, "term": payload.term})
     db.commit()
 
     if student.parent and student.parent.phone:
@@ -131,6 +134,9 @@ def validate_justification(
 
     attendance.justification_status = "Approved" if payload.approved else "Rejected"
     attendance.is_justified = payload.approved
+    audit.log(db, "justification.approve" if payload.approved else "justification.reject", user,
+              target_type="attendance", target_id=attendance.id,
+              details={"student_id": attendance.student_id, "date": attendance.date})
     db.commit()
 
     student = attendance.student

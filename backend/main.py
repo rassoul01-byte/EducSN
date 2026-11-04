@@ -5,7 +5,7 @@ Business logic lives in services/, request bodies in schemas/, endpoints in rout
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import IntegrityError
 
@@ -16,7 +16,7 @@ import security
 import seed_educsn
 from deps import ROLE_SUPERADMIN
 from routers import (
-    auth, dashboard, mobile_money, notifications, payments, pedagogy, saas, students, team, whatsapp,
+    audit, auth, dashboard, mobile_money, notifications, payments, pedagogy, saas, students, team, whatsapp,
 )
 
 logger = logging.getLogger("educsn")
@@ -68,7 +68,29 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="EDUCSN School Platform API", version="2.2.0", lifespan=lifespan)
+# Interactive API docs are only exposed outside production.
+_docs = {} if not settings.is_production else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="EDUCSN School Platform API", version="2.3.0", lifespan=lifespan, **_docs)
+
+_DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Security headers on every API response (JSON only: nothing may be framed or executed)."""
+    response = await call_next(request)
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Referrer-Policy", "no-referrer")
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if not request.url.path.startswith(_DOCS_PATHS):
+        headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        headers.setdefault("Cache-Control", "no-store")  # API data is personal: never cache it
+    if settings.is_production:
+        headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+    return response
+
 
 # CORS: explicit origins only. Auth uses a Bearer header, so no credentials/cookies.
 app.add_middleware(
@@ -82,5 +104,5 @@ app.add_middleware(
 # Order matters only for overlapping paths: e.g. /api/notifications/me is
 # declared before /api/notifications/{phone} inside routers/notifications.py.
 for module in (auth, team, dashboard, students, pedagogy, payments, mobile_money,
-               notifications, saas, whatsapp):
+               notifications, saas, whatsapp, audit):
     app.include_router(module.router)

@@ -9,7 +9,7 @@ import { renderOnboardingPortal } from './components/onboarding_portal.js';
 import { renderLoginPortal, renderActivatePortal } from './components/login_portal.js';
 import { renderTeamPortal } from './components/team_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
-import { fetchDropoutRisk, fetchMyStudents, changePassword } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens } from './api.js';
 
 // Backend role -> frontend space
 const ROLE_MAP = {
@@ -406,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.user = authData.user;
         state.school = authData.school;
 
-        localStorage.setItem('educsn_token', authData.access_token);
+        saveTokens(authData);
         localStorage.setItem('educsn_user', JSON.stringify(authData.user));
         localStorage.setItem('educsn_school', JSON.stringify(authData.school));
 
@@ -419,7 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.user = null;
         state.school = null;
         state.role = null;
-        localStorage.removeItem('educsn_token');
+        clearTokens();
         localStorage.removeItem('educsn_user');
         localStorage.removeItem('educsn_school');
         Object.values(menus).forEach(m => { if (m) m.style.display = 'none'; });
@@ -484,9 +484,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 try {
-                    await changePassword({ current_password: modal.querySelector('#pwd-current').value, new_password: newPassword });
+                    // Other devices are logged out; this session continues with fresh tokens.
+                    const data = await changePassword({ current_password: modal.querySelector('#pwd-current').value, new_password: newPassword });
+                    saveTokens(data);
+                    state.token = data.access_token;
                     modal.remove();
-                    window.showToast?.('Mot de passe modifié.');
+                    window.showToast?.('Mot de passe modifié. Vos autres appareils ont été déconnectés.');
                 } catch (err) {
                     alert(err.message);
                 }

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER, ROLE_PARENT, ROLE_STUDENT
-from services import accounts
+from services import accounts, audit
 import models_educsn as models
 from services.accounts import format_senegal_phone
 
@@ -148,6 +148,8 @@ def create_staff_account(
         db.add(models.Teacher(school_id=user.school_id, user_id=user.id, name=user.full_name,
                               speciality=payload.speciality, email=email, phone=phone))
     code = accounts.issue_activation_code(user)
+    audit.log(db, "account.create", director, target_type="user", target_id=user.id,
+              details={"role": user.role, "name": user.full_name})
     db.commit()
     return _credentials_payload(db, user, code)
 
@@ -180,6 +182,8 @@ def create_parent_account(
     if phone:
         parent.phone = phone
     code = accounts.issue_activation_code(user)
+    audit.log(db, "account.create", director, target_type="user", target_id=user.id,
+              details={"role": ROLE_PARENT, "name": user.full_name, "student_id": student.id})
     db.commit()
     return _credentials_payload(db, user, code)
 
@@ -206,6 +210,8 @@ def create_student_account(
     db.flush()
     student.user_id = user.id
     code = accounts.issue_activation_code(user)
+    audit.log(db, "account.create", director, target_type="user", target_id=user.id,
+              details={"role": ROLE_STUDENT, "name": user.full_name, "student_id": student.id})
     db.commit()
     return _credentials_payload(db, user, code)
 
@@ -221,6 +227,7 @@ def regenerate_activation_code(
     if user.id == director.id:
         raise HTTPException(status_code=400, detail="Utilisez « Changer mon mot de passe » pour votre propre compte.")
     code = accounts.issue_activation_code(user)
+    audit.log(db, "account.new_code", director, target_type="user", target_id=user.id, details={"name": user.full_name})
     db.commit()
     return _credentials_payload(db, user, code)
 
@@ -236,5 +243,9 @@ def set_account_status(
     if user.id == director.id:
         raise HTTPException(status_code=400, detail="Vous ne pouvez pas désactiver votre propre compte.")
     user.is_active = payload.active
+    if not payload.active:
+        user.token_version = (user.token_version or 0) + 1  # revoke its open sessions
+    audit.log(db, "account.enable" if payload.active else "account.disable", director,
+              target_type="user", target_id=user.id, details={"name": user.full_name})
     db.commit()
     return {"status": "success", "user": _user_out(user)}

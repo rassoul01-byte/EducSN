@@ -33,18 +33,65 @@ export function getAuthHeaders() {
     return token ? { 'Authorization': `Bearer ${token}` } : {};
 }
 
+/** Stores the tokens returned by login / activation / refresh / password change. */
+export function saveTokens(data) {
+    if (data?.access_token) localStorage.setItem('educsn_token', data.access_token);
+    if (data?.refresh_token) localStorage.setItem('educsn_refresh_token', data.refresh_token);
+}
+
+export function clearTokens() {
+    localStorage.removeItem('educsn_token');
+    localStorage.removeItem('educsn_refresh_token');
+}
+
+// Endpoints whose 401 means "wrong credentials", not "session expired".
+const NO_REFRESH_PATHS = ['/v1/auth/login', '/v1/auth/activate', '/v1/auth/refresh', '/v1/auth/register-school'];
+let refreshInFlight = null;
+
+/** Exchanges the refresh token for new tokens (one request even if several calls expire at once). */
+async function refreshSession() {
+    const refreshToken = localStorage.getItem('educsn_refresh_token');
+    if (!refreshToken) return false;
+    if (!refreshInFlight) {
+        refreshInFlight = (async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refresh_token: refreshToken })
+                });
+                if (!res.ok) return false;
+                saveTokens(await res.json());
+                return true;
+            } catch (_) {
+                return false;
+            } finally {
+                setTimeout(() => { refreshInFlight = null; }, 0);
+            }
+        })();
+    }
+    return refreshInFlight;
+}
+
 /**
  * Single entry point for every API call:
  *  - attaches the Bearer token,
- *  - on 401 clears the session and asks the app to show the login page,
+ *  - on 401 renews the session once with the refresh token and replays the call;
+ *    if that fails, asks the app to show the login page,
  *  - returns a Response whose .json() yields HTML-escaped data (stored XSS protection).
  */
 export async function apiFetch(url, options = {}) {
-    const headers = { ...(options.headers || {}), ...getAuthHeaders() };
-    const res = await fetch(url, { ...options, headers });
+    const send = () => fetch(url, { ...options, headers: { ...(options.headers || {}), ...getAuthHeaders() } });
+    let res = await send();
 
-    if (res.status === 401 && localStorage.getItem('educsn_token')) {
-        window.dispatchEvent(new CustomEvent('educsn:unauthorized'));
+    const isAuthCall = NO_REFRESH_PATHS.some(p => url.includes(p));
+    if (res.status === 401 && !isAuthCall && localStorage.getItem('educsn_token')) {
+        if (await refreshSession()) {
+            res = await send();
+        }
+        if (res.status === 401) {
+            window.dispatchEvent(new CustomEvent('educsn:unauthorized'));
+        }
     }
 
     const rawJson = res.json.bind(res);

@@ -42,13 +42,15 @@ def get_current_user(
 ) -> models.User:
     if not authorization or not authorization.startswith("Bearer "):
         raise _unauthorized()
-    payload = security.decode_access_token(authorization.split(" ", 1)[1].strip())
-    if not payload or not payload.get("user_id"):
+    payload = security.decode_token(authorization.split(" ", 1)[1].strip(), security.ACCESS_TOKEN_TYPE)
+    if not payload:
         raise _unauthorized("Session invalide ou expirée.")
 
     user = db.query(models.User).filter(models.User.id == str(payload["user_id"])).first()
     if not user or not user.is_active:
         raise _unauthorized("Compte introuvable ou désactivé.")
+    if payload.get("ver") != (user.token_version or 0):
+        raise _unauthorized("Session révoquée. Veuillez vous reconnecter.")
 
     if user.role != ROLE_SUPERADMIN:
         school = user.school

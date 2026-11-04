@@ -1,4 +1,4 @@
-import { API_BASE_URL, initiateMobileMoneyPayment, apiFetch } from '../api.js';
+import { API_BASE_URL, initiateMobileMoneyPayment, apiFetch, saveTokens } from '../api.js';
 
 export function renderOnboardingPortal(container, onComplete) {
     let currentStep = 1;
@@ -389,7 +389,7 @@ export function renderOnboardingPortal(container, onComplete) {
 
                     if (res.ok) {
                         const data = await res.json();
-                        localStorage.setItem('educsn_token', data.access_token);
+                        saveTokens(data);
 
                         // 2. Paid plan: create a PENDING payment request. The school is activated
                         //    by EducSN only once the money is verified on the merchant account.

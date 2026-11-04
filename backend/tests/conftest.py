@@ -26,6 +26,10 @@ os.environ["EDUCSN_SECRET_KEY"] = "pytest-secret-key-not-used-anywhere-else-0123
 os.environ["SUPERADMIN_EMAIL"] = "sa@test.local"
 os.environ["SUPERADMIN_PASSWORD"] = "SuperAdmin123"
 os.environ["SAAS_ADMIN_PHONE"] = "782373942"
+# The whole suite runs from a single client IP: per-IP limits are raised here and
+# tested explicitly in test_hardening.py (per-identifier limits keep their default).
+os.environ["EDUCSN_MAX_FAILURES_PER_IP"] = "1000"
+os.environ["EDUCSN_MAX_REGISTRATIONS_PER_IP_HOUR"] = "1000"
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

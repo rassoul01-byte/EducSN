@@ -77,6 +77,10 @@ class ActivateAccountRequest(BaseModel):
         return check_password_strength(v)
 
 
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=10, max_length=2000)
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(max_length=256)
     new_password: str
@@ -115,6 +119,7 @@ class SchoolOut(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
     user: UserOut
     school: Optional[SchoolOut] = None

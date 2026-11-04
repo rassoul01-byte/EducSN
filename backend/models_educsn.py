@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, Boolean, Index, text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Boolean, DateTime, Index, text
 from sqlalchemy.orm import relationship
 from database import Base
 import datetime
@@ -47,6 +47,10 @@ class User(Base):
     activation_code_hash = Column(String, nullable=True)
     activation_expires_at = Column(String, nullable=True)  # ISO datetime (UTC)
     activation_attempts = Column(Integer, default=0)
+
+    # Incremented to revoke every session of the user at once (password change,
+    # deactivation, new activation code). Tokens carry the version they were issued with.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
 
     # Relationships
     school = relationship("School", back_populates="users")
@@ -180,3 +184,31 @@ class Payment(Base):
     
     # Relationships
     student = relationship("Student", back_populates="payments")
+
+
+def utcnow_naive() -> datetime.datetime:
+    """UTC 'now' without tzinfo: compared consistently on SQLite and PostgreSQL."""
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
+
+class LoginAttempt(Base):
+    """Failed authentication attempts, used for rate limiting (works on serverless)."""
+    __tablename__ = "login_attempts"
+    id = Column(Integer, primary_key=True)
+    key = Column(String, nullable=False, index=True)  # e.g. "login:id:771234567", "login:ip:1.2.3.4"
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+
+
+class AuditLog(Base):
+    """Who did what on sensitive data (payments, accounts, grades, subscriptions...)."""
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+    user_role = Column(String, nullable=True)
+    action = Column(String, nullable=False, index=True)  # e.g. "payment.confirm"
+    target_type = Column(String, nullable=True)
+    target_id = Column(String, nullable=True)
+    details = Column(String, nullable=True)  # JSON
+    ip = Column(String, nullable=True)

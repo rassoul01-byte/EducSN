@@ -90,6 +90,16 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 🔐 Sécurité
+
+* **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.
+* **Sessions** : jeton d'accès d'1 h renouvelé automatiquement (jeton de renouvellement de 14 jours). Changer son mot de passe, réactiver son compte par code ou être désactivé **révoque toutes les sessions** ouvertes.
+* **Anti force brute** (stocké en base, compatible Vercel) : 5 échecs de connexion par identifiant ou 30 par adresse IP en 15 min → blocage temporaire (HTTP 429) ; inscriptions d'écoles limitées par IP.
+* **Journal d'audit** des actions sensibles (paiements, comptes, notes, justificatifs, abonnements, imports) : `GET /api/audit` (directeur : son école ; super-admin : tout).
+* **En-têtes de sécurité** sur l'API et le site (CSP, X-Frame-Options, nosniff, HSTS en production), **SRI** sur les fichiers chargés depuis les CDN. La documentation `/docs` est désactivée en production.
+
+---
+
 ## ✅ Tests automatisés & CI
 
 À chaque envoi sur `main` (et sur chaque PR), **GitHub Actions** (`.github/workflows/ci.yml`) vérifie : lint Python (`ruff`), migrations appliquées et conformes aux modèles (`alembic check`), tests sur SQLite **et** PostgreSQL 16, lint JavaScript (`ESLint`). Résultats dans l’onglet *Actions* du dépôt.

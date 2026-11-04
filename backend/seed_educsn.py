@@ -22,6 +22,13 @@ import models_educsn  # noqa: F401  (registers the models on Base)
 
 BASELINE_REVISION = "0001"
 
+# Columns of the 0001 baseline that databases created before Alembic may lack.
+# Only these are added by the legacy bridge: anything newer comes from migrations.
+LEGACY_BASELINE_COLUMNS = {
+    "schools": {"subscription_status": "VARCHAR", "subscription_expires_at": "VARCHAR", "last_payment_ref": "VARCHAR"},
+    "users": {"activation_code_hash": "VARCHAR", "activation_expires_at": "VARCHAR", "activation_attempts": "INTEGER"},
+}
+
 
 def _alembic_config() -> Config:
     return Config(os.path.join(BACKEND_DIR, "alembic.ini"))
@@ -35,14 +42,13 @@ def _add_missing_columns():
     inspector = inspect(engine)
     existing_tables = set(inspector.get_table_names())
     with engine.begin() as conn:
-        for table in Base.metadata.sorted_tables:
-            if table.name not in existing_tables:
+        for table, columns in LEGACY_BASELINE_COLUMNS.items():
+            if table not in existing_tables:
                 continue
-            present = {c["name"] for c in inspector.get_columns(table.name)}
-            for column in table.columns:
-                if column.name not in present:
-                    col_type = column.type.compile(dialect=engine.dialect)
-                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}'))
+            present = {c["name"] for c in inspector.get_columns(table)}
+            for name, col_type in columns.items():
+                if name not in present:
+                    conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {col_type}'))
 
 
 def init_db():

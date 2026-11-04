@@ -9,6 +9,7 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, get_accessible_student, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_PARENT
 from schemas.school import PaymentRequest, ConfigureInstallmentsRequest, CashPaymentRequest
+from services import audit
 from services.notifications import add_notification
 from services.payments import get_dossier, apply_installment, new_reference
 
@@ -41,6 +42,8 @@ def pay_fees(
         method=payload.method,
         reference=ref,
     ))
+    audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
+              details={"amount": payload.amount, "method": payload.method, "reference": ref})
     db.commit()
 
     return {
@@ -66,6 +69,8 @@ def configure_installments(
     dossier.date = None
     dossier.reference = None
     dossier.method = None
+    audit.log(db, "payment.configure_installments", user, target_type="student", target_id=student.id,
+              details={"total_installments": payload.total_installments})
     db.commit()
     return {"status": "success", "message": f"Scolarité configurée en {payload.total_installments} tranches."}
 
@@ -81,6 +86,8 @@ def pay_cash(
     dossier = get_dossier(db, student, create=True)
     ref = new_reference("Cash")
     apply_installment(dossier, "Cash", ref)
+    audit.log(db, "payment.cash", user, target_type="student", target_id=student.id,
+              details={"amount": payload.amount, "reference": ref})
     db.commit()
 
     if student.parent and student.parent.phone:
