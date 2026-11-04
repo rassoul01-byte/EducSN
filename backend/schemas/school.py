@@ -6,7 +6,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from schemas.auth import PLAN_LIMITS
-from services.grading import TERMS, DEFAULT_TERM
+from services.grading import TERMS, DEFAULT_TERM, GRADE_KINDS
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -33,11 +33,19 @@ class GradeCreate(BaseModel):
     coefficient: int = Field(default=1, ge=1, le=10)
     comment: Optional[str] = Field(default=None, max_length=500)
     term: str = Field(default=DEFAULT_TERM, max_length=30)
+    kind: str = Field(default="devoir", max_length=20)
 
     @field_validator("term")
     @classmethod
     def valid_term(cls, v: str) -> str:
         return _validate_term(v)
+
+    @field_validator("kind")
+    @classmethod
+    def valid_kind(cls, v: str) -> str:
+        if v not in GRADE_KINDS:
+            raise ValueError("Type d'évaluation invalide (devoir ou composition).")
+        return v
 
 
 class AttendanceCreate(BaseModel):

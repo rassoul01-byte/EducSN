@@ -23,6 +23,11 @@ class School(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(String, default=lambda: datetime.date.today().isoformat())
 
+    # Shown on report cards (editable by the director)
+    academy = Column(String, nullable=True)  # Inspection d'Académie (IA), e.g. "DAKAR"
+    ief = Column(String, nullable=True)      # Inspection de l'Éducation et de la Formation
+    motto = Column(String, nullable=True)
+
     # Relationships
     users = relationship("User", back_populates="school", cascade="all, delete-orphan")
     classes = relationship("Class", back_populates="school", cascade="all, delete-orphan")
@@ -136,7 +141,8 @@ class Grade(Base):
     date = Column(String, default=lambda: datetime.date.today().isoformat())
     term = Column(String, default="Trimestre 1")
     comment = Column(String, nullable=True)
-    
+    kind = Column(String, nullable=False, default="devoir", server_default="devoir")  # 'devoir' | 'composition'
+
     # Relationships
     student = relationship("Student", back_populates="grades")
 
@@ -212,3 +218,26 @@ class AuditLog(Base):
     target_id = Column(String, nullable=True)
     details = Column(String, nullable=True)  # JSON
     ip = Column(String, nullable=True)
+
+
+class ReportCard(Base):
+    """
+    Published (archived) report card: an immutable snapshot of the data printed on
+    the bulletin. Re-publishing creates a new version; the PDF is rebuilt from the
+    snapshot, so an archived bulletin never changes afterwards.
+    """
+    __tablename__ = "report_cards"
+    __table_args__ = (
+        Index("uq_report_cards_version", "student_id", "term", "version", unique=True),
+    )
+    id = Column(Integer, primary_key=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
+    class_id = Column(Integer, ForeignKey("classes.id"), nullable=True, index=True)
+    term = Column(String, nullable=False)
+    school_year = Column(String, nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    data = Column(String, nullable=False)       # JSON snapshot
+    checksum = Column(String, nullable=False)   # sha256 of the snapshot (printed on the PDF)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    created_by = Column(String, ForeignKey("users.id"), nullable=True)

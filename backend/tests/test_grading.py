@@ -18,7 +18,9 @@ def test_weighted_average_uses_subject_coefficients():
     # Maths 13 x 4 = 52, Français 8 x 2 = 16  ->  68 / 6 = 11.33
     assert grading.weighted_average(grades) == 11.33
     lines = {line["subject"]: line for line in grading.subject_lines(grades)}
-    assert lines["Maths"] == {"subject": "Maths", "coefficient": 4, "average": 13.0, "points": 52.0, "marks_count": 2}
+    maths = lines["Maths"]
+    assert (maths["coefficient"], maths["average"], maths["points"], maths["marks_count"]) == (4, 13.0, 52.0, 2)
+    assert maths["devoirs_average"] == 13.0 and maths["composition"] is None
     assert lines["Français"]["points"] == 16.0
 
 

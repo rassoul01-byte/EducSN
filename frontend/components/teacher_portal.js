@@ -1,7 +1,6 @@
-import { fetchStudents, fetchClasses, addAttendance, addGrade, escapeHtml } from '../api.js';
+import { fetchStudents, fetchClasses, addAttendance, addGrade, escapeHtml, TERMS } from '../api.js';
 
-// Periods accepted by the API (services/grading.py) and usual subjects (free entry also possible)
-const TERMS = ['Trimestre 1', 'Trimestre 2', 'Trimestre 3', 'Semestre 1', 'Semestre 2'];
+// Usual subjects (free entry also possible)
 const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', 'Arabe', 'Histoire-Géographie', 'Sciences Physiques',
     'SVT', 'Philosophie', 'Éducation Civique', 'EPS', 'Informatique', 'Économie'];
 import { state } from '../app.js';
@@ -250,6 +249,13 @@ export async function renderTeacherGrades(container) {
                     </select>
                 </div>
                 <div>
+                    <label for="grade-kind" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">ÉVALUATION</label>
+                    <select id="grade-kind" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
+                        <option value="devoir" ${state.lastGradeKind !== 'composition' ? 'selected' : ''}>Devoir</option>
+                        <option value="composition" ${state.lastGradeKind === 'composition' ? 'selected' : ''}>Composition</option>
+                    </select>
+                </div>
+                <div>
                     <label for="grade-coefficient" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">COEFFICIENT DE LA MATIÈRE</label>
                     <select id="grade-coefficient" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
                         ${[1, 2, 3, 4, 5, 6, 7, 8].map(c => `<option value="${c}" ${c === (state.lastGradeCoefficient || 2) ? 'selected' : ''}>${c}</option>`).join('')}
@@ -298,6 +304,7 @@ export async function renderTeacherGrades(container) {
         const subject = document.getElementById('grade-subject').value.trim();
         const term = document.getElementById('grade-term').value;
         const coefficient = parseInt(document.getElementById('grade-coefficient').value, 10);
+        const kind = document.getElementById('grade-kind').value;
         if (!subject) {
             alert('Choisissez la matière avant de valider les notes.');
             btn.disabled = false;
@@ -307,6 +314,7 @@ export async function renderTeacherGrades(container) {
         state.lastGradeSubject = subject;
         state.lastGradeTerm = term;
         state.lastGradeCoefficient = coefficient;
+        state.lastGradeKind = kind;
 
         try {
             for (const s of students) {
@@ -322,7 +330,8 @@ export async function renderTeacherGrades(container) {
                             score: score,
                             coefficient,
                             comment: commentInput.value || null,
-                            term
+                            term,
+                            kind
                         });
                         count++;
                     }

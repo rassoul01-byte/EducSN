@@ -157,3 +157,36 @@ export const regenerateActivationCode = (userId) => postJson(`/team/users/${enco
 export const setAccountStatus = (userId, active) => postJson(`/team/users/${encodeURIComponent(userId)}/status`, { active }, 'Modification impossible');
 export const activateAccount = (payload) => postJson('/v1/auth/activate', payload, 'Activation impossible');
 export const changePassword = (payload) => postJson('/v1/auth/change-password', payload, 'Changement de mot de passe impossible');
+
+// Periods accepted by the API (backend services/grading.py)
+export const TERMS = ['Trimestre 1', 'Trimestre 2', 'Trimestre 3', 'Semestre 1', 'Semestre 2'];
+
+// Report cards (bulletins)
+export const fetchSchoolSettings = () => getJson('/school/settings', "Impossible de charger les informations de l'établissement");
+export const saveSchoolSettings = (payload) => postJson('/school/settings', payload, 'Enregistrement impossible');
+export const fetchClassReportCards = (classId, term) => getJson(`/classes/${encodeURIComponent(classId)}/report-cards?term=${encodeURIComponent(term)}`, 'Impossible de charger les bulletins');
+export const publishReportCards = (classId, term) => postJson(`/classes/${encodeURIComponent(classId)}/report-cards/publish`, { term }, 'Publication impossible');
+export const fetchStudentReportCards = (studentId) => getJson(`/students/${encodeURIComponent(studentId)}/report-cards`, 'Impossible de charger les bulletins');
+
+/**
+ * Opens a PDF served by the API (the Bearer token cannot be sent by a plain link):
+ * downloads it with apiFetch then opens it in a new tab, or saves it if pop-ups are blocked.
+ */
+export async function openPdf(path, filename = 'bulletin.pdf') {
+    const tab = window.open('', '_blank');  // opened synchronously to avoid the pop-up blocker
+    const res = await apiFetch(`${API_BASE_URL}${path}`);
+    if (!res.ok) {
+        tab?.close();
+        throw new Error('Bulletin introuvable ou accès refusé.');
+    }
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) {
+        tab.location.href = url;
+    } else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+}

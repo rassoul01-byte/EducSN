@@ -90,6 +90,15 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 📜 Notes & bulletins
+
+* **Saisie** (enseignant) : matière, période (Trimestre 1-3, Semestre 1-2), type d'évaluation (**devoir** ou **composition**) et coefficient.
+* **Calcul** (`backend/services/grading.py`) : moyenne de la matière = (moyenne des devoirs + composition) / 2, moyenne générale pondérée par les coefficients, rang dans la classe avec ex æquo, mention et décision du conseil.
+* **Bulletins** (directeur, menu *Bulletins*) : en-tête de l'établissement (IA, IEF, devise…), aperçu PDF provisoire, puis **publication** par classe et par période.
+* **Archivage** : chaque bulletin publié est un instantané immuable des données, avec une empreinte SHA-256 imprimée sur le PDF. Une note modifiée ensuite ne change pas le bulletin archivé ; republier crée une nouvelle version. Les parents sont prévenus et téléchargent le PDF depuis leur espace.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

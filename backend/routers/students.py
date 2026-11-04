@@ -119,7 +119,7 @@ def get_student_detail(
         "unjustified_absences_count": m["unjustified"],
         "grades": [
             {"id": g.id, "subject": g.subject, "score": g.score, "coefficient": g.coefficient,
-             "date": g.date, "term": g.term, "comment": g.comment}
+             "date": g.date, "term": g.term, "kind": g.kind, "comment": g.comment}
             for g in grades
         ],
         "attendances": [

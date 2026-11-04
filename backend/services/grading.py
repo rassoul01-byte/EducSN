@@ -2,7 +2,9 @@
 Grade calculations (single source of truth for every average shown in EducSN).
 
 Rules (Senegalese middle/high school practice):
-  * subject average  = mean of the student's marks in that subject for the period
+  * subject average  = (mean of the "devoirs" + "composition" mark) / 2 when the
+                       period has a composition, otherwise the mean of the devoirs
+                       (or the composition alone when there is no devoir)
   * subject points   = subject average x subject coefficient
   * general average  = sum(points) / sum(coefficients)        (weighted, out of 20)
   * rank             = position in the class for the same period, ties share the
@@ -22,6 +24,7 @@ import models_educsn as models
 
 TERMS = ["Trimestre 1", "Trimestre 2", "Trimestre 3", "Semestre 1", "Semestre 2"]
 DEFAULT_TERM = "Trimestre 1"
+GRADE_KINDS = ["devoir", "composition"]
 
 # (minimum average, mention, council decision) — highest threshold first
 SCALE = [
@@ -49,10 +52,19 @@ def subject_lines(grades: Iterable[models.Grade]) -> List[dict]:
     for subject, marks in sorted(by_subject.items(), key=lambda kv: kv[0].lower()):
         counts = Counter(m.coefficient or 1 for m in marks)
         coefficient = max(counts, key=lambda c: (counts[c], c))
-        average = sum(m.score for m in marks) / len(marks)
+        devoirs = [m.score for m in marks if (m.kind or "devoir") != "composition"]
+        compositions = [m.score for m in marks if m.kind == "composition"]
+        devoirs_avg = sum(devoirs) / len(devoirs) if devoirs else None
+        composition = sum(compositions) / len(compositions) if compositions else None
+        if devoirs_avg is not None and composition is not None:
+            average = (devoirs_avg + composition) / 2
+        else:
+            average = devoirs_avg if devoirs_avg is not None else composition
         lines.append({
             "subject": subject,
             "coefficient": coefficient,
+            "devoirs_average": _round(devoirs_avg) if devoirs_avg is not None else None,
+            "composition": _round(composition) if composition is not None else None,
             "average": _round(average),
             "points": _round(average * coefficient),
             "marks_count": len(marks),

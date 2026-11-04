@@ -1,4 +1,4 @@
-import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch } from '../api.js';
+import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf } from '../api.js';
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
@@ -6,6 +6,7 @@ export async function renderParentDashboard(container) {
     
     const s = await fetchStudentDetail(state.selectedParentStudentId);
     
+    const bulletins = await fetchStudentReportCards(s.id).catch(() => []);
     const averageText = s.average !== null ? `${s.average}/20` : 'Pas de note';
     const riskColor = s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)';
     
@@ -97,138 +98,24 @@ export async function renderParentDashboard(container) {
             <!-- Right: School Bulletin Preview Button -->
             <div class="profile-section-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
                 <div style="font-size:48px; margin-bottom:12px;">📜</div>
-                <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Bulletin de Notes Officiel</h3>
-                <p style="font-size:12px; color:var(--text-secondary); margin-bottom:20px; line-height:1.4;">
-                    Le bulletin trimestriel certifié par signature numérique pour ${s.name} est disponible.
-                </p>
-                <button id="parent-view-bulletin-btn" class="table-action-btn" style="background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color); font-weight:bold;">
-                    Consulter le Bulletin
-                </button>
+                <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Bulletins officiels</h3>
+                ${bulletins.length === 0 ? `
+                    <p style="font-size:12px; color:var(--text-secondary); line-height:1.4;">
+                        Aucun bulletin n'a encore été publié par l'établissement pour ${s.name}.
+                    </p>
+                ` : `
+                    <div style="display:grid; gap:8px; width:100%;">
+                        ${bulletins.map(b => `
+                            <button class="table-action-btn parent-bulletin-pdf" data-id="${b.id}" data-term="${b.term}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%;">
+                                <span><strong>${b.term}</strong> · ${b.school_year}</span>
+                                <span>${b.average !== null ? b.average.toFixed(2) + '/20' : ''} <i class="fa-solid fa-file-pdf"></i></span>
+                            </button>
+                        `).join('')}
+                    </div>
+                `}
             </div>
         </div>
 
-        <!-- Bulletin Pop up Wrapper -->
-        <div id="parent-bulletin-modal" class="sync-overlay" style="display:none;">
-            <div class="bulletin-modal-container">
-                <button id="parent-close-bulletin-btn" class="bulletin-close-btn">
-                    <i class="fa-solid fa-xmark"></i> Fermer le Bulletin
-                </button>
-                
-                <div class="bulletin-paper" id="bulletin-print-container">
-                    <!-- Header Official Senegal Government & School -->
-                    <div class="bulletin-senegal-header">
-                        <div class="bulletin-header-left">
-                            <div class="senegal-gov-title">RÉPUBLIQUE DU SÉNÉGAL</div>
-                            <div class="senegal-ia-title">IA : DAKAR</div>
-                            <div class="senegal-ief-title">IEF : DAKAR PLATEAU</div>
-                            <div class="senegal-school-title">${state.school?.name || 'MON ÉTABLISSEMENT'}</div>
-                        </div>
-                        <div class="bulletin-header-right">
-                            <div class="school-logo-box">
-                                <i class="fa-solid fa-graduation-cap" style="font-size:28px; color:var(--accent-color);"></i>
-                                <div style="font-weight:800; font-size:11px; margin-top:2px;">ÉTABLISSEMENT</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Main Title Banner -->
-                    <div class="bulletin-main-title-container">
-                        <h2 class="bulletin-main-title">BULLETIN DE NOTES SEMESTRE 1</h2>
-                        <div class="bulletin-school-year">ANNÉE SCOLAIRE : 2025 - 2026</div>
-                    </div>
-
-                    <!-- Student Metadata Box -->
-                    <div class="bulletin-student-grid">
-                        <div><strong>PRÉNOM (S) :</strong> <span>${s.name.split(' ').slice(0, -1).join(' ') || s.name}</span></div>
-                        <div><strong>NOM :</strong> <span>${s.name.split(' ').slice(-1)[0] || ''}</span></div>
-                        <div><strong>MATRICULE :</strong> <span>${s.student_number}</span></div>
-                        <div><strong>CLASSE :</strong> <span>${s.class_name}</span></div>
-                    </div>
-
-                    <!-- Official Senegal Multi-Column Table -->
-                    <div class="bulletin-table-wrapper">
-                        <table class="bulletin-table senegal-format">
-                            <thead>
-                                <tr>
-                                    <th rowspan="2" style="text-align:left;">DISCIPLINES</th>
-                                    <th rowspan="2" style="text-align:center; width:50px;">COEF</th>
-                                    <th colspan="3" style="text-align:center;">NOTES</th>
-                                    <th rowspan="2" style="text-align:center; width:75px;">MOYENNE</th>
-                                    <th rowspan="2" style="text-align:left;">APPRÉCIATION</th>
-                                </tr>
-                                <tr>
-                                    <th class="sub-col" style="text-align:center;">DEVOIR 1</th>
-                                    <th class="sub-col" style="text-align:center;">DEVOIR 2</th>
-                                    <th class="sub-col" style="text-align:center;">COMP.</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${s.grades.map((g, idx) => {
-                                    const d1 = (g.score * 0.95 + (idx % 2 === 0 ? 0.4 : -0.3)).toFixed(1);
-                                    const d2 = (g.score * 1.02 + (idx % 2 === 0 ? -0.2 : 0.5)).toFixed(1);
-                                    const comp = g.score.toFixed(1);
-                                    return `
-                                        <tr>
-                                            <td><strong>${g.subject.toUpperCase()}</strong></td>
-                                            <td style="text-align:center;">${g.coefficient}</td>
-                                            <td class="sub-col" style="text-align:center;">${d1}</td>
-                                            <td class="sub-col" style="text-align:center;">${d2}</td>
-                                            <td class="sub-col" style="text-align:center;">${comp}</td>
-                                            <td style="text-align:center; font-weight:bold;">${g.score.toFixed(1)}</td>
-                                            <td style="font-size:11px; font-style:italic;">${g.comment || (g.score >= 14 ? 'Très Bien' : g.score >= 12 ? 'Bien' : g.score >= 10 ? 'Assez Bien' : 'Passable')}</td>
-                                        </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Summary Bilan Table -->
-                    <div class="bulletin-summary-table-wrapper">
-                        <table class="bulletin-summary-table">
-                            <tr>
-                                <td><strong>TOTAL MOYENNE :</strong></td>
-                                <td style="text-align:right;"><strong>${s.grades.reduce((sum, g) => sum + (g.score * g.coefficient), 0).toFixed(1)} / ${s.grades.reduce((sum, g) => sum + g.coefficient, 0) * 20}</strong></td>
-                            </tr>
-                            <tr>
-                                <td><strong>MOYENNE DU SEMESTRE :</strong></td>
-                                <td style="text-align:right;"><strong class="highlight-score">${s.average !== null ? s.average.toFixed(2) : 'N/A'} / 20</strong></td>
-                            </tr>
-                            <tr>
-                                <td><strong>RANG DU SEMESTRE :</strong></td>
-                                <td style="text-align:right;"><strong>${s.average >= 14 ? '2ème' : s.average >= 12 ? '5ème' : '11ème'} / 32 élèves</strong></td>
-                            </tr>
-                            <tr>
-                                <td><strong>APPRÉCIATION DU CONSEIL :</strong></td>
-                                <td style="text-align:right;"><strong>${s.average >= 14 ? 'TABLEAU D\'HONNEUR & FÉLICITATIONS' : s.average >= 12 ? 'ENCOURAGEMENTS' : 'SATISFAISANT'}</strong></td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <!-- Signatures & Official Seals -->
-                    <div class="bulletin-official-footer">
-                        <div class="signature-block">
-                            <div>Le Professeur Principal</div>
-                            <div class="signature-space"></div>
-                            <div style="font-size:11px; font-style:italic;">Signé Numériquement</div>
-                        </div>
-
-                        <div class="stamp-block">
-                            <div class="official-stamp-seal">
-                                <span>EDUCSN</span>
-                                <small style="font-size:9px;">RÉPUBLIQUE DU SÉNÉGAL</small>
-                            </div>
-                        </div>
-
-                        <div class="signature-block">
-                            <div>LE DIRECTEUR GÉNÉRAL</div>
-                            <div class="signature-space"></div>
-                            <div><strong>Mr Niang / M. Seydina Wade</strong></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
     `;
 
     // Mobile Money Payment Modal Controls
@@ -335,13 +222,11 @@ export async function renderParentDashboard(container) {
         }
     });
 
-    // View bulletin callback
-    const modal = document.getElementById('parent-bulletin-modal');
-    document.getElementById('parent-view-bulletin-btn').addEventListener('click', () => {
-        modal.style.display = 'flex';
-    });
-    document.getElementById('parent-close-bulletin-btn').addEventListener('click', () => {
-        modal.style.display = 'none';
+    // Published bulletins: official PDF rebuilt from the archived snapshot
+    container.querySelectorAll('.parent-bulletin-pdf').forEach(btn => {
+        btn.addEventListener('click', () => {
+            openPdf(`/report-cards/${btn.dataset.id}/pdf`, `bulletin_${btn.dataset.term}.pdf`).catch(err => alert(err.message));
+        });
     });
 
     // Justification modal controls under CCTF v2

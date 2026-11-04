@@ -30,10 +30,12 @@ def add_grade(
         coefficient=payload.coefficient,
         comment=payload.comment,
         term=payload.term,
+        kind=payload.kind,
         date=datetime.date.today().isoformat(),
     ))
     audit.log(db, "grade.create", user, target_type="student", target_id=student.id,
-              details={"subject": payload.subject, "score": payload.score, "coefficient": payload.coefficient, "term": payload.term})
+              details={"subject": payload.subject, "score": payload.score, "coefficient": payload.coefficient,
+                       "term": payload.term, "kind": payload.kind})
     db.commit()
 
     if student.parent and student.parent.phone:
