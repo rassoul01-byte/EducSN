@@ -6,8 +6,15 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from schemas.auth import PLAN_LIMITS
+from services.grading import TERMS, DEFAULT_TERM
 
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _validate_term(v: str) -> str:
+    if v not in TERMS:
+        raise ValueError("Période inconnue. Valeurs possibles : " + ", ".join(TERMS) + ".")
+    return v
 
 
 def _validate_iso_date(v: Optional[str]) -> Optional[str]:
@@ -25,7 +32,12 @@ class GradeCreate(BaseModel):
     score: float = Field(ge=0, le=20)
     coefficient: int = Field(default=1, ge=1, le=10)
     comment: Optional[str] = Field(default=None, max_length=500)
-    term: str = Field(default="Trimestre 1", max_length=30)
+    term: str = Field(default=DEFAULT_TERM, max_length=30)
+
+    @field_validator("term")
+    @classmethod
+    def valid_term(cls, v: str) -> str:
+        return _validate_term(v)
 
 
 class AttendanceCreate(BaseModel):
@@ -33,7 +45,12 @@ class AttendanceCreate(BaseModel):
     date: Optional[str] = None
     status: str
     reason: Optional[str] = Field(default=None, max_length=300)
-    term: str = Field(default="Trimestre 1", max_length=30)
+    term: str = Field(default=DEFAULT_TERM, max_length=30)
+
+    @field_validator("term")
+    @classmethod
+    def valid_term(cls, v: str) -> str:
+        return _validate_term(v)
 
     @field_validator("date")
     @classmethod

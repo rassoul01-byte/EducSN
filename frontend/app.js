@@ -141,9 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (menus[key]) menus[key].style.display = key === role ? 'block' : 'none';
         });
 
-        document.querySelectorAll('.mobile-nav-item').forEach(item => {
-            item.style.display = VIEWS_BY_ROLE[role]?.includes(item.dataset.view) ? '' : 'none';
-        });
+        buildMobileNav(role);
 
         if (headerChildSelector) {
             headerChildSelector.style.display = role === 'parent' ? 'block' : 'none';
@@ -328,18 +326,77 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    const mobileNavItems = document.querySelectorAll('.mobile-nav-item');
+    // ---- Mobile bottom bar (the sidebar is hidden below 992px) -------------------
+    // Built from the current role's sidebar menu: first tabs directly, the rest plus
+    // the account actions (password, logout) in a "Plus" sheet.
+    const MOBILE_DIRECT_TABS = 4;
 
-    function updateMobileActiveTab(viewName) {
-        mobileNavItems.forEach(item => item.classList.toggle('active', item.dataset.view === viewName));
+    function navEntries(role) {
+        return [...(menus[role]?.querySelectorAll('.nav-item') || [])].map(a => ({
+            view: a.dataset.view,
+            label: a.textContent.trim().replace(/\s+/g, ' '),
+            icon: a.querySelector('.nav-icon i')?.className || 'fa-solid fa-circle'
+        }));
     }
 
-    mobileNavItems.forEach(item => {
-        item.addEventListener('click', (e) => {
-            e.preventDefault();
-            if (item.dataset.view) setView(item.dataset.view);
-        });
-    });
+    function mobileTab(entry, onClick = () => setView(entry.view)) {
+        const a = document.createElement('a');
+        a.href = '#';
+        a.className = 'mobile-nav-item';
+        a.dataset.view = entry.view;
+        const i = document.createElement('i');
+        i.className = entry.icon;
+        const span = document.createElement('span');
+        span.textContent = entry.label.length > 14 ? entry.label.slice(0, 13) + '…' : entry.label;
+        a.title = entry.label;
+        a.append(i, span);
+        a.addEventListener('click', (e) => { e.preventDefault(); onClick(); });
+        return a;
+    }
+
+    function openMoreSheet(extraEntries) {
+        document.getElementById('mobile-more-sheet')?.remove();
+        const sheet = document.createElement('div');
+        sheet.id = 'mobile-more-sheet';
+        sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-modal', 'true');
+        sheet.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:100000; display:flex; align-items:flex-end;';
+        const panel = document.createElement('div');
+        panel.style.cssText = 'background:var(--card-bg); color:var(--text-primary); width:100%; border-radius:18px 18px 0 0; padding:18px; display:grid; gap:8px;';
+        const button = (label, icon, onClick) => {
+            const b = document.createElement('button');
+            b.className = 'sidebar-account-btn';
+            b.style.display = 'flex';
+            b.style.justifyContent = 'flex-start';
+            const ic = document.createElement('i');
+            ic.className = icon;
+            b.append(ic, ' ', label);
+            b.addEventListener('click', () => { sheet.remove(); onClick(); });
+            return b;
+        };
+        extraEntries.forEach(entry => panel.append(button(entry.label, entry.icon, () => setView(entry.view))));
+        panel.append(
+            button('Changer mon mot de passe', 'fa-solid fa-key', () => document.getElementById('change-password-btn')?.click()),
+            button('Se déconnecter', 'fa-solid fa-right-from-bracket', () => document.getElementById('header-logout-btn')?.click())
+        );
+        sheet.append(panel);
+        sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.remove(); });
+        document.body.append(sheet);
+    }
+
+    function buildMobileNav(role) {
+        const nav = document.querySelector('.mobile-bottom-nav');
+        if (!nav) return;
+        const entries = navEntries(role);
+        const direct = entries.slice(0, MOBILE_DIRECT_TABS);
+        const extra = entries.slice(MOBILE_DIRECT_TABS);
+        nav.replaceChildren(...direct.map(mobileTab));
+        nav.append(mobileTab({ view: '', label: 'Plus', icon: 'fa-solid fa-ellipsis' }, () => openMoreSheet(extra)));
+    }
+
+    function updateMobileActiveTab(viewName) {
+        document.querySelectorAll('.mobile-nav-item').forEach(item => item.classList.toggle('active', !!viewName && item.dataset.view === viewName));
+    }
 
     if (childSelectDropdown) {
         childSelectDropdown.addEventListener('change', (e) => {

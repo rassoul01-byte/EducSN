@@ -1,4 +1,9 @@
-import { fetchStudents, fetchClasses, addAttendance, addGrade } from '../api.js';
+import { fetchStudents, fetchClasses, addAttendance, addGrade, escapeHtml } from '../api.js';
+
+// Periods accepted by the API (services/grading.py) and usual subjects (free entry also possible)
+const TERMS = ['Trimestre 1', 'Trimestre 2', 'Trimestre 3', 'Semestre 1', 'Semestre 2'];
+const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', 'Arabe', 'Histoire-Géographie', 'Sciences Physiques',
+    'SVT', 'Philosophie', 'Éducation Civique', 'EPS', 'Informatique', 'Économie'];
 import { state } from '../app.js';
 
 export async function renderTeacherQrCode(container, onScanSuccess) {
@@ -229,28 +234,37 @@ export async function renderTeacherGrades(container) {
             <button id="save-grades-btn" class="save-section-btn">💾 Valider les Notes</button>
         </div>
         
-        <div class="class-header-bar">
-            <div>
-                <span class="class-title-text">Saisie de notes en <strong>Français</strong></span>
-                <span style="font-size:12px; color:var(--text-secondary); margin-left:12px;">Professeur : Mme Aby Faye</span>
+        <div class="class-header-bar" style="flex-wrap:wrap; gap:14px;">
+            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;">
+                <div>
+                    <label for="grade-subject" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">MATIÈRE</label>
+                    <input id="grade-subject" list="grade-subject-list" class="filter-dropdown" style="padding:6px 12px; font-size:13px; min-width:200px;" placeholder="Choisir ou saisir une matière" value="${escapeHtml(state.lastGradeSubject || '')}">
+                    <datalist id="grade-subject-list">
+                        ${SUBJECTS.map(sub => `<option value="${sub}"></option>`).join('')}
+                    </datalist>
+                </div>
+                <div>
+                    <label for="grade-term" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">PÉRIODE</label>
+                    <select id="grade-term" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
+                        ${TERMS.map(t => `<option value="${t}" ${t === (state.lastGradeTerm || TERMS[0]) ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label for="grade-coefficient" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">COEFFICIENT DE LA MATIÈRE</label>
+                    <select id="grade-coefficient" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
+                        ${[1, 2, 3, 4, 5, 6, 7, 8].map(c => `<option value="${c}" ${c === (state.lastGradeCoefficient || 2) ? 'selected' : ''}>${c}</option>`).join('')}
+                    </select>
+                </div>
             </div>
-            <div>
-                <label style="font-size:13px; font-weight:600; color:var(--text-secondary); margin-right:8px;">Evaluation :</label>
-                <select class="filter-dropdown" style="padding: 6px 12px; font-size:13px;">
-                    <option value="devoir_1">Devoir Trimestre 1 - N°1</option>
-                    <option value="devoir_2">Devoir Trimestre 1 - N°2</option>
-                    <option value="composition">Composition Trimestre 1</option>
-                </select>
-            </div>
+            <span style="font-size:12px; color:var(--text-secondary);">Professeur : ${escapeHtml(state.user?.full_name || '')}</span>
         </div>
         
         <div class="data-table-card">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th style="width:30%">Élève</th>
+                        <th style="width:35%">Élève</th>
                         <th style="width:20%">Note / 20</th>
-                        <th style="width:10%">Coeff</th>
                         <th>Appréciation / Commentaire</th>
                     </tr>
                 </thead>
@@ -263,13 +277,6 @@ export async function renderTeacherGrades(container) {
                             </td>
                             <td>
                                 <input type="number" id="grade-input-${s.id}" class="grade-input-field" step="0.5" min="0" max="20" placeholder="-">
-                            </td>
-                            <td>
-                                <select id="coeff-input-${s.id}" class="filter-dropdown" style="padding:6px 10px; font-size:13px;">
-                                    <option value="1">1</option>
-                                    <option value="2" selected>2</option>
-                                    <option value="3">3</option>
-                                </select>
                             </td>
                             <td>
                                 <input type="text" id="comment-input-${s.id}" class="grade-comment-field" placeholder="Faire un commentaire sur la note...">
@@ -288,10 +295,22 @@ export async function renderTeacherGrades(container) {
         btn.disabled = true;
         btn.innerHTML = 'Saving...';
         
+        const subject = document.getElementById('grade-subject').value.trim();
+        const term = document.getElementById('grade-term').value;
+        const coefficient = parseInt(document.getElementById('grade-coefficient').value, 10);
+        if (!subject) {
+            alert('Choisissez la matière avant de valider les notes.');
+            btn.disabled = false;
+            btn.innerHTML = '💾 Valider les Notes';
+            return;
+        }
+        state.lastGradeSubject = subject;
+        state.lastGradeTerm = term;
+        state.lastGradeCoefficient = coefficient;
+
         try {
             for (const s of students) {
                 const gradeInput = document.getElementById(`grade-input-${s.id}`);
-                const coeffInput = document.getElementById(`coeff-input-${s.id}`);
                 const commentInput = document.getElementById(`comment-input-${s.id}`);
                 
                 if (gradeInput.value !== "") {
@@ -299,11 +318,11 @@ export async function renderTeacherGrades(container) {
                     if (score >= 0 && score <= 20) {
                         await addGrade({
                             student_id: s.id,
-                            subject: 'Français',
+                            subject,
                             score: score,
-                            coefficient: parseInt(coeffInput.value),
+                            coefficient,
                             comment: commentInput.value || null,
-                            term: 'Trimestre 1'
+                            term
                         });
                         count++;
                     }

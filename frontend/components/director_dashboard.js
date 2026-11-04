@@ -638,7 +638,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 <!-- Academic Grades Card -->
                 <div class="profile-section-card">
                     <div class="section-card-title">
-                        <span>Notes obtenues - Trimestre 1</span>
+                        <span>Notes obtenues - ${s.report.term}</span>
                         <button id="show-bulletin-btn" class="table-action-btn" style="background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color);">
                             📜 Bulletin de Notes Officiel
                         </button>
@@ -656,9 +656,9 @@ export async function renderStudentProfile(container, studentId, onBack) {
                                 </tr>
                             </thead>
                             <tbody>
-                                ${s.grades.length === 0 ? `
+                                ${s.grades.filter(g => g.term === s.report.term).length === 0 ? `
                                     <tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucune note enregistrée</td></tr>
-                                ` : s.grades.map(g => `
+                                ` : s.grades.filter(g => g.term === s.report.term).map(g => `
                                     <tr>
                                         <td><strong>${g.subject}</strong></td>
                                         <td><span style="font-size:15px; font-weight:700; color:var(--accent-color);">${g.score}/20</span></td>
@@ -730,7 +730,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
 
                     <!-- Main Title Banner -->
                     <div class="bulletin-main-title-container">
-                        <h2 class="bulletin-main-title">BULLETIN DE NOTES SEMESTRE 1</h2>
+                        <h2 class="bulletin-main-title">BULLETIN DE NOTES - ${s.report.term.toUpperCase()}</h2>
                         <div class="bulletin-school-year">ANNÉE SCOLAIRE : 2025 - 2026</div>
                     </div>
 
@@ -747,57 +747,53 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         <table class="bulletin-table senegal-format">
                             <thead>
                                 <tr>
-                                    <th rowspan="2" style="text-align:left;">DISCIPLINES</th>
-                                    <th rowspan="2" style="text-align:center; width:50px;">COEF</th>
-                                    <th colspan="3" style="text-align:center;">NOTES</th>
-                                    <th rowspan="2" style="text-align:center; width:75px;">MOYENNE</th>
-                                    <th rowspan="2" style="text-align:left;">APPRÉCIATION</th>
-                                </tr>
-                                <tr>
-                                    <th class="sub-col" style="text-align:center;">DEVOIR 1</th>
-                                    <th class="sub-col" style="text-align:center;">DEVOIR 2</th>
-                                    <th class="sub-col" style="text-align:center;">COMP.</th>
+                                    <th style="text-align:left;">DISCIPLINES</th>
+                                    <th style="text-align:center; width:50px;">COEF</th>
+                                    <th style="text-align:center; width:60px;">NOTES</th>
+                                    <th style="text-align:center; width:75px;">MOYENNE</th>
+                                    <th style="text-align:center; width:70px;">POINTS</th>
+                                    <th style="text-align:left;">APPRÉCIATION</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${s.grades.map((g, idx) => {
-                                    const d1 = (g.score * 0.95 + (idx % 2 === 0 ? 0.4 : -0.3)).toFixed(1);
-                                    const d2 = (g.score * 1.02 + (idx % 2 === 0 ? -0.2 : 0.5)).toFixed(1);
-                                    const comp = g.score.toFixed(1);
-                                    return `
-                                        <tr>
-                                            <td><strong>${g.subject.toUpperCase()}</strong></td>
-                                            <td style="text-align:center;">${g.coefficient}</td>
-                                            <td class="sub-col" style="text-align:center;">${d1}</td>
-                                            <td class="sub-col" style="text-align:center;">${d2}</td>
-                                            <td class="sub-col" style="text-align:center;">${comp}</td>
-                                            <td style="text-align:center; font-weight:bold;">${g.score.toFixed(1)}</td>
-                                            <td style="font-size:11px; font-style:italic;">${g.comment || (g.score >= 14 ? 'Très Bien' : g.score >= 12 ? 'Bien' : g.score >= 10 ? 'Assez Bien' : 'Passable')}</td>
-                                        </tr>
-                                    `;
-                                }).join('')}
+                                ${s.report.subjects.length === 0 ? `
+                                    <tr><td colspan="6" style="text-align:center;">Aucune note pour cette période</td></tr>
+                                ` : s.report.subjects.map(line => `
+                                    <tr>
+                                        <td><strong>${line.subject.toUpperCase()}</strong></td>
+                                        <td style="text-align:center;">${line.coefficient}</td>
+                                        <td style="text-align:center;">${line.marks_count}</td>
+                                        <td style="text-align:center; font-weight:bold;">${line.average.toFixed(2)}</td>
+                                        <td style="text-align:center;">${line.points.toFixed(2)}</td>
+                                        <td style="font-size:11px; font-style:italic;">${line.mention}</td>
+                                    </tr>
+                                `).join('')}
                             </tbody>
                         </table>
                     </div>
 
-                    <!-- Summary Bilan Table -->
+                    <!-- Summary (computed server-side: weighted by coefficients, real class rank) -->
                     <div class="bulletin-summary-table-wrapper">
                         <table class="bulletin-summary-table">
                             <tr>
-                                <td><strong>TOTAL MOYENNE :</strong></td>
-                                <td style="text-align:right;"><strong>${s.grades.reduce((sum, g) => sum + (g.score * g.coefficient), 0).toFixed(1)} / ${s.grades.reduce((sum, g) => sum + g.coefficient, 0) * 20}</strong></td>
+                                <td><strong>TOTAL DES POINTS :</strong></td>
+                                <td style="text-align:right;"><strong>${s.report.total_points.toFixed(2)} / ${s.report.total_coefficients * 20}</strong></td>
                             </tr>
                             <tr>
-                                <td><strong>MOYENNE DU SEMESTRE :</strong></td>
-                                <td style="text-align:right;"><strong class="highlight-score">${s.average !== null ? s.average.toFixed(2) : 'N/A'} / 20</strong></td>
+                                <td><strong>MOYENNE GÉNÉRALE :</strong></td>
+                                <td style="text-align:right;"><strong class="highlight-score">${s.report.average !== null ? s.report.average.toFixed(2) : 'N/A'} / 20</strong></td>
                             </tr>
                             <tr>
-                                <td><strong>RANG DU SEMESTRE :</strong></td>
-                                <td style="text-align:right;"><strong>${s.average >= 14 ? '2ème' : s.average >= 12 ? '5ème' : '11ème'} / 32 élèves</strong></td>
+                                <td><strong>RANG :</strong></td>
+                                <td style="text-align:right;"><strong>${s.report.rank_label ? `${s.report.rank_label} / ${s.report.ranked_students} élève(s) classé(s)` : 'Non classé'}</strong></td>
                             </tr>
                             <tr>
-                                <td><strong>APPRÉCIATION DU CONSEIL :</strong></td>
-                                <td style="text-align:right;"><strong>${s.average >= 14 ? 'TABLEAU D\'HONNEUR & FÉLICITATIONS' : s.average >= 12 ? 'ENCOURAGEMENTS' : 'SATISFAISANT'}</strong></td>
+                                <td><strong>MOYENNE DE LA CLASSE :</strong></td>
+                                <td style="text-align:right;"><strong>${s.report.class_average !== null ? `${s.report.class_average.toFixed(2)} (min ${s.report.class_min.toFixed(2)} · max ${s.report.class_max.toFixed(2)})` : 'N/A'}</strong></td>
+                            </tr>
+                            <tr>
+                                <td><strong>DÉCISION DU CONSEIL :</strong></td>
+                                <td style="text-align:right;"><strong>${s.report.decision || '—'}</strong></td>
                             </tr>
                         </table>
                     </div>

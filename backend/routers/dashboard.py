@@ -2,7 +2,9 @@
 import datetime
 
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -12,8 +14,33 @@ from schemas.school import AlertRequest
 from services.notifications import add_notification
 from services.payments import TUITION_AMOUNT, DOSSIER_STATUSES
 from services.risk import student_metrics
+from services.grading import TERMS, class_ranking
 
 router = APIRouter(tags=["Tableau de bord"])
+
+
+def school_current_term(db: Session, school_id: str) -> str:
+    """Period of the most recent mark entered in the school."""
+    last = db.query(models.Grade.term).filter(models.Grade.school_id == school_id) \
+        .order_by(models.Grade.date.desc(), models.Grade.id.desc()).first()
+    return last[0] if last and last[0] else TERMS[0]
+
+
+@router.get("/api/classes/{class_id}/ranking")
+def get_class_ranking(
+    class_id: int,
+    term: Optional[str] = Query(default=None, max_length=30),
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(*STAFF_ROLES)),
+):
+    """Class ranking for a period (weighted averages, ties share the rank)."""
+    cls = db.query(models.Class).filter(models.Class.id == class_id, models.Class.school_id == school_id_of(user)).first()
+    if not cls:
+        raise HTTPException(status_code=404, detail="Classe non trouvée.")
+    if term is not None and term not in TERMS:
+        raise HTTPException(status_code=422, detail="Période inconnue.")
+    term = term or school_current_term(db, school_id_of(user))
+    return {"class_id": cls.id, "class_name": cls.name, "term": term, "ranking": class_ranking(db, cls.id, term)}
 
 
 @router.get("/api/summary")
@@ -32,8 +59,10 @@ def get_summary(
     total_classes = db.query(models.Class).filter(models.Class.school_id == school_id).count()
     total_teachers = db.query(models.Teacher).filter(models.Teacher.school_id == school_id).count()
 
-    grades = db.query(models.Grade.score).filter(models.Grade.school_id == school_id).all()
-    general_average = round(sum(g[0] for g in grades) / len(grades), 2) if grades else 0.0
+    term = school_current_term(db, school_id)
+    student_averages = [r["average"] for c in db.query(models.Class.id).filter(models.Class.school_id == school_id).all()
+                        for r in class_ranking(db, c[0], term)]
+    general_average = round(sum(student_averages) / len(student_averages), 2) if student_averages else 0.0
 
     total_atts_cnt = q_atts.count()
     presents = q_atts.filter(models.Attendance.status == "Présent").count()
@@ -66,6 +95,7 @@ def get_summary(
         "total_classes": total_classes,
         "total_teachers": total_teachers,
         "general_average": general_average,
+        "term": term,
         "attendance_rate": attendance_rate,
         "recovery_rate": recovery_rate,
         "total_collected": total_collected,
@@ -85,11 +115,11 @@ def get_classes(
     user: models.User = Depends(require_roles(*STAFF_ROLES)),
 ):
     school_id = school_id_of(user)
+    term = school_current_term(db, school_id)
     results = []
     for c in db.query(models.Class).filter(models.Class.school_id == school_id).all():
         students_count = db.query(models.Student).filter(models.Student.class_id == c.id).count()
-        grades = db.query(models.Grade.score).join(models.Student, models.Grade.student_id == models.Student.id) \
-            .filter(models.Student.class_id == c.id).all()
+        averages = [r["average"] for r in class_ranking(db, c.id, term)]
         atts = db.query(models.Attendance.status).join(models.Student, models.Attendance.student_id == models.Student.id) \
             .filter(models.Student.class_id == c.id).all()
         presents = sum(1 for a in atts if a[0] == "Présent")
@@ -99,7 +129,8 @@ def get_classes(
             "level": c.level,
             "room": c.room,
             "headcount": students_count,
-            "average": round(sum(g[0] for g in grades) / len(grades), 2) if grades else None,
+            "average": round(sum(averages) / len(averages), 2) if averages else None,
+            "term": term,
             "attendance_rate": round((presents / len(atts)) * 100, 1) if atts else 0.0,
         })
     return results

@@ -4,7 +4,7 @@ import secrets
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -17,6 +17,7 @@ from schemas.school import StudentImportRequest
 from services import accounts, audit
 from services.payments import TUITION_AMOUNT
 from services.risk import student_metrics
+from services.grading import TERMS, student_report
 
 router = APIRouter(tags=["Élèves"])
 
@@ -140,6 +141,7 @@ def get_student_detail(
         "risk_breakdown": m["breakdown"],
         "has_disciplinary_history": student.has_disciplinary_history,
         "previous_term_avg": student.previous_term_avg,
+        "report": student_report(db, student),
     }
 
 
@@ -206,3 +208,18 @@ def import_students_batch(
         "imported_count": len(created_students),
         "students": created_students,
     }
+
+
+@router.get("/api/students/{student_id}/report")
+def get_student_report(
+    student_id: int,
+    term: Optional[str] = Query(default=None, max_length=30),
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(*ALL_SCHOOL_ROLES)),
+):
+    """Report card data for a period: subject averages, weighted average, rank, mention."""
+    if term is not None and term not in TERMS:
+        raise HTTPException(status_code=422, detail="Période inconnue.")
+    student = get_accessible_student(db, student_id, user)
+    return student_report(db, student, term)
+

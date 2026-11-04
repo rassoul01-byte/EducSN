@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 import models_educsn as models
 from services.payments import get_dossier
+from services.grading import current_term, term_average
 
 
 def calculate_risk_score(s, avg, unjustified_absences, payment_status, total_atts_count):
@@ -47,8 +48,8 @@ def risk_level_of(score: float) -> str:
 
 
 def student_metrics(db: Session, s: models.Student) -> dict:
-    grades = db.query(models.Grade.score).filter(models.Grade.student_id == s.id).all()
-    avg = round(sum(g[0] for g in grades) / len(grades), 2) if grades else None
+    # Weighted average (coefficients) of the student's current period
+    avg = term_average(db, s.id, current_term(db, s.id))
     atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
     total_absences = sum(1 for a in atts if a.status == "Absent")
     unjustified = sum(1 for a in atts if a.status == "Absent" and not a.is_justified)

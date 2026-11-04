@@ -215,28 +215,8 @@
     </div>
 
     <!-- Mobile Bottom Navigation Bar (iOS / Android Native App Bar) -->
-    <nav class="mobile-bottom-nav">
-        <a href="#" class="mobile-nav-item active" data-view="director-dashboard">
-            <i class="fa-solid fa-chart-simple"></i>
-            <span>Dashboard</span>
-        </a>
-        <a href="#" class="mobile-nav-item" data-view="director-students">
-            <i class="fa-solid fa-school"></i>
-            <span>Élèves</span>
-        </a>
-        <a href="#" class="mobile-nav-item" data-view="director-ai">
-            <i class="fa-solid fa-brain"></i>
-            <span>IA Alerte</span>
-        </a>
-        <a href="#" class="mobile-nav-item" data-view="comptable-portal">
-            <i class="fa-solid fa-money-bill-wave"></i>
-            <span>Caisse</span>
-        </a>
-        <a href="#" class="mobile-nav-item" data-view="parent-dashboard">
-            <i class="fa-solid fa-child"></i>
-            <span>Parent</span>
-        </a>
-    </nav>
+    <!-- Mobile bottom bar: built by app.js from the current role's menu -->
+    <nav class="mobile-bottom-nav" aria-label="Navigation principale"></nav>
 
     <!-- Main JS Application code -->
     <script type="module" src="app.js"></script>
