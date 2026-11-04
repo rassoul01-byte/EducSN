@@ -2,7 +2,7 @@
 from sqlalchemy.orm import Session
 
 import models_educsn as models
-from services.payments import get_dossier
+from services.payments import student_account, risk_payment_status
 from services.grading import current_term, term_average
 
 
@@ -54,11 +54,12 @@ def student_metrics(db: Session, s: models.Student) -> dict:
     total_absences = sum(1 for a in atts if a.status == "Absent")
     unjustified = sum(1 for a in atts if a.status == "Absent" and not a.is_justified)
     att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 0.0
-    dossier = get_dossier(db, s, create=False)
-    payment_status = dossier.status if dossier else "Impayé"
-    risk_score, breakdown = calculate_risk_score(s, avg, unjustified, payment_status, len(atts))
+    account = student_account(db, s)
+    payment_status = account["status"]
+    # The risk indicator looks at arrears (overdue fees), not at the yearly total
+    risk_score, breakdown = calculate_risk_score(s, avg, unjustified, risk_payment_status(account), len(atts))
     return {
         "avg": avg, "atts": atts, "total_absences": total_absences, "unjustified": unjustified,
-        "att_rate": att_rate, "dossier": dossier, "payment_status": payment_status,
+        "att_rate": att_rate, "account": account, "payment_status": payment_status,
         "risk_score": risk_score, "breakdown": breakdown, "risk_level": risk_level_of(risk_score),
     }

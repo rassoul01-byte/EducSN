@@ -22,9 +22,7 @@ from deps import (
 import models_educsn as models
 from services import audit
 from services.notifications import add_notification, SAAS_ADMIN_PHONE
-from services.payments import (
-    get_dossier, apply_installment, new_reference, TX_PENDING, TX_CONFIRMED, TX_REJECTED,
-)
+from services.payments import fcfa, confirm_transaction, new_reference, TX_PENDING, TX_REJECTED
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Mobile Money Payments"])
 
@@ -91,7 +89,7 @@ def initiate_mobile_money_payment(
         audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
                   details={"amount": payload.amount, "method": method, "reference": ref})
         db.commit()
-        msg = (f"Demande de paiement de {payload.amount:,.0f} FCFA via {method} enregistrée (Réf: {ref}). "
+        msg = (f"Demande de paiement de {fcfa(payload.amount)} via {method} enregistrée (Réf: {ref}). "
                f"Elle sera validée par l'établissement après réception des fonds.")
 
     elif payload.payment_type == "saas_subscription":
@@ -113,9 +111,9 @@ def initiate_mobile_money_payment(
         else:
             ussd_code = f"#144#39#{SAAS_MERCHANT_PHONE}*{int(payload.amount)}#"
         add_notification(SAAS_ADMIN_PHONE,
-                         f"💳 PAIEMENT SAAS À VÉRIFIER : {payload.amount:,.0f} FCFA via {method} depuis le {phone} "
+                         f"💳 PAIEMENT SAAS À VÉRIFIER : {fcfa(payload.amount)} via {method} depuis le {phone} "
                          f"pour {school.name} (forfait {plan.upper()}, Réf: {ref}). Activez l'école après vérification.")
-        msg = (f"Réglez {payload.amount:,.0f} FCFA au compte marchand EducSN ({SAAS_MERCHANT_PHONE}). "
+        msg = (f"Réglez {fcfa(payload.amount)} au compte marchand EducSN ({SAAS_MERCHANT_PHONE}). "
                f"Votre abonnement sera activé dès vérification du paiement (Réf: {ref}).")
     else:
         raise HTTPException(status_code=400, detail="Type de paiement inconnu.")
@@ -172,14 +170,12 @@ def confirm_payment(
 
     student = tx.student
     if payload.approved:
-        dossier = get_dossier(db, student, create=True)
-        apply_installment(dossier, tx.method, tx.reference)
-        tx.status = TX_CONFIRMED
-        note = (f"REÇU EDUCSN: Paiement de {tx.amount:,.0f} FCFA pour la scolarité de {student.first_name} "
-                f"confirmé ({tx.method}). Réf: {tx.reference}.")
+        confirm_transaction(db, tx, user)
+        note = (f"REÇU EDUCSN {tx.receipt_number}: paiement de {fcfa(tx.amount)} pour la scolarité de "
+                f"{student.first_name} confirmé ({tx.method}).")
     else:
         tx.status = TX_REJECTED
-        note = (f"EDUCSN: Le paiement {tx.reference} de {tx.amount:,.0f} FCFA n'a pas été reçu par l'établissement. "
+        note = (f"EDUCSN: Le paiement {tx.reference} de {fcfa(tx.amount)} n'a pas été reçu par l'établissement. "
                 f"Merci de contacter le secrétariat.")
     audit.log(db, "payment.confirm" if payload.approved else "payment.reject", user,
               target_type="payment", target_id=tx.reference,
@@ -188,7 +184,7 @@ def confirm_payment(
 
     if student and student.parent and student.parent.phone:
         add_notification(student.parent.phone, note)
-    return {"status": "success", "transaction_status": tx.status}
+    return {"status": "success", "transaction_status": tx.status, "receipt_number": tx.receipt_number}
 
 
 @router.get("/verify/{reference}")

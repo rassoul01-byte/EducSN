@@ -99,6 +99,15 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 💰 Scolarité & caisse
+
+* **Grilles de frais** (menu *Caisse & Frais*, modifiables par le directeur) : inscription, mensualité, nombre de mois, premier mois et jour limite. Une grille par défaut pour l'établissement, et une grille spécifique par classe si besoin. Sans grille, une scolarité annuelle de `EDUCSN_TUITION_AMOUNT` s'applique.
+* **Échéancier** calculé pour chaque élève à partir de sa grille ; les paiements confirmés couvrent les échéances de la plus ancienne à la plus récente. Une échéance passée non couverte est **en retard**.
+* **Montants réels** : seuls les encaissements confirmés comptent (espèces au guichet, Mobile Money confirmé par l'école). Chaque encaissement reçoit un **reçu numéroté** (PDF) téléchargeable par l'école et par le parent.
+* **Exports** CSV pour Excel (séparateur `;`, accents conservés) : soldes par élève et journal des encaissements.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

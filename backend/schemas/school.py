@@ -98,13 +98,10 @@ class ValidateJustificationRequest(BaseModel):
     approved: bool
 
 
-class ConfigureInstallmentsRequest(BaseModel):
-    total_installments: int = Field(ge=1, le=12)
-
-
 class CashPaymentRequest(BaseModel):
     student_id: int
     amount: float = Field(gt=0, le=10_000_000)
+    note: Optional[str] = Field(default=None, max_length=200)
 
 
 class SchoolStatusUpdateRequest(BaseModel):

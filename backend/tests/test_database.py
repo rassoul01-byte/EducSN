@@ -40,9 +40,10 @@ def _insert_twice(make):
         db.close()
 
 
-def test_one_tuition_dossier_per_student(school_student):
+def test_receipt_numbers_are_unique(school_student):
     school_id, s = school_student
-    _insert_twice(lambda: models.Payment(school_id=school_id, student_id=s["id"], amount=90000, status="Impayé"))
+    _insert_twice(lambda: models.Payment(school_id=school_id, student_id=s["id"], amount=1000,
+                                         status="Confirmé", receipt_number="REC-TEST-000001"))
 
 
 def test_pending_transactions_are_not_limited(school_student):

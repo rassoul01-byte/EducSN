@@ -190,3 +190,24 @@ export async function openPdf(path, filename = 'bulletin.pdf') {
     }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+
+// Finances (fee plans, accounts, cash, exports)
+export const fetchFeePlans = () => getJson('/fees/plans', 'Impossible de charger les grilles de frais');
+export const saveFeePlan = (payload) => postJson('/fees/plans', payload, 'Enregistrement de la grille impossible');
+export const resetFeePlan = (classId) => postJson(`/fees/plans/${encodeURIComponent(classId)}/reset`, undefined, 'Réinitialisation impossible');
+export const fetchStudentAccount = (studentId) => getJson(`/students/${encodeURIComponent(studentId)}/account`, 'Impossible de charger le compte');
+export const payCash = (payload) => postJson('/payments/cash', payload, "Échec de l'encaissement");
+
+/** Downloads a file served by the API (CSV exports) with the Bearer token. */
+export async function downloadFile(path, filename) {
+    const res = await apiFetch(`${API_BASE_URL}${path}`);
+    if (!res.ok) throw new Error('Téléchargement impossible.');
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}

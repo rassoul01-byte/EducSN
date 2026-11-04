@@ -7,7 +7,6 @@ so an archived bulletin stays identical even if marks change later; publishing
 again creates a new version. The PDF is generated with fpdf2 (pure Python,
 works on Vercel without system libraries).
 """
-import datetime
 import hashlib
 import json
 from typing import List, Optional
@@ -18,13 +17,7 @@ from sqlalchemy.orm import Session
 
 import models_educsn as models
 from services.grading import student_report
-
-
-def school_year(today: Optional[datetime.date] = None) -> str:
-    """School year counted from September: Oct 2026 -> '2026 - 2027', May 2027 -> '2026 - 2027'."""
-    today = today or datetime.date.today()
-    start = today.year if today.month >= 9 else today.year - 1
-    return f"{start} - {start + 1}"
+from services.school_year import school_year  # noqa: F401  (re-exported)
 
 
 def build_snapshot(db: Session, student: models.Student, term: str) -> dict:

@@ -140,11 +140,13 @@ def test_mobile_money_payment_flow(client, world):
 
     assert client.post(f"/api/v1/payments/{ref}/confirm", headers=auth(tB), json={"approved": True}).status_code == 404
     assert client.post(f"/api/v1/payments/{ref}/confirm", headers=auth(tA), json={"approved": True}).status_code == 200
-    assert client.get(f"/api/students/{sid}", headers=auth(tA)).json()["payment"]["status"] == "Payé"
+    # Only the confirmed amount (1 FCFA) counts: the year is far from paid
+    account = client.get(f"/api/students/{sid}", headers=auth(tA)).json()["payment"]
+    assert account["status"] == "Partiel" and account["paid"] == 1 and account["pending"] == 45000
     assert client.post(f"/api/v1/payments/{ref}/confirm", headers=auth(tA), json={"approved": True}).status_code == 409
 
     # Only confirmed money counts in the recovery statistics.
-    assert client.get("/api/summary", headers=auth(tA)).json()["total_collected"] == 90000.0
+    assert client.get("/api/summary", headers=auth(tA)).json()["total_collected"] == 1
 
 
 def test_unknown_payment_reference_is_not_completed(client, world):

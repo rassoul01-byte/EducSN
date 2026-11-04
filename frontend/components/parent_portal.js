@@ -10,12 +10,14 @@ export async function renderParentDashboard(container) {
     const averageText = s.average !== null ? `${s.average}/20` : 'Pas de note';
     const riskColor = s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)';
     
-    // Support CCTF v2 status 'Partiel'
-    const paymentStatusText = s.payment.status === 'Payé' ? 'À Jour' : s.payment.status === 'Partiel' ? 'Partiel' : 'Impayé';
-    const paymentClass = s.payment.status === 'Payé' ? 'status-badge paid' : s.payment.status === 'Partiel' ? 'status-badge' : 'status-badge unpaid';
-    const paymentInlineStyle = s.payment.status === 'Partiel' ? 'background-color: rgba(255, 179, 0, 0.15); color: var(--warning-color); font-size: 20px; padding: 4px 14px;' : 'font-size: 20px; padding: 4px 14px;';
-    
-    const paymentTrend = s.payment.status === 'Payé' ? 'Frais réglés' : s.payment.status === 'Partiel' ? `Reste ${(s.payment.amount - (s.payment.amount / s.payment.total_installments * s.payment.paid_installments)).toLocaleString()} FCFA` : `${s.payment.amount.toLocaleString()} FCFA en attente`;
+    // Tuition account (fee plan schedule, confirmed payments only)
+    const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
+    const acc = s.payment;
+    const paymentStatusText = acc.status === 'Payé' ? 'Soldé' : acc.up_to_date ? 'À jour' : 'En retard';
+    const paymentClass = acc.up_to_date ? 'status-badge paid' : 'status-badge unpaid';
+    const paymentInlineStyle = 'font-size: 20px; padding: 4px 14px;';
+    const paymentTrend = acc.status === 'Payé' ? 'Année entièrement réglée'
+        : acc.up_to_date ? `Reste ${fcfa(acc.balance)} sur l'année` : `${fcfa(acc.overdue_amount)} en retard`;
 
     container.innerHTML = `
         <div class="view-title-container">
@@ -153,7 +155,7 @@ export async function renderParentDashboard(container) {
 
             <div style="margin-bottom:18px;">
                 <label style="font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px;">Montant à régler (FCFA)</label>
-                <input type="number" id="pay-amount-input" value="${s.payment.status === 'Payé' ? '15000' : (s.payment.amount - (s.payment.amount / s.payment.total_installments * s.payment.paid_installments)) || 15000}" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--accent-color); font-size:18px; font-weight:bold;">
+                <input type="number" id="pay-amount-input" value="${Math.max(s.payment.overdue_amount, s.payment.next_due ? s.payment.next_due.amount : 0) || ''}" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--accent-color); font-size:18px; font-weight:bold;">
             </div>
 
             <button id="confirm-pay-btn" style="width:100%; background-color:var(--accent-color); color:#0a0d25; padding:14px; font-size:14px; font-weight:bold; border-radius:12px; border:none; cursor:pointer;">
@@ -286,97 +288,79 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     
     const s = await fetchStudentDetail(state.selectedParentStudentId);
     
-    // 1. If scolarité is already paid
-    if (s.payment.status === 'Payé') {
+    const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
+    const acc = s.payment;
+    const receiptsHtml = acc.transactions.filter(t => t.receipt_number).length === 0 ? '' : `
+        <div style="margin-top:18px; text-align:left;">
+            <div style="font-size:13px; font-weight:700; margin-bottom:8px;"><i class="fa-solid fa-receipt"></i> Mes reçus</div>
+            ${acc.transactions.filter(t => t.receipt_number).map(t => `
+                <button class="table-action-btn receipt-pdf-btn" data-id="${t.id}" data-receipt="${t.receipt_number}" style="display:flex; justify-content:space-between; width:100%; margin-bottom:6px;">
+                    <span>${t.receipt_number} · ${t.date || ''}</span><span>${fcfa(t.amount)} <i class="fa-solid fa-file-pdf"></i></span>
+                </button>`).join('')}
+        </div>`;
+
+    const bindReceipts = () => container.querySelectorAll('.receipt-pdf-btn').forEach(btn => btn.addEventListener('click', () => {
+        openPdf(`/payments/${btn.dataset.id}/receipt.pdf`, `recu_${btn.dataset.receipt}.pdf`).catch(err => alert(err.message));
+    }));
+
+    // 1. Nothing left to pay for the year
+    if (acc.balance <= 0) {
         container.innerHTML = `
             <div class="view-title-container">
                 <div>
                     <h1 class="view-title">Règlement Scolarité</h1>
-                    <div class="view-subtitle">Historique et reçu des frais de scolarité pour : <strong>${s.name}</strong></div>
+                    <div class="view-subtitle">Scolarité ${acc.school_year} de <strong>${s.name}</strong></div>
                 </div>
             </div>
-            
-            <div class="profile-section-card" style="max-width:600px; margin: 0 auto; text-align:center; padding:40px;">
-                <div style="font-size:50px; color:var(--success-color); margin-bottom:16px;">✓</div>
-                <h2 style="font-size:22px; font-weight:800; margin-bottom:8px; color:var(--success-color);">Scolarité Réglée</h2>
-                <p style="font-size:14px; color:var(--text-secondary); margin-bottom:30px;">
-                    Les frais de scolarité pour le mois courant ont été acquittés avec succès.
-                </p>
-                
-                <div style="background-color:var(--bg-primary); border:1px solid var(--border-color); border-radius:12px; padding:20px; text-align:left; font-family:monospace; font-size:13px; line-height:1.6; margin-bottom:30px;">
-                    <div style="border-bottom:1px dashed var(--border-color); padding-bottom:10px; margin-bottom:10px; font-weight:bold; text-align:center; font-size:14px;">
-                        REÇU DE TRANSACTION
-                    </div>
-                    <div>ÉLÈVE : ${s.name}</div>
-                    <div>MATRICULE : ${s.student_number}</div>
-                    <div>MONTANT PAYÉ : ${s.payment.amount.toLocaleString()} FCFA</div>
-                    <div>DATE DE PAIEMENT : ${s.payment.date}</div>
-                    <div>MODE DE PAIEMENT : ${s.payment.method}</div>
-                    <div style="color:var(--accent-color); font-weight:bold;">RÉF TRANSACTION : ${s.payment.reference}</div>
-                </div>
-                
-                <button id="parent-receipt-done-btn" class="table-action-btn" style="background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color);">
+            <div class="profile-section-card" style="max-width:600px; margin: 0 auto; text-align:center; padding:32px;">
+                <div style="font-size:50px; color:var(--success-color); margin-bottom:12px;">✓</div>
+                <h2 style="font-size:22px; font-weight:800; margin-bottom:8px; color:var(--success-color);">Scolarité de l'année réglée</h2>
+                <p style="font-size:14px; color:var(--text-secondary);">Total payé : ${fcfa(acc.paid)}</p>
+                ${receiptsHtml}
+                <button id="parent-receipt-done-btn" class="table-action-btn" style="margin-top:16px; background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color);">
                     Retour au Tableau de Bord
                 </button>
             </div>
         `;
+        bindReceipts();
         document.getElementById('parent-receipt-done-btn').addEventListener('click', onPaymentSuccess);
         return;
     }
-    
-    // 2. If scolarité is unpaid/partiel, render invoice and simulated mobile money phone screen
-    const totalFee = s.payment.amount;
-    const installments = s.payment.total_installments;
-    const paidCount = s.payment.paid_installments;
-    const trancheAmount = totalFee / installments;
-    const remainingAmount = totalFee - (trancheAmount * paidCount);
-    
-    let invoiceHtml = '';
-    let appHeaderTitle = '';
-    
-    if (installments > 1) {
-        invoiceHtml = `
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
-                <span style="color:var(--text-secondary);">Scolarité Annuelle/Mensuelle :</span>
-                <strong>${totalFee.toLocaleString()} FCFA</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
-                <span style="color:var(--text-secondary);">Formule échelonnée :</span>
-                <strong>${installments} tranches</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
-                <span style="color:var(--text-secondary);">Tranches payées :</span>
-                <strong style="color:var(--success-color);">${paidCount} / ${installments}</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
-                <span style="color:var(--text-secondary);">Montant par tranche :</span>
-                <strong>${trancheAmount.toLocaleString()} FCFA</strong>
-            </div>
-            <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0;">
-            <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:800;">
-                <span style="color:var(--accent-color);">Tranche ${paidCount + 1} à payer :</span>
-                <span style="color:var(--accent-color);">${trancheAmount.toLocaleString()} FCFA</span>
-            </div>
-        `;
-        appHeaderTitle = `Tranche ${paidCount + 1} - ${s.name}`;
-    } else {
-        invoiceHtml = `
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
-                <span style="color:var(--text-secondary);">Frais de Scolarité :</span>
-                <strong>${totalFee.toLocaleString()} FCFA</strong>
-            </div>
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
-                <span style="color:var(--text-secondary);">Frais de passerelle Wave :</span>
-                <strong style="color:var(--success-color);">Gratuit (0%)</strong>
-            </div>
-            <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0;">
-            <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:800;">
-                <span style="color:var(--accent-color);">Total à payer :</span>
-                <span style="color:var(--accent-color);">${totalFee.toLocaleString()} FCFA</span>
-            </div>
-        `;
-        appHeaderTitle = `Scolarité - ${s.name}`;
-    }
+
+    // 2. Amount to pay now: arrears if any, otherwise the next instalment of the schedule
+    const trancheAmount = Math.max(acc.overdue_amount, acc.next_due ? acc.next_due.amount : 0) || acc.balance;
+    const row = (label, value, style = '') => `
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px; ${style}">
+            <span style="color:var(--text-secondary);">${label}</span><strong>${value}</strong>
+        </div>`;
+    const invoiceHtml = `
+        ${row('Scolarité ' + acc.school_year + ' :', fcfa(acc.total_due))}
+        ${row('Déjà payé :', fcfa(acc.paid), 'color:var(--success-color);')}
+        ${acc.pending ? row('En attente de confirmation :', fcfa(acc.pending)) : ''}
+        ${row('Reste à payer sur l\'année :', fcfa(acc.balance))}
+        ${acc.overdue_amount ? row('Dont en retard :', fcfa(acc.overdue_amount), 'color:var(--danger-color);') : ''}
+        <details style="margin:10px 0; font-size:13px;">
+            <summary style="cursor:pointer; color:var(--accent-color);">Voir l'échéancier</summary>
+            <table class="data-table" style="margin-top:8px;">
+                <thead><tr><th>Échéance</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead>
+                <tbody>${acc.schedule.map(i => `
+                    <tr>
+                        <td>${i.label}</td>
+                        <td>${new Date(i.due_date).toLocaleDateString('fr-FR')}</td>
+                        <td>${fcfa(i.amount)}</td>
+                        <td style="color:${i.status === 'Payé' ? 'var(--success-color)' : i.overdue ? 'var(--danger-color)' : 'var(--text-secondary)'};">
+                            ${i.status === 'Payé' ? 'Payé' : i.overdue ? 'En retard' : i.status === 'Partiel' ? 'Partiel' : 'À venir'}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+        </details>
+        <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0;">
+        <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:800;">
+            <span style="color:var(--accent-color);">À payer maintenant :</span>
+            <span style="color:var(--accent-color);">${fcfa(trancheAmount)}</span>
+        </div>
+        ${receiptsHtml}`;
+    const appHeaderTitle = `${acc.overdue_amount ? 'Retard' : (acc.next_due ? acc.next_due.label : 'Scolarité')} - ${s.name}`;
 
     container.innerHTML = `
         <div class="view-title-container">
@@ -470,6 +454,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         </div>
     `;
 
+    bindReceipts();
     const selectWave = document.getElementById('pay-select-wave');
     const selectOM = document.getElementById('pay-select-om');
     const appScreen = document.getElementById('simulated-app-screen');

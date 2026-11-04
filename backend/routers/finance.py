@@ -1,0 +1,141 @@
+"""Fee plans (grilles de frais) and accounting exports."""
+import csv
+import io
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from database import get_db
+import models_educsn as models
+from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT
+from services import audit
+from services.payments import plan_for, schedule, student_account
+from services.school_year import school_year
+
+router = APIRouter(tags=["Finances"])
+
+
+class FeePlanRequest(BaseModel):
+    class_id: Optional[int] = None  # None = default plan of the school
+    registration_fee: int = Field(ge=0, le=5_000_000)
+    monthly_fee: int = Field(ge=0, le=5_000_000)
+    months: int = Field(ge=1, le=12)
+    first_month: int = Field(ge=1, le=12)
+    due_day: int = Field(ge=1, le=28)
+
+
+def _plan_out(plan: Optional[models.FeePlan], year: str) -> Optional[dict]:
+    if plan is None:
+        return None
+    items = schedule(plan, year)
+    return {
+        "id": plan.id, "class_id": plan.class_id, "registration_fee": plan.registration_fee,
+        "monthly_fee": plan.monthly_fee, "months": plan.months, "first_month": plan.first_month,
+        "due_day": plan.due_day, "total": sum(i["amount"] for i in items),
+    }
+
+
+@router.get("/api/fees/plans")
+def list_fee_plans(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT))):
+    school_id = school_id_of(user)
+    year = school_year()
+    default = plan_for(db, school_id, None, year)
+    classes = db.query(models.Class).filter(models.Class.school_id == school_id).order_by(models.Class.name).all()
+    rows = []
+    for c in classes:
+        own = db.query(models.FeePlan).filter(models.FeePlan.school_id == school_id, models.FeePlan.class_id == c.id,
+                                              models.FeePlan.school_year == year).first()
+        effective = schedule(own or default, year)
+        rows.append({"class_id": c.id, "class_name": c.name, "own_plan": _plan_out(own, year),
+                     "uses_default": own is None, "total": sum(i["amount"] for i in effective)})
+    return {"school_year": year, "default_plan": _plan_out(default, year), "classes": rows}
+
+
+@router.post("/api/fees/plans")
+def save_fee_plan(
+    payload: FeePlanRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_DIRECTOR)),
+):
+    school_id = school_id_of(user)
+    year = school_year()
+    if payload.class_id is not None and not db.query(models.Class).filter(
+            models.Class.id == payload.class_id, models.Class.school_id == school_id).first():
+        raise HTTPException(status_code=404, detail="Classe non trouvée.")
+    plan = db.query(models.FeePlan).filter(
+        models.FeePlan.school_id == school_id, models.FeePlan.school_year == year,
+        models.FeePlan.class_id.is_(None) if payload.class_id is None else models.FeePlan.class_id == payload.class_id,
+    ).first()
+    if plan is None:
+        plan = models.FeePlan(school_id=school_id, class_id=payload.class_id, school_year=year)
+        db.add(plan)
+    for field in ("registration_fee", "monthly_fee", "months", "first_month", "due_day"):
+        setattr(plan, field, getattr(payload, field))
+    audit.log(db, "fees.plan", user, target_type="class" if payload.class_id else "school",
+              target_id=payload.class_id or school_id, details=payload.model_dump())
+    db.commit()
+    return {"status": "success", "plan": _plan_out(plan, year)}
+
+
+@router.post("/api/fees/plans/{class_id}/reset")
+def reset_class_plan(class_id: int, db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR))):
+    """The class goes back to the school's default plan."""
+    plan = db.query(models.FeePlan).filter(models.FeePlan.school_id == school_id_of(user),
+                                           models.FeePlan.class_id == class_id,
+                                           models.FeePlan.school_year == school_year()).first()
+    if plan:
+        db.delete(plan)
+        audit.log(db, "fees.plan_reset", user, target_type="class", target_id=class_id)
+        db.commit()
+    return {"status": "success"}
+
+
+# --------------------------------------------------------------------------- #
+# Exports (CSV for Excel: ';' separator, UTF-8 with BOM so that accents display)
+# --------------------------------------------------------------------------- #
+def _safe_cell(value):
+    """Neutralises spreadsheet formulas (CSV injection): '=cmd|...' typed as a name must stay text."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+def _csv_response(rows, header, filename: str) -> Response:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(header)
+    writer.writerows([_safe_cell(v) for v in row] for row in rows)
+    return Response(content="﻿" + buffer.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def _students(db: Session, user: models.User):
+    return db.query(models.Student).filter(models.Student.school_id == school_id_of(user)) \
+        .order_by(models.Student.last_name, models.Student.first_name).all()
+
+
+@router.get("/api/finance/export/balances.csv")
+def export_balances(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT))):
+    rows = []
+    for s in _students(db, user):
+        a = student_account(db, s)
+        rows.append([s.student_number, s.last_name, s.first_name, s.school_class.name if s.school_class else "",
+                     s.parent.name if s.parent else "", s.parent.phone if s.parent else "",
+                     a["total_due"], a["paid"], a["balance"], a["overdue_amount"], a["pending"], a["status"]])
+    header = ["Matricule", "Nom", "Prénom", "Classe", "Parent", "Téléphone parent", "Dû (année)", "Payé",
+              "Reste à payer", "En retard", "En attente de confirmation", "Statut"]
+    return _csv_response(rows, header, f"soldes_scolarite_{school_year().replace(' ', '')}.csv")
+
+
+@router.get("/api/finance/export/transactions.csv")
+def export_transactions(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT))):
+    q = db.query(models.Payment, models.Student).join(models.Student, models.Payment.student_id == models.Student.id) \
+        .filter(models.Payment.school_id == school_id_of(user)).order_by(models.Payment.id.asc())
+    rows = [[p.date, p.receipt_number or "", p.reference or "", f"{s.last_name} {s.first_name}",
+             s.school_class.name if s.school_class else "", p.method or "", p.amount, p.status, p.note or ""]
+            for p, s in q.all()]
+    header = ["Date", "N° reçu", "Référence", "Élève", "Classe", "Mode", "Montant (FCFA)", "Statut", "Note"]
+    return _csv_response(rows, header, "journal_encaissements.csv")

@@ -33,7 +33,7 @@ const ROLE_LABELS = {
 // Views each space may open. Every API call is also authorized server-side;
 // this only keeps the UI from showing screens the user cannot use.
 const VIEWS_BY_ROLE = {
-    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'director-ai', 'director-pricing', 'bulletin-generator'],
+    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'comptable-portal', 'director-ai', 'director-pricing', 'bulletin-generator'],
     comptable: ['comptable-portal'],
     teacher: ['teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
     parent: ['parent-dashboard', 'parent-payment', 'parent-notifications'],

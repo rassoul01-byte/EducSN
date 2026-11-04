@@ -12,7 +12,7 @@ import models_educsn as models
 from deps import require_roles, school_id_of, get_accessible_student, ROLE_DIRECTOR, ROLE_ACCOUNTANT, STAFF_ROLES
 from schemas.school import AlertRequest
 from services.notifications import add_notification
-from services.payments import TUITION_AMOUNT, DOSSIER_STATUSES
+from services.payments import TX_CONFIRMED, student_account
 from services.risk import student_metrics
 from services.grading import TERMS, class_ranking
 
@@ -52,7 +52,7 @@ def get_summary(
     q_students = db.query(models.Student).filter(models.Student.school_id == school_id)
     q_atts = db.query(models.Attendance).filter(models.Attendance.school_id == school_id)
     q_payments = db.query(models.Payment).filter(
-        models.Payment.school_id == school_id, models.Payment.status.in_(DOSSIER_STATUSES)
+        models.Payment.school_id == school_id, models.Payment.status == TX_CONFIRMED
     )
 
     total_students = q_students.count()
@@ -68,17 +68,16 @@ def get_summary(
     presents = q_atts.filter(models.Attendance.status == "Présent").count()
     attendance_rate = round((presents / total_atts_cnt) * 100, 1) if total_atts_cnt else 0.0
 
-    total_expected = total_students * TUITION_AMOUNT
-    payments = q_payments.all()
-    total_collected = sum(
-        p.amount if p.status == "Payé"
-        else (p.amount / p.total_installments * p.paid_installments) if p.status == "Partiel" and p.total_installments
-        else 0.0
-        for p in payments
-    )
+    # Finances: sum of every student's account (fee plans, confirmed money only)
+    accounts = [student_account(db, s) for s in q_students.all()]
+    total_expected = sum(a["total_due"] for a in accounts)
+    total_collected = sum(a["paid"] for a in accounts)
+    due_to_date = sum(a["due_to_date"] for a in accounts)
+    total_overdue = sum(a["overdue_amount"] for a in accounts)
+    students_overdue = sum(1 for a in accounts if a["overdue_amount"] > 0)
     recovery_rate = round((total_collected / total_expected) * 100, 1) if total_expected > 0 else 0.0
 
-    paid = q_payments.filter(models.Payment.status.in_(["Payé", "Partiel"]))
+    paid = q_payments
     history = []
     today = datetime.date.today()
     for i in range(6, -1, -1):
@@ -100,6 +99,9 @@ def get_summary(
         "recovery_rate": recovery_rate,
         "total_collected": total_collected,
         "total_expected": total_expected,
+        "due_to_date": due_to_date,
+        "total_overdue": total_overdue,
+        "students_overdue": students_overdue,
         "payments_by_method": {
             "Wave": paid.filter(models.Payment.method == "Wave").count(),
             "Orange Money": paid.filter(models.Payment.method == "Orange Money").count(),

@@ -66,7 +66,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
             <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
                 <div>
                     <div class="card-value" style="font-size:38px; color:var(--accent-color)">${summary.total_collected.toLocaleString()} FCFA</div>
-                    <div style="font-size:12px; color:var(--text-secondary); margin-top:6px;">Objectif budgétaire : ${summary.total_expected.toLocaleString()} FCFA (Frais mensuels à 90 000 FCFA/élève)</div>
+                    <div style="font-size:12px; color:var(--text-secondary); margin-top:6px;">Dû pour l'année (grilles de frais) : ${summary.total_expected.toLocaleString()} FCFA · En retard : ${summary.total_overdue.toLocaleString()} FCFA (${summary.students_overdue} élève(s))</div>
                 </div>
                 <div style="background:rgba(255,255,255,0.05); padding:8px 16px; border-radius:12px; border:1px solid var(--border-color);">
                     <span style="font-size:12px; color:var(--text-secondary);">Reste à recouvrer :</span>

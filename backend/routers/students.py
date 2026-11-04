@@ -15,7 +15,6 @@ from deps import (
 )
 from schemas.school import StudentImportRequest
 from services import accounts, audit
-from services.payments import TUITION_AMOUNT
 from services.risk import student_metrics
 from services.grading import TERMS, student_report
 
@@ -58,6 +57,8 @@ def get_students(
             "absences": m["total_absences"],
             "unjustified_absences": m["unjustified"],
             "payment_status": m["payment_status"],
+            "balance": m["account"]["balance"],
+            "overdue_amount": m["account"]["overdue_amount"],
             "risk_score": m["risk_score"],
             "risk_level": m["risk_level"],
             "parent_phone": s.parent.phone if s.parent else None,
@@ -94,7 +95,6 @@ def get_student_detail(
 
     grades = db.query(models.Grade).filter(models.Grade.student_id == student.id).order_by(models.Grade.date.desc()).all()
     atts = sorted(m["atts"], key=lambda a: a.date or "", reverse=True)
-    dossier = m["dossier"]
     parent = student.parent
 
     return {
@@ -127,15 +127,7 @@ def get_student_detail(
              "justification_status": a.justification_status, "justification_text": a.justification_text}
             for a in atts
         ],
-        "payment": {
-            "status": dossier.status if dossier else "Impayé",
-            "amount": dossier.amount if dossier else TUITION_AMOUNT,
-            "date": dossier.date if dossier else None,
-            "method": dossier.method if dossier else None,
-            "reference": dossier.reference if dossier else None,
-            "total_installments": dossier.total_installments if dossier else 1,
-            "paid_installments": dossier.paid_installments if dossier else 0,
-        },
+        "payment": m["account"],
         "risk_score": m["risk_score"],
         "risk_level": m["risk_level"],
         "risk_breakdown": m["breakdown"],

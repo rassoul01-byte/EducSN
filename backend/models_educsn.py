@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, Boolean, DateTime, Index, text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, Boolean, DateTime, Index
 from sqlalchemy.orm import relationship
 from database import Base
 import datetime
@@ -167,14 +167,14 @@ class Attendance(Base):
     student = relationship("Student", back_populates="attendances")
 
 
-DOSSIER_STATUS_SQL = "status IN ('Impayé', 'Partiel', 'Payé')"
-
-
 class Payment(Base):
+    """
+    Money movements of a student's tuition (ledger). status:
+      'En attente' (Mobile Money request awaiting confirmation), 'Confirmé' (money
+      received: counts in the balance, has a receipt number), 'Rejeté'.
+    """
     __tablename__ = "payments"
     __table_args__ = (
-        Index("uq_payments_one_dossier", "student_id", unique=True,
-              postgresql_where=text(DOSSIER_STATUS_SQL), sqlite_where=text(DOSSIER_STATUS_SQL)),
         Index("ix_payments_reference", "reference"),
     )
     id = Column(Integer, primary_key=True, index=True)
@@ -185,9 +185,11 @@ class Payment(Base):
     status = Column(String, index=True) # e.g. Payé, Impayé, Partiel
     method = Column(String, nullable=True) # e.g. Wave, Orange Money, Cash
     reference = Column(String, nullable=True)
-    total_installments = Column(Integer, default=1)
-    paid_installments = Column(Integer, default=0)
-    
+    receipt_number = Column(String, nullable=True, unique=True, index=True)  # set when the money is confirmed
+    note = Column(String, nullable=True)
+    recorded_by = Column(String, ForeignKey("users.id"), nullable=True)
+    confirmed_at = Column(DateTime, nullable=True)
+
     # Relationships
     student = relationship("Student", back_populates="payments")
 
@@ -241,3 +243,22 @@ class ReportCard(Base):
     checksum = Column(String, nullable=False)   # sha256 of the snapshot (printed on the PDF)
     created_at = Column(DateTime, nullable=False, default=utcnow_naive)
     created_by = Column(String, ForeignKey("users.id"), nullable=True)
+
+
+class FeePlan(Base):
+    """
+    Tuition fees of a school year: for one class, or for the whole school when
+    class_id is NULL (default plan). The payment schedule (échéancier) is derived
+    from it: registration fee at the start, then one monthly fee per month.
+    """
+    __tablename__ = "fee_plans"
+    id = Column(Integer, primary_key=True)
+    school_id = Column(String, ForeignKey("schools.id"), nullable=False, index=True)
+    class_id = Column(Integer, ForeignKey("classes.id"), nullable=True, index=True)
+    school_year = Column(String, nullable=False)        # e.g. "2026 - 2027"
+    registration_fee = Column(Integer, nullable=False, default=0)   # FCFA
+    monthly_fee = Column(Integer, nullable=False, default=0)        # FCFA
+    months = Column(Integer, nullable=False, default=9)             # number of monthly fees
+    first_month = Column(Integer, nullable=False, default=10)       # 10 = October
+    due_day = Column(Integer, nullable=False, default=5)            # day of month the fee is due
+    updated_at = Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
