@@ -172,10 +172,11 @@ def export_balances(db: Session = Depends(get_db), user: models.User = Depends(r
 
 @router.get("/api/finance/export/transactions.csv")
 def export_transactions(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT))):
-    q = db.query(models.Payment, models.Student).join(models.Student, models.Payment.student_id == models.Student.id) \
+    # Outer join: the money received for a deleted student stays in the journal, without a name
+    q = db.query(models.Payment, models.Student).outerjoin(models.Student, models.Payment.student_id == models.Student.id) \
         .filter(models.Payment.school_id == school_id_of(user)).order_by(models.Payment.id.asc())
-    rows = [[p.date, p.receipt_number or "", p.reference or "", f"{s.last_name} {s.first_name}",
-             s.school_class.name if s.school_class else "", p.method or "", p.amount, p.status, p.note or ""]
+    rows = [[p.date, p.receipt_number or "", p.reference or "", f"{s.last_name} {s.first_name}" if s else "Élève supprimé",
+             s.school_class.name if s and s.school_class else "", p.method or "", p.amount, p.status, p.note or ""]
             for p, s in q.all()]
     header = ["Date", "N° reçu", "Référence", "Élève", "Classe", "Mode", "Montant (FCFA)", "Statut", "Note"]
     return _csv_response(rows, header, "journal_encaissements.csv")

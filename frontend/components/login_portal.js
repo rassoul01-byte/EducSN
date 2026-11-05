@@ -51,6 +51,7 @@ export function renderLoginPortal(container, onLoginSuccess) {
             <div class="u-text-center u-mt-16 u-fs-md u-muted">
                 Pas encore d'espace pour votre école ? ${link('goto-register-btn', 'Inscrire votre établissement')}
             </div>
+            <div class="u-text-center u-mt-8 u-fs-sm"><a href="#/confidentialite" class="u-accent u-no-underline">Politique de confidentialité</a></div>
         </div>
     `;
 
@@ -103,6 +104,7 @@ export function renderActivatePortal(container, onActivated) {
     container.innerHTML = `
         <div style="${CARD_STYLE}">
             ${header('fa-key', 'Activer mon compte', "Saisissez le code remis par votre établissement puis choisissez votre mot de passe")}
+            <p class="u-fs-sm u-muted u-mb-16">En activant votre compte, vous accédez aux données de votre établissement. Voir la <a href="#/confidentialite" target="_blank" rel="noopener" class="u-accent">politique de confidentialité</a>.</p>
             <form id="activate-form" style="display:flex; flex-direction:column; gap:18px;">
                 ${field('activate-identifier', 'EMAIL OU TÉLÉPHONE', 'fa-user', 'text', 'ex : 77 123 45 67', 'autocomplete="username"')}
                 ${field('activate-code', "CODE D'ACTIVATION", 'fa-hashtag', 'text', 'ex : AB3D-7KQP', 'autocomplete="one-time-code" autocapitalize="characters"')}

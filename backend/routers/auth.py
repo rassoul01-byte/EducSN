@@ -96,7 +96,7 @@ def register_school(payload: schemas.RegisterSchoolRequest, request: Request, db
         db.add(models.Class(school_id=school.id, name=c_name, level=c_name.split()[0], room="Salle 01"))
 
     audit.log(db, "school.register", user, target_type="school", target_id=school.id,
-              details={"name": school.name, "plan": plan}, request=request)
+              details={"name": school.name, "plan": plan, "privacy_version": payload.privacy_version}, request=request)
     db.commit()
     db.refresh(user)
     db.refresh(school)

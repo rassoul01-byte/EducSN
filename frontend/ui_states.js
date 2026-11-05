@@ -75,8 +75,9 @@ window.notifyError = notifyError;
  * Asks before an action that matters. Resolves to true only on the confirm button: Cancel, Escape,
  * a click outside or leaving the screen all answer false. The focus starts on Cancel and the
  * keyboard handling comes from a11y.js. The texts are plain text, never HTML.
+ * requireText: for irreversible actions, confirm stays disabled until this text is typed.
  */
-export function confirmDialog({ title, message = '', confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false }) {
+export function confirmDialog({ title, message = '', confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false, requireText = null, requireLabel = '' }) {
     return new Promise((resolve) => {
         const dialog = document.createElement('div');
         dialog.className = 'confirm-dialog-backdrop';
@@ -85,6 +86,7 @@ export function confirmDialog({ title, message = '', confirmLabel = 'Confirmer',
             <div class="confirm-dialog">
                 <h2 class="confirm-dialog-title"></h2>
                 <p class="confirm-dialog-text"></p>
+                ${requireText ? '<label class="form-label u-mb-6" for="confirm-dialog-input"></label><input id="confirm-dialog-input" type="text" autocomplete="off" class="u-w-full u-mb-16 phone-text-field">' : ''}
                 <div class="confirm-dialog-actions">
                     <button type="button" class="table-action-btn" data-dialog-close></button>
                     <button type="button" class="save-section-btn${danger ? ' confirm-dialog-danger' : ''}" data-dialog-confirm></button>
@@ -94,6 +96,14 @@ export function confirmDialog({ title, message = '', confirmLabel = 'Confirmer',
         dialog.querySelector('.confirm-dialog-text').textContent = message;
         dialog.querySelector('[data-dialog-close]').textContent = cancelLabel;
         dialog.querySelector('[data-dialog-confirm]').textContent = confirmLabel;
+        if (requireText) {
+            const input = dialog.querySelector('#confirm-dialog-input');
+            const confirmBtn = dialog.querySelector('[data-dialog-confirm]');
+            dialog.querySelector('label[for="confirm-dialog-input"]').textContent = requireLabel;
+            confirmBtn.disabled = true;
+            input.addEventListener('input', () => { confirmBtn.disabled = input.value.trim() !== requireText; });
+            setTimeout(() => input.focus(), 0);
+        }
 
         const answer = (value) => {
             window.removeEventListener('hashchange', cancel);

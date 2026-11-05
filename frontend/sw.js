@@ -35,6 +35,7 @@ const SHELL_FILES = [
     '/components/login_portal.js',
     '/components/onboarding_portal.js',
     '/components/parent_portal.js',
+    '/components/privacy_portal.js',
     '/components/sms_portal.js',
     '/components/student_portal.js',
     '/components/subscription_portal.js',

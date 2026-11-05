@@ -211,7 +211,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                         <strong style="color:white; font-size:16px;">EducSN SaaS</strong> — Toute la gestion scolaire, un clic à la fois.
                     </div>
                     <div>
-                        © 2026 EducSN Sénégal — Tous droits réservés.
+                        © 2026 EducSN Sénégal — Tous droits réservés. · <a href="#/confidentialite" class="landing-footer-link">Confidentialité</a>
                     </div>
                 </div>
             </footer>

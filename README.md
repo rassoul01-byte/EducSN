@@ -294,6 +294,15 @@ gpg --decrypt educsn_AAAAMMJJ_HHMM.dump.gpg | pg_restore --dbname="<chaîne de l
 
 ---
 
+## 🔏 Données personnelles
+
+* **Politique de confidentialité** : page publique `#/confidentialite` (`frontend/components/privacy_portal.js`). **C'est un projet** : avant la première école réelle, faites-la relire par un juriste, complétez les mentions [À COMPLÉTER], puis passez `IS_DRAFT` à `false` et changez `PRIVACY_VERSION`. La version acceptée à l'inscription d'une école est gardée dans le journal d'audit.
+* **Export** : le directeur exporte un élève ou tout l'établissement, un parent les données de son enfant (fichier JSON).
+* **Suppression** : depuis la fiche de l'élève, le directeur saisit le matricule pour confirmer. Le dossier, les notes, les absences, les bulletins et les messages sont effacés, ainsi que le compte du parent s'il n'a plus d'enfant dans l'école. Les montants encaissés et leurs reçus restent en comptabilité, sans nom. Les sauvegardes conservent ces données jusqu'à 30 jours.
+* **Conservation** : chaque jour, `/api/cron/retention` efface les messages de plus d'un an et le journal d'audit de plus de 3 ans (`NOTIFICATION_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS`), sauf les traces de suppression et d'inscription. Les dossiers d'élèves ne sont pas purgés automatiquement : l'application n'enregistre pas encore la date de départ d'un élève.
+
+---
+
 ## 🧹 Réinitialisation de la Base de Données
 
 Le démarrage ne supprime jamais de données (il applique seulement les migrations en attente).

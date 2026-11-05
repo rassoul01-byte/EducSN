@@ -2,7 +2,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -15,6 +15,10 @@ from services.notifications import (
 )
 
 router = APIRouter(tags=["Notifications"])
+
+
+class InboxRequest(BaseModel):
+    phone: str = Field(min_length=1, max_length=30)  # in the body: URLs end up in the hosting provider's logs
 
 
 class SmsSettings(BaseModel):
@@ -35,18 +39,18 @@ def get_my_notifications(db: Session = Depends(get_db), user: models.User = Depe
     return inbox(db, user.phone) if user.phone else []
 
 
-@router.get("/api/notifications/{phone}")
-def get_notifications(phone: str, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
-    if not phone_allowed_for(db, user, phone):
+@router.post("/api/notifications/inbox")
+def get_notifications(payload: InboxRequest, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    if not phone_allowed_for(db, user, payload.phone):
         raise HTTPException(status_code=403, detail="Accès refusé à cette boîte de notifications.")
-    return inbox(db, phone)
+    return inbox(db, payload.phone)
 
 
-@router.post("/api/notifications/{phone}/clear")
-def clear_notifications(phone: str, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
-    if not phone_allowed_for(db, user, phone):
+@router.post("/api/notifications/clear")
+def clear_notifications(payload: InboxRequest, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    if not phone_allowed_for(db, user, payload.phone):
         raise HTTPException(status_code=403, detail="Accès refusé à cette boîte de notifications.")
-    clear_inbox(db, phone)
+    clear_inbox(db, payload.phone)
     db.commit()
     return {"status": "success", "message": "Notifications vidées"}
 

@@ -29,6 +29,7 @@ class RegisterSchoolRequest(BaseModel):
     password: str
     phone_director: Optional[str] = Field(default=None, max_length=30)
     subscription_plan: str = "basic"
+    privacy_version: Optional[str] = Field(default=None, max_length=30)  # privacy policy accepted
 
     @field_validator("email")
     @classmethod

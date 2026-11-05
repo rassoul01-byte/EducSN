@@ -2125,6 +2125,39 @@ body {
     .subscription-banner { margin: 12px 12px 0; }
 }
 
+/* ---- Privacy policy (frontend/components/privacy_portal.js) ------------------------------- */
+.privacy-page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-primary);
+}
+
+.privacy-page p {
+    margin: 0 0 12px;
+}
+
+.privacy-section h2 {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 24px 0 8px;
+}
+
+.privacy-section ul {
+    margin: 0 0 12px;
+    padding-left: 20px;
+}
+
+.privacy-section li {
+    margin-bottom: 6px;
+}
+
+.landing-footer-link {
+    color: #e2e8f0;
+}
+
 /* ---- Confirmation window (confirmDialog in frontend/ui_states.js) ------------------------ */
 .confirm-dialog-backdrop {
     position: fixed;

@@ -1,4 +1,4 @@
-import { escapeHtml, fetchStudentDetail, processPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference } from '../api.js';
+import { escapeHtml, fetchStudentDetail, processPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference, downloadFile } from '../api.js';
 import { notifyError, loadingHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
@@ -27,6 +27,7 @@ export async function renderParentDashboard(container) {
                 <h1 class="view-title">Suivi de l'Enfant : ${s.name}</h1>
                 <div class="view-subtitle">Espace parent d'accès direct au cahier de notes et de présences</div>
             </div>
+            <button id="child-export-btn" class="table-action-btn"><i class="fa-solid fa-download"></i> Télécharger ses données</button>
         </div>
 
         <!-- Parent Stats Cards Grid -->
@@ -123,6 +124,9 @@ export async function renderParentDashboard(container) {
         </div>
 
     `;
+
+    document.getElementById('child-export-btn').addEventListener('click', () =>
+        downloadFile(`/students/${s.id}/export`, `eleve_${s.id}.json`).catch(err => notifyError(err)));
 
     document.getElementById('open-pay-modal-btn').addEventListener('click', () => {
         window.location.hash = '#/scolarite';

@@ -13,6 +13,7 @@ import { renderTeamPortal } from './components/team_portal.js';
 import { renderSmsPortal } from './components/sms_portal.js';
 import { renderDirectorTimetable, renderTeacherSchedule } from './components/timetable_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
+import { renderPrivacyPortal } from './components/privacy_portal.js';
 import { initA11y, announce } from './a11y.js';
 import { loadingHtml, errorHtml, notifyError, confirmDialog } from './ui_states.js';
 import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment, fetchSubscription } from './api.js';
@@ -46,7 +47,7 @@ const VIEWS_BY_ROLE = {
     student: ['student-portal'],
     superadmin: ['super-admin-portal']
 };
-const PUBLIC_VIEWS = ['landing', 'login', 'register', 'activate'];
+const PUBLIC_VIEWS = ['landing', 'login', 'register', 'activate', 'privacy'];
 
 // ---- URL routes ---------------------------------------------------------------
 // Each screen has its own address (#/eleves/12, #/caisse...): the browser's back /
@@ -54,7 +55,7 @@ const PUBLIC_VIEWS = ['landing', 'login', 'register', 'activate'];
 // Hash routes need no server configuration (Vercel serves index.html as is); plain
 // anchors of the landing page (#tarifs) are not routes and are left alone.
 const ROUTES = {
-    'landing': '', 'login': 'connexion', 'register': 'inscription', 'activate': 'activation',
+    'landing': '', 'login': 'connexion', 'register': 'inscription', 'activate': 'activation', 'privacy': 'confidentialite',
     'director-dashboard': 'tableau-de-bord', 'director-students': 'eleves', 'director-student-detail': 'eleves/:id',
     'director-team': 'equipe', 'director-timetable': 'emploi-du-temps', 'comptable-portal': 'caisse',
     'director-sms': 'sms', 'director-risk': 'risque', 'director-pricing': 'abonnement', 'bulletin-generator': 'bulletins',
@@ -67,7 +68,7 @@ const TITLES = {
     'director-dashboard': 'Tableau de bord', 'director-students': 'Classes & élèves', 'director-student-detail': 'Fiche élève',
     'director-team': 'Équipe & comptes', 'director-timetable': 'Emploi du temps', 'comptable-portal': 'Caisse & frais',
     'director-sms': 'SMS & notifications', 'director-risk': 'Risque de décrochage', 'director-pricing': 'Mon abonnement',
-    'bulletin-generator': 'Bulletins', 'teacher-schedule': 'Ma semaine', 'teacher-classes': 'Mes classes',
+    'privacy': 'Confidentialité', 'bulletin-generator': 'Bulletins', 'teacher-schedule': 'Ma semaine', 'teacher-classes': 'Mes classes',
     'teacher-attendance': "Feuille d'appel", 'teacher-grades': 'Saisie des notes', 'parent-dashboard': "Suivi de l'enfant",
     'parent-schedule': 'Emploi du temps & devoirs', 'parent-payment': 'Scolarité', 'parent-notifications': 'Messages',
     'student-portal': 'Mon espace', 'super-admin-portal': 'Console EducSN',
@@ -413,6 +414,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         (plan) => { state.registerPlan = typeof plan === 'string' ? plan : null; setView('register'); }
                     );
                     break;
+                case 'privacy':
+                    renderPrivacyPortal(mainContainer);
+                    break;
                 case 'register':
                     renderOnboardingPortal(mainContainer, (authData) => handleAuthSuccess(authData), state.registerPlan);
                     break;
@@ -543,6 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
         extraEntries.forEach(entry => panel.append(button(entry.label, entry.icon, () => setView(entry.view))));
         if (installPrompt) panel.append(button("Installer l'application", 'fa-solid fa-mobile-screen-button', installApp));
         panel.append(
+            button('Confidentialité', 'fa-solid fa-shield-halved', () => setView('privacy')),
             button('Changer mon mot de passe', 'fa-solid fa-key', () => document.getElementById('change-password-btn')?.click()),
             button('Se déconnecter', 'fa-solid fa-right-from-bracket', () => document.getElementById('header-logout-btn')?.click())
         );

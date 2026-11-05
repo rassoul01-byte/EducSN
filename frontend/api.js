@@ -180,9 +180,10 @@ export const processPayment = (studentId, paymentData) => postJson(`/payments/${
 export const fetchDropoutRisk = () => getJson('/risk/students', 'Impossible de charger les élèves à risque.');
 export const fetchRiskMethod = () => getJson('/risk/method', 'Impossible de charger le mode de calcul.');
 export const triggerAlert = (alertData) => postJson('/risk/alert', alertData, "Échec de l'envoi de l'alerte");
-export const fetchNotifications = (phone) => getJson(`/notifications/${encodeURIComponent(phone)}`, 'Failed to fetch notifications');
+export const fetchNotifications = (phone) => postJson('/notifications/inbox', { phone }, 'Failed to fetch notifications');
 export const fetchMyNotifications = () => getJson('/notifications/me', 'Failed to fetch notifications');
-export const clearNotifications = (phone) => postJson(`/notifications/${encodeURIComponent(phone)}/clear`, undefined, 'Failed to clear notifications');
+export const clearNotifications = (phone) => postJson('/notifications/clear', { phone }, 'Failed to clear notifications');
+export const deleteStudent = (id, studentNumber) => postJson(`/students/${encodeURIComponent(id)}/delete`, { student_number: studentNumber }, 'La suppression a échoué.');
 export const initiateMobileMoneyPayment = (paymentData) => postJson('/v1/payments/initiate', paymentData, 'Paiement Mobile Money échoué');
 export const saveAttendanceSheet = (sheet) => postJson('/attendance/sheet', sheet, "La feuille d'appel n'a pas pu être enregistrée.", 20000);
 export const fetchPaymentAccounts = () => getJson('/finance/payment-accounts', 'Impossible de charger les numéros de paiement');

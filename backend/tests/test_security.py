@@ -21,7 +21,7 @@ import models_educsn as models
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("path", [
     "/api/summary", "/api/students", "/api/students/1", "/api/saas/schools",
-    "/api/risk/students", "/api/risk/method", "/api/notifications/782373942", "/api/director/justifications",
+    "/api/risk/students", "/api/risk/method", "/api/notifications/me", "/api/director/justifications",
     "/api/v1/payments/pending",
 ])
 def test_anonymous_access_is_refused(client, path):
@@ -158,10 +158,10 @@ def test_unknown_payment_reference_is_not_completed(client, world):
 # --------------------------------------------------------------------------- #
 def test_notification_inbox_access(client, world):
     client.post("/api/attendance", headers=auth(world["tA"]), json={"student_id": world["sid"], "status": "Absent"})
-    r = client.get("/api/notifications/771112233", headers=auth(world["tA"]))
+    r = client.post("/api/notifications/inbox", json={"phone": "771112233"}, headers=auth(world["tA"]))
     assert r.status_code == 200 and len(r.json()) >= 1
-    assert client.get("/api/notifications/771112233", headers=auth(world["tB"])).status_code == 403
-    assert client.get("/api/notifications/782373942", headers=auth(world["tA"])).status_code == 403
+    assert client.post("/api/notifications/inbox", json={"phone": "771112233"}, headers=auth(world["tB"])).status_code == 403
+    assert client.post("/api/notifications/inbox", json={"phone": "782373942"}, headers=auth(world["tA"])).status_code == 403
 
 
 # --------------------------------------------------------------------------- #

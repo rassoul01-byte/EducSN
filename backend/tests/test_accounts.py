@@ -116,8 +116,8 @@ def test_parent_account_sees_only_own_children(client, world):
     assert client.get("/api/students", headers=auth(parent_token)).status_code == 403
 
     # Parent can read their own SMS inbox, not someone else's
-    assert client.get("/api/notifications/781112200", headers=auth(parent_token)).status_code == 200
-    assert client.get("/api/notifications/781112299", headers=auth(parent_token)).status_code == 403
+    assert client.post("/api/notifications/inbox", json={"phone": "781112200"}, headers=auth(parent_token)).status_code == 200
+    assert client.post("/api/notifications/inbox", json={"phone": "781112299"}, headers=auth(parent_token)).status_code == 403
 
     # Status visible on the team screen
     fams = client.get("/api/team", headers=auth(tok)).json()["families"]

@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     # Secret sent by Vercel Cron in "Authorization: Bearer <CRON_SECRET>"
     cron_secret: Optional[str] = Field(None, validation_alias=AliasChoices("CRON_SECRET"))
 
+    # Retention periods (see services/personal_data.py), to be validated legally
+    notification_retention_days: int = Field(365, validation_alias=AliasChoices("NOTIFICATION_RETENTION_DAYS"))
+    audit_retention_days: int = Field(1095, validation_alias=AliasChoices("AUDIT_RETENTION_DAYS"))
+
     # Error tracking (see services/observability.py): nothing is sent without a DSN
     sentry_dsn: Optional[str] = Field(None, validation_alias=AliasChoices("SENTRY_DSN"))
     vercel_git_commit_sha: Optional[str] = Field(None, validation_alias=AliasChoices("VERCEL_GIT_COMMIT_SHA"))

@@ -17,7 +17,8 @@ import seed_educsn
 from deps import ROLE_SUPERADMIN
 from services.observability import install_request_logging, setup_logging, setup_sentry
 from routers import (
-    audit, auth, dashboard, finance, health, mobile_money, notifications, online_payments, payments, pedagogy, report_cards,
+    audit, auth, dashboard, finance, health, mobile_money, notifications, online_payments, payments, pedagogy,
+    personal_data, report_cards,
     saas, students,
     subscriptions, team, timetable,
     whatsapp,
@@ -111,6 +112,6 @@ app.add_middleware(
 
 # Order matters only for overlapping paths: e.g. /api/notifications/me is
 # declared before /api/notifications/{phone} inside routers/notifications.py.
-for module in (health, auth, team, dashboard, students, pedagogy, payments, mobile_money,
+for module in (health, auth, team, dashboard, personal_data, students, pedagogy, payments, mobile_money,
                notifications, saas, whatsapp, audit, report_cards, finance, online_payments, timetable, subscriptions):
     app.include_router(module.router)

@@ -1,4 +1,5 @@
 import { API_BASE_URL, apiFetch, saveTokens, fetchPlans } from '../api.js';
+import { PRIVACY_VERSION } from './privacy_portal.js';
 import { notifyError } from '../ui_states.js';
 
 export function renderOnboardingPortal(container, onComplete, initialPlan = null) {
@@ -164,6 +165,10 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                     ` : ''}
 
                     <!-- Navigation Buttons -->
+                    ${currentStep === 3 ? `<label class="u-flex u-gap-8 u-items-center u-mt-16 u-fs-md u-pointer">
+                        <input type="checkbox" id="reg-privacy">
+                        <span>J'ai lu et j'accepte, pour mon établissement, la <a href="#/confidentialite" target="_blank" rel="noopener" class="u-accent">politique de confidentialité</a>.</span>
+                    </label>` : ''}
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:32px; padding-top:20px; border-top:1px solid var(--border-color);">
                         ${currentStep > 1 ? `
                             <button type="button" id="wizard-prev-btn" class="table-action-btn" style="padding:10px 20px;">
@@ -277,6 +282,10 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const submitBtn = document.getElementById('wizard-submit-btn');
+                if (!document.getElementById('reg-privacy')?.checked) {
+                    notifyError("Veuillez lire et accepter la politique de confidentialité.");
+                    return;
+                }
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Inscription en cours...";
 
@@ -294,7 +303,8 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                         email: formData.email,
                         password: formData.password,
                         phone_director: formData.phone_director,
-                        subscription_plan: selectedPlan
+                        subscription_plan: selectedPlan,
+                        privacy_version: PRIVACY_VERSION
                     };
 
                     const res = await apiFetch(`${API_BASE_URL}/v1/auth/register-school`, {

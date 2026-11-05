@@ -1,5 +1,5 @@
-import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch } from '../api.js';
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch, downloadFile, deleteStudent } from '../api.js';
+import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
 import { openStudentImportModal } from './import_students_modal.js';
 import { state } from '../app.js';
 
@@ -397,6 +397,7 @@ export async function renderStudentsList(container, onViewProfile) {
                 <h1 class="view-title">Classes & Élèves</h1>
                 <div class="view-subtitle">Gestion administrative, moyenne générale et assiduité par classe</div>
             </div>
+            <button id="school-export-btn" class="table-action-btn"><i class="fa-solid fa-download"></i> Exporter toutes les données</button>
         </div>
 
         <!-- Classes Overview Cards Grid -->
@@ -458,6 +459,9 @@ export async function renderStudentsList(container, onViewProfile) {
             </table>
         </div>
     `;
+
+    document.getElementById('school-export-btn').addEventListener('click', () =>
+        downloadFile('/school/export', 'donnees_etablissement.json').catch(err => notifyError(err)));
 
     const searchEl = document.getElementById('students-search');
     const filterEl = document.getElementById('class-filter-dropdown');
@@ -560,6 +564,10 @@ export async function renderStudentProfile(container, studentId, onBack) {
             <div>
                 <button id="profile-back-btn" class="u-mb-12 table-action-btn">← Retour à la liste</button>
                 <h1 class="view-title">Dossier de l'Élève</h1>
+            </div>
+            <div class="u-flex u-wrap u-gap-10">
+                <button id="student-export-btn" class="table-action-btn"><i class="fa-solid fa-download"></i> Exporter ses données</button>
+                <button id="student-delete-btn" class="table-action-btn u-danger"><i class="fa-solid fa-trash"></i> Supprimer l'élève</button>
             </div>
         </div>
 
@@ -850,6 +858,30 @@ export async function renderStudentProfile(container, studentId, onBack) {
     `;
 
     document.getElementById('profile-back-btn').addEventListener('click', onBack);
+
+    document.getElementById('student-export-btn').addEventListener('click', () =>
+        downloadFile(`/students/${s.id}/export`, `eleve_${s.id}.json`).catch(err => notifyError(err)));
+
+    document.getElementById('student-delete-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const number = s.student_number;
+        const confirmed = await confirmDialog({
+            title: `Supprimer définitivement ${s.name} ?`,
+            message: "Son dossier, ses notes, ses absences, ses bulletins et ses messages seront effacés, ainsi que le compte de son parent s'il n'a pas d'autre enfant ici. Les montants déjà encaissés restent en comptabilité, sans nom. Cette action est irréversible : exportez d'abord ses données si besoin.",
+            confirmLabel: 'Supprimer définitivement', danger: true,
+            requireText: number, requireLabel: `Pour confirmer, saisissez le matricule : ${number}`,
+        });
+        if (!confirmed) return;
+        btn.disabled = true;
+        try {
+            await deleteStudent(s.id, number);
+            window.showToast?.("Dossier de l'élève supprimé.");
+            onBack();
+        } catch (err) {
+            notifyError(err);
+            btn.disabled = false;
+        }
+    });
 
     // WhatsApp Parent Notification Handler
     const waBtn = document.getElementById('send-parent-whatsapp-btn');

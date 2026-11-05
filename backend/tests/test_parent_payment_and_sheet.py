@@ -85,7 +85,7 @@ def _sheet(client, school, date, status="Absent", sid=None):
 
 
 def _absence_alerts(client, school, date):
-    return [n for n in client.get("/api/notifications/770000702", headers=auth(school["tok"])).json() if date in n["text"]]
+    return [n for n in client.post("/api/notifications/inbox", json={"phone": "770000702"}, headers=auth(school["tok"])).json() if date in n["text"]]
 
 
 def test_sheet_sent_twice_alerts_the_parent_once(client, school):

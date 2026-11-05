@@ -139,7 +139,7 @@ def test_publication_snapshot_versions_and_access(client, school, world):
     assert client.post(f"/api/classes/{cid}/report-cards/publish", headers=auth(world["tA"]), json={"term": "Trimestre 1"}).status_code == 404
 
     # Parents are notified, publication is audited
-    inbox = client.get("/api/notifications/781230001", headers=auth(school["parent"])).json()
+    inbox = client.post("/api/notifications/inbox", json={"phone": "781230001"}, headers=auth(school["parent"])).json()
     assert any("bulletin Trimestre 1" in n["text"] for n in inbox)
     assert any(e["action"] == "report_cards.publish" for e in client.get("/api/audit", headers=auth(tok)).json())
 

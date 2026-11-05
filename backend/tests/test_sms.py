@@ -66,10 +66,10 @@ def test_inbox_is_persisted_and_clearable(client, school):
     _absent(client, school, "2026-09-07")
     n = _last(school)
     assert n.kind == "absence" and n.phone == "781230030" and n.sms_status == "none"  # SMS off by default
-    inbox = client.get("/api/notifications/781230030", headers=auth(school["parent"])).json()
+    inbox = client.post("/api/notifications/inbox", json={"phone": "781230030"}, headers=auth(school["parent"])).json()
     assert any("absent le 2026-09-07" in m["text"] for m in inbox)
-    assert client.post("/api/notifications/781230030/clear", headers=auth(school["parent"])).status_code == 200
-    assert client.get("/api/notifications/781230030", headers=auth(school["parent"])).json() == []
+    assert client.post("/api/notifications/clear", json={"phone": "781230030"}, headers=auth(school["parent"])).status_code == 200
+    assert client.post("/api/notifications/inbox", json={"phone": "781230030"}, headers=auth(school["parent"])).json() == []
 
 
 # --------------------------------------------------------------------------- #
@@ -94,7 +94,7 @@ def test_parent_can_refuse_sms(client, school, sms_on):
     _absent(client, school, "2026-09-09")
     assert _last(school).sms_status == "opted_out" and SimulatorSmsProvider.sent == []
     # ...but the message is still in the inbox
-    assert any("2026-09-09" in m["text"] for m in client.get("/api/notifications/781230030", headers=auth(school["parent"])).json())
+    assert any("2026-09-09" in m["text"] for m in client.post("/api/notifications/inbox", json={"phone": "781230030"}, headers=auth(school["parent"])).json())
     client.post("/api/me/sms-preference", headers=auth(school["parent"]), json={"sms_opt_out": False})
 
 

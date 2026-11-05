@@ -73,11 +73,15 @@ def get_summary(
     # Finances: sum of every student's account (fee plans, confirmed money only)
     accounts = [student_account(db, s) for s in q_students.all()]
     total_expected = sum(a["total_due"] for a in accounts)
-    total_collected = sum(a["paid"] for a in accounts)
+    collected_from_students = sum(a["paid"] for a in accounts)
+    # Money received for students deleted since then stays collected, but is no longer "due":
+    # it counts in the total, not in the recovery rate of the current students.
+    total_collected = collected_from_students + round(sum(
+        p.amount or 0 for p in q_payments.filter(models.Payment.student_id.is_(None))))
     due_to_date = sum(a["due_to_date"] for a in accounts)
     total_overdue = sum(a["overdue_amount"] for a in accounts)
     students_overdue = sum(1 for a in accounts if a["overdue_amount"] > 0)
-    recovery_rate = round((total_collected / total_expected) * 100, 1) if total_expected > 0 else None
+    recovery_rate = round((collected_from_students / total_expected) * 100, 1) if total_expected > 0 else None
 
     paid = q_payments
     history = []
