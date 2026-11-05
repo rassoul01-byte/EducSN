@@ -1,7 +1,7 @@
 // SaaS super-admin console: schools, subscriptions, payments to verify, alerts.
 
 import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr } from '../api.js';
-import { notifyError, loadingHtml, errorHtml } from '../ui_states.js';
+import { notifyError, confirmDialog, loadingHtml, errorHtml } from '../ui_states.js';
 import { money } from './subscription_portal.js';
 
 const STATUS_STYLE = {
@@ -112,7 +112,9 @@ export async function renderSuperAdminPortal(container) {
 
         container.querySelectorAll('.inv-decide').forEach(btn => btn.addEventListener('click', async () => {
             const approved = btn.dataset.approved === '1';
-            if (!confirm(approved ? 'Confirmer la réception de ce paiement ?' : 'Rejeter ce paiement ?')) return;
+            if (!await confirmDialog(approved
+                ? { title: 'Confirmer la réception de ce paiement ?', confirmLabel: 'Confirmer la réception' }
+                : { title: 'Rejeter ce paiement ?', confirmLabel: 'Rejeter', danger: true })) return;
             btn.disabled = true;
             try {
                 await decideSaasInvoice(btn.dataset.id, approved);
@@ -123,7 +125,7 @@ export async function renderSuperAdminPortal(container) {
 
         container.querySelectorAll('.school-status').forEach(btn => btn.addEventListener('click', async () => {
             const suspend = btn.dataset.status === 'Suspended';
-            if (suspend && !confirm("Suspendre cet établissement ? Plus personne ne pourra s'y connecter.")) return;
+            if (suspend && !await confirmDialog({ title: 'Suspendre cet établissement ?', message: "Plus personne ne pourra s'y connecter.", confirmLabel: 'Suspendre', danger: true })) return;
             btn.disabled = true;
             try {
                 await updateSchoolStatus(btn.dataset.id, { status: btn.dataset.status });

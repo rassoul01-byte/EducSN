@@ -6,7 +6,7 @@ import {
     fetchHomework, addHomework, deleteHomework, WEEK_DAYS, formatDateFr,
 } from '../api.js';
 import { state } from '../app.js';
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
 
 // Usual subjects (free entry also possible)
 export const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', 'Arabe', 'Histoire-Géographie', 'Sciences Physiques',
@@ -61,7 +61,7 @@ export function homeworkList(items, { showClass = false } = {}) {
 
 function wireDeletes(container, selector, action, refresh, confirmText) {
     container.querySelectorAll(selector).forEach(btn => btn.addEventListener('click', async () => {
-        if (confirmText && !confirm(confirmText)) return;
+        if (confirmText && !await confirmDialog({ title: confirmText, confirmLabel: 'Supprimer', danger: true })) return;
         btn.disabled = true;
         try { await action(btn.dataset.id); refresh(); } catch (err) { notifyError(err); btn.disabled = false; }
     }));

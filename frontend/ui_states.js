@@ -4,6 +4,7 @@
 //   emptyHtml({ icon: 'fa-user-graduate', title: 'Aucun élève', text: '…', action: { id: 'x', label: 'Importer' } })
 //   errorHtml(err)            -> card adapted to the error (offline, forbidden, server…) + retry button
 //   notifyError(err, '…')     -> toast for a failed action (replaces alert())
+//   await confirmDialog({…})  -> true / false, integrated window (replaces confirm())
 
 import { escapeHtml, OFFLINE_MESSAGE } from './api.js';
 
@@ -66,6 +67,44 @@ export function notifyError(err, fallback = "L'opération n'a pas abouti.") {
         message = fallback;
     }
     if (window.showToast) window.showToast(message, 'error');
-    else alert(message);
+    else console.error(message);
 }
 window.notifyError = notifyError;
+
+/**
+ * Asks before an action that matters. Resolves to true only on the confirm button: Cancel, Escape,
+ * a click outside or leaving the screen all answer false. The focus starts on Cancel and the
+ * keyboard handling comes from a11y.js. The texts are plain text, never HTML.
+ */
+export function confirmDialog({ title, message = '', confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false }) {
+    return new Promise((resolve) => {
+        const dialog = document.createElement('div');
+        dialog.className = 'confirm-dialog-backdrop';
+        dialog.setAttribute('role', 'alertdialog');
+        dialog.innerHTML = `
+            <div class="confirm-dialog">
+                <h2 class="confirm-dialog-title"></h2>
+                <p class="confirm-dialog-text"></p>
+                <div class="confirm-dialog-actions">
+                    <button type="button" class="table-action-btn" data-dialog-close></button>
+                    <button type="button" class="save-section-btn${danger ? ' confirm-dialog-danger' : ''}" data-dialog-confirm></button>
+                </div>
+            </div>`;
+        dialog.querySelector('.confirm-dialog-title').textContent = title;
+        dialog.querySelector('.confirm-dialog-text').textContent = message;
+        dialog.querySelector('[data-dialog-close]').textContent = cancelLabel;
+        dialog.querySelector('[data-dialog-confirm]').textContent = confirmLabel;
+
+        const answer = (value) => {
+            window.removeEventListener('hashchange', cancel);
+            dialog.remove();
+            resolve(value);
+        };
+        const cancel = () => answer(false);
+        dialog.querySelector('[data-dialog-close]').addEventListener('click', cancel);
+        dialog.querySelector('[data-dialog-confirm]').addEventListener('click', () => answer(true));
+        dialog.addEventListener('click', (e) => { if (e.target === dialog) cancel(); });
+        window.addEventListener('hashchange', cancel);
+        document.body.append(dialog);
+    });
+}

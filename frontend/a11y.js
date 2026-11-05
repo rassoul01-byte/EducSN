@@ -14,7 +14,7 @@ const CLICKABLE = '.student-profile-link, .plan-card, #brand-logo-btn, .logo-con
 const SCROLLERS = '.u-scroll-x, .data-table-card, #bul-table';
 const FIELDS = 'input:not([type=hidden]), select, textarea';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const DIALOGS = '[role="dialog"], .modal-backdrop';
+const DIALOGS = '[role="dialog"], [role="alertdialog"], .modal-backdrop';
 
 let uid = 0;
 let liveRegion = null;
@@ -117,6 +117,11 @@ function trackDialogs(root) {
                 if (!title.id) title.id = `dlg-title-${++uid}`;
                 el.setAttribute('aria-labelledby', title.id);
             }
+        }
+        const text = el.querySelector('.confirm-dialog-text');
+        if (text) {
+            text.id = `dlg-text-${++uid}`;
+            el.setAttribute('aria-describedby', text.id);
         }
         openDialogs.push({ el, returnFocus: lastFocusOutside });
         // Let the component focus a field itself first; otherwise take the first control

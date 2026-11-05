@@ -1,5 +1,5 @@
 // Director "Bulletins" page: school information printed on the bulletins, class
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
 // overview for a period (averages, ranks, decisions), preview PDF and publication.
 // Every figure comes from the API (services/grading.py, services/report_cards.py).
 
@@ -132,8 +132,12 @@ export async function renderBulletinGenerator(container) {
 
     container.querySelector('#bul-publish-btn').addEventListener('click', async (e) => {
         const className = classSelect.options[classSelect.selectedIndex].textContent;
-        if (!confirm(`Publier les bulletins ${pageState.term} de la ${className} ?\n\nLes bulletins seront archivés (une nouvelle version s'ils l'étaient déjà) et les parents seront prévenus.`)) return;
-        const btn = e.currentTarget;
+        const btn = e.currentTarget; // read before waiting: the event no longer has it afterwards
+        if (!await confirmDialog({
+            title: `Publier les bulletins ${pageState.term} de la ${className} ?`,
+            message: "Les bulletins seront archivés (une nouvelle version s'ils l'étaient déjà) et les parents seront prévenus.",
+            confirmLabel: 'Publier',
+        })) return;
         btn.disabled = true;
         try {
             const res = await publishReportCards(pageState.classId, pageState.term);

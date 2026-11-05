@@ -1,5 +1,5 @@
 // Director screen: staff accounts (teachers, accountants) and family access (parents, students)
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
 
 import {
     fetchTeam, createStaffAccount, createParentAccount, createStudentAccount,
@@ -218,14 +218,14 @@ export async function renderTeamPortal(container) {
         await run(e.submitter || e.target.querySelector('button[type=submit]'), () => createStaffAccount(payload));
     });
 
-    container.querySelectorAll('.team-new-code').forEach(btn => btn.addEventListener('click', () => {
-        if (!confirm("Générer un nouveau code ? L'ancien code ne fonctionnera plus.")) return;
+    container.querySelectorAll('.team-new-code').forEach(btn => btn.addEventListener('click', async () => {
+        if (!await confirmDialog({ title: 'Générer un nouveau code ?', message: "L'ancien code ne fonctionnera plus.", confirmLabel: 'Générer' })) return;
         run(btn, () => regenerateActivationCode(btn.dataset.user));
     }));
 
-    container.querySelectorAll('.team-toggle').forEach(btn => btn.addEventListener('click', () => {
+    container.querySelectorAll('.team-toggle').forEach(btn => btn.addEventListener('click', async () => {
         const disable = btn.dataset.active === 'true';
-        if (disable && !confirm('Désactiver ce compte ? La personne ne pourra plus se connecter.')) return;
+        if (disable && !await confirmDialog({ title: 'Désactiver ce compte ?', message: 'La personne ne pourra plus se connecter.', confirmLabel: 'Désactiver', danger: true })) return;
         run(btn, () => setAccountStatus(btn.dataset.user, !disable));
     }));
 

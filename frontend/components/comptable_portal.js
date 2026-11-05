@@ -7,7 +7,7 @@ import {
     fetchPaymentAccounts, savePaymentAccounts, escapeHtml
 } from '../api.js';
 import { state } from '../app.js';
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
 
 const MONTHS = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
@@ -242,7 +242,9 @@ export async function renderComptablePortal(container) {
 
     container.querySelectorAll('.confirm-payment-btn').forEach(btn => btn.addEventListener('click', async () => {
         const approved = btn.dataset.approved === 'true';
-        if (!confirm(approved ? 'Confirmez-vous avoir reçu ces fonds sur le compte marchand ?' : 'Rejeter cette demande ? Le parent sera prévenu.')) return;
+        if (!await confirmDialog(approved
+            ? { title: 'Avez-vous reçu ces fonds ?', message: 'Vérifiez le compte marchand avant de confirmer : un reçu sera émis au parent.', confirmLabel: 'Confirmer la réception' }
+            : { title: 'Rejeter cette demande ?', message: 'Le parent sera prévenu.', confirmLabel: 'Rejeter', danger: true })) return;
         btn.disabled = true;
         try {
             const res = await confirmPayment(btn.dataset.ref, approved);
@@ -299,7 +301,7 @@ export async function renderComptablePortal(container) {
     }));
 
     container.querySelectorAll('.reset-class-plan').forEach(btn => btn.addEventListener('click', async () => {
-        if (!confirm('Cette classe reviendra à la grille par défaut. Continuer ?')) return;
+        if (!await confirmDialog({ title: 'Revenir à la grille par défaut ?', message: 'Cette classe reprendra les frais de la grille par défaut.', confirmLabel: 'Revenir à la grille' })) return;
         try { await resetFeePlan(btn.dataset.class); refresh(); } catch (err) { notifyError(err); }
     }));
 }

@@ -17,6 +17,8 @@ export default [
     },
     rules: {
       "no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }],
+      // Integrated windows and toasts only: confirmDialog() and notifyError() in ui_states.js
+      "no-alert": "error",
     },
   },
   {

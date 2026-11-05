@@ -14,7 +14,7 @@ import { renderSmsPortal } from './components/sms_portal.js';
 import { renderDirectorTimetable, renderTeacherSchedule } from './components/timetable_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
 import { initA11y, announce } from './a11y.js';
-import { loadingHtml, errorHtml, notifyError } from './ui_states.js';
+import { loadingHtml, errorHtml, notifyError, confirmDialog } from './ui_states.js';
 import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment, fetchSubscription } from './api.js';
 
 // Backend role -> frontend space
@@ -689,7 +689,11 @@ document.addEventListener('DOMContentLoaded', () => {
             // Explicit logout only (not an expired session): nothing of the account stays on the phone
             await syncAttendanceQueue();
             const waiting = attendanceStore.pending(state.user?.id).length;
-            if (waiting && !confirm(`${waiting} appel(s) n'ont pas encore été envoyés et seront perdus. Se déconnecter quand même ?`)) return;
+            if (waiting && !await confirmDialog({
+                title: 'Se déconnecter quand même ?',
+                message: `${waiting} appel(s) n'ont pas encore été envoyés et seront perdus.`,
+                confirmLabel: 'Se déconnecter', cancelLabel: 'Rester connecté', danger: true,
+            })) return;
             attendanceStore.clear(state.user?.id);
             logout("Vous avez été déconnecté.");
         });
