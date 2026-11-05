@@ -161,6 +161,15 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## 🎨 Design system
+
+* **Jetons** (`:root` de `frontend/style.css`, thème clair et sombre) : couleurs, tailles de texte (`--fs-xs` à `--fs-xl`), rayons, ombres, teintes d'état.
+* **Composants** : `form-label`, `form-row`, `progress-track`, `empty-cell`, `meta-row`, en plus des cartes, tableaux et boutons existants.
+* **Utilitaires** (`u-*`) : alignement, couleurs de texte, tailles, graisses, marges, espacements, flex. Ils remplacent les styles inline à l'identique.
+* **Règle** : pas de nouveau `style="..."` sauf valeur calculée (largeur d'une barre, couleur d'un statut). La CI vérifie que leur nombre ne fait que baisser (`npm run check:styles`).
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

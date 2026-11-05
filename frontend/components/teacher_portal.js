@@ -15,13 +15,13 @@ export async function renderTeacherQrCode(container, onScanSuccess) {
         </div>
 
         <div class="qr-scanner-card">
-            <h3 style="font-size:18px; font-weight:700; margin-bottom:12px;">Établissement : Mon Établissement</h3>
+            <h3 class="u-fs-xl u-fw-bold u-mb-12">Établissement : Mon Établissement</h3>
             <p class="qr-scanner-instructions">
                 Pour des raisons de sécurité et de traçabilité, veuillez scanner le QR code affiché dans la salle de classe ou sur la fiche de cours pour charger la liste d'appel.
             </p>
 
-            <div style="margin-bottom:20px;">
-                <label style="font-size:13px; font-weight:600; color:var(--text-secondary); display:block; margin-bottom:8px;">CLASSE À DÉVERROUILLER</label>
+            <div class="u-mb-20">
+                <label class="u-fs-md u-fw-semibold u-muted u-block u-mb-8">CLASSE À DÉVERROUILLER</label>
                 <select id="teacher-class-select" class="filter-dropdown" style="width:200px; text-align:center;">
                     ${classes.length === 0 ? '<option value="">Aucune classe</option>' : classes.map(c => `
                         <option value="${c.id}" ${state.selectedTeacherClassId === c.id ? 'selected' : ''}>${c.name}${c.room ? ` (${c.room})` : ''}</option>
@@ -96,7 +96,7 @@ export async function renderTeacherAttendance(container) {
         return;
     }
 
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     // Fetch students of the selected class
     const students = await fetchStudents({ class_id: state.selectedTeacherClassId });
@@ -131,7 +131,7 @@ export async function renderTeacherAttendance(container) {
                         <tr id="attendance-row-${s.id}">
                             <td>
                                 <strong>${s.name}</strong>
-                                <div style="font-size:11px; color:var(--text-secondary);">Matricule: ${s.student_number}</div>
+                                <div class="u-fs-xs u-muted">Matricule: ${s.student_number}</div>
                             </td>
                             <td>
                                 <div class="attendance-btn-group" data-id="${s.id}">
@@ -215,7 +215,7 @@ export async function renderTeacherGrades(container) {
         return;
     }
 
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const [students, mine] = await Promise.all([
         fetchStudents({ class_id: state.selectedTeacherClassId }),
@@ -234,36 +234,36 @@ export async function renderTeacherGrades(container) {
             <button id="save-grades-btn" class="save-section-btn">💾 Valider les Notes</button>
         </div>
 
-        <div class="class-header-bar" style="flex-wrap:wrap; gap:14px;">
-            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;">
+        <div class="u-wrap u-gap-14 class-header-bar">
+            <div class="form-row">
                 <div>
-                    <label for="grade-subject" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">MATIÈRE</label>
+                    <label for="grade-subject" class="form-label u-mb-4">MATIÈRE</label>
                     <select id="grade-subject" class="filter-dropdown" style="padding:6px 12px; font-size:13px; min-width:200px;">
                         ${subjects.length === 0 ? '<option value="">Aucune matière affectée</option>' : subjects.map(sub =>
                             `<option value="${sub}" ${sub === state.lastGradeSubject ? 'selected' : ''}>${sub}</option>`).join('')}
                     </select>
                 </div>
                 <div>
-                    <label for="grade-term" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">PÉRIODE</label>
+                    <label for="grade-term" class="form-label u-mb-4">PÉRIODE</label>
                     <select id="grade-term" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
                         ${TERMS.map(t => `<option value="${t}" ${t === (state.lastGradeTerm || TERMS[0]) ? 'selected' : ''}>${t}</option>`).join('')}
                     </select>
                 </div>
                 <div>
-                    <label for="grade-kind" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">ÉVALUATION</label>
+                    <label for="grade-kind" class="form-label u-mb-4">ÉVALUATION</label>
                     <select id="grade-kind" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
                         <option value="devoir" ${state.lastGradeKind !== 'composition' ? 'selected' : ''}>Devoir</option>
                         <option value="composition" ${state.lastGradeKind === 'composition' ? 'selected' : ''}>Composition</option>
                     </select>
                 </div>
                 <div>
-                    <label for="grade-coefficient" style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;">COEFFICIENT DE LA MATIÈRE</label>
+                    <label for="grade-coefficient" class="form-label u-mb-4">COEFFICIENT DE LA MATIÈRE</label>
                     <select id="grade-coefficient" class="filter-dropdown" style="padding:6px 12px; font-size:13px;">
                         ${[1, 2, 3, 4, 5, 6, 7, 8].map(c => `<option value="${c}" ${c === (state.lastGradeCoefficient || 2) ? 'selected' : ''}>${c}</option>`).join('')}
                     </select>
                 </div>
             </div>
-            <span style="font-size:12px; color:var(--text-secondary);">Professeur : ${escapeHtml(state.user?.full_name || '')}</span>
+            <span class="u-fs-sm u-muted">Professeur : ${escapeHtml(state.user?.full_name || '')}</span>
         </div>
 
         <div class="data-table-card">
@@ -280,7 +280,7 @@ export async function renderTeacherGrades(container) {
                         <tr>
                             <td>
                                 <strong>${s.name}</strong>
-                                <div style="font-size:11px; color:var(--text-secondary);">Moy. actuelle: ${s.average !== null ? s.average + '/20' : 'N/A'}</div>
+                                <div class="u-fs-xs u-muted">Moy. actuelle: ${s.average !== null ? s.average + '/20' : 'N/A'}</div>
                             </td>
                             <td>
                                 <input type="number" id="grade-input-${s.id}" class="grade-input-field" step="0.5" min="0" max="20" placeholder="-">
@@ -365,11 +365,11 @@ function renderLockScreen(container, title) {
 
         <div class="qr-scanner-card" style="padding:80px 24px;">
             <div style="font-size:60px; margin-bottom:20px;">🔒</div>
-            <h3 style="font-size:20px; font-weight:700; margin-bottom:12px;">Accès Verrouillé</h3>
+            <h3 class="u-fs-2xl u-fw-bold u-mb-12">Accès Verrouillé</h3>
             <p class="qr-scanner-instructions" style="max-width:320px;">
                 Vous devez d'abord scanner le QR Code de la classe pour déverrouiller la feuille d'appel numérique et la grille des notes.
             </p>
-            <button id="lock-screen-scan-btn" class="simulate-scan-btn" style="margin-top:20px;">
+            <button id="lock-screen-scan-btn" class="u-mt-20 simulate-scan-btn">
                 🔑 Scanner QR Code
             </button>
         </div>

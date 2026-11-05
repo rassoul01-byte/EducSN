@@ -2,7 +2,7 @@ import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNo
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
 
@@ -31,7 +31,7 @@ export async function renderParentDashboard(container) {
         <div class="summary-cards-grid">
             <div class="summary-card">
                 <div class="card-title">Moyenne Générale</div>
-                <div class="card-value" style="color:var(--accent-color);">${averageText}</div>
+                <div class="u-accent card-value">${averageText}</div>
                 <div class="card-trend neutral">Trimestre 1</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-chart-simple"></i></div>
             </div>
@@ -52,7 +52,7 @@ export async function renderParentDashboard(container) {
                         ${paymentStatusText}
                     </span>
                 </div>
-                <div class="card-trend neutral" style="margin-bottom:8px;">${paymentTrend}</div>
+                <div class="u-mb-8 card-trend neutral">${paymentTrend}</div>
                 <button id="open-pay-modal-btn" class="table-action-btn" style="width:100%; background:linear-gradient(135deg, #1e293b, #0f172a); border:1px solid var(--accent-color); color:var(--accent-color); font-weight:bold; font-size:12px;">
                     <i class="fa-solid fa-mobile-screen-button"></i> Payer par Mobile Money
                 </button>
@@ -71,7 +71,7 @@ export async function renderParentDashboard(container) {
             <!-- Left: Grades list -->
             <div class="profile-section-card">
                 <div class="section-card-title">Notes Récentes</div>
-                <div style="overflow-x: auto;">
+                <div class="u-scroll-x">
                     <table class="data-table">
                         <thead>
                             <tr>
@@ -83,11 +83,11 @@ export async function renderParentDashboard(container) {
                         </thead>
                         <tbody>
                             ${s.grades.length === 0 ? `
-                                <tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucune note publiée</td></tr>
+                                <tr><td colspan="4" class="empty-cell">Aucune note publiée</td></tr>
                             ` : s.grades.map(g => `
                                 <tr>
                                     <td><strong>${g.subject}</strong></td>
-                                    <td><span style="font-size:15px; font-weight:700; color:var(--accent-color);">${g.score}/20</span></td>
+                                    <td><span class="u-fs-base-plus u-fw-bold u-accent">${g.score}/20</span></td>
                                     <td>${g.coefficient}</td>
                                     <td style="font-size:13px; color:var(--text-secondary); font-style:italic;">${g.comment || '-'}</td>
                                 </tr>
@@ -98,17 +98,17 @@ export async function renderParentDashboard(container) {
             </div>
 
             <!-- Right: School Bulletin Preview Button -->
-            <div class="profile-section-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
+            <div class="u-flex u-col u-items-center u-justify-center u-text-center profile-section-card">
                 <div style="font-size:48px; margin-bottom:12px;">📜</div>
-                <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Bulletins officiels</h3>
+                <h3 class="u-fs-lg u-fw-bold u-mb-8">Bulletins officiels</h3>
                 ${bulletins.length === 0 ? `
-                    <p style="font-size:12px; color:var(--text-secondary); line-height:1.4;">
+                    <p class="u-fs-sm u-muted u-lh-snug">
                         Aucun bulletin n'a encore été publié par l'établissement pour ${s.name}.
                     </p>
                 ` : `
-                    <div style="display:grid; gap:8px; width:100%;">
+                    <div class="u-grid u-gap-8 u-w-full">
                         ${bulletins.map(b => `
-                            <button class="table-action-btn parent-bulletin-pdf" data-id="${b.id}" data-term="${b.term}" style="display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%;">
+                            <button class="u-flex u-justify-between u-items-center u-gap-10 u-w-full table-action-btn parent-bulletin-pdf" data-id="${b.id}" data-term="${b.term}">
                                 <span><strong>${b.term}</strong> · ${b.school_year}</span>
                                 <span>${b.average !== null ? b.average.toFixed(2) + '/20' : ''} <i class="fa-solid fa-file-pdf"></i></span>
                             </button>
@@ -127,15 +127,15 @@ export async function renderParentDashboard(container) {
     payModal.style.display = 'none';
     payModal.innerHTML = `
         <div class="modal-card" style="background-color:var(--card-bg); border:1px solid var(--border-color); border-radius:20px; padding:24px; width:100%; max-width:440px; box-shadow:0 10px 40px var(--shadow-color);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="u-flex u-justify-between u-items-center u-mb-16">
                 <h3 style="font-size:17px; font-weight:800; color:var(--text-primary); margin:0;">
-                    <i class="fa-solid fa-wallet" style="color:var(--accent-color);"></i> Paiement Mobile Money
+                    <i class="u-accent fa-solid fa-wallet"></i> Paiement Mobile Money
                 </h3>
                 <button id="close-pay-modal-btn" style="background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">✕</button>
             </div>
 
-            <div style="margin-bottom:14px;">
-                <label style="font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px;">Sélectionnez votre réseau :</label>
+            <div class="u-mb-14">
+                <label class="u-fs-sm u-muted u-block u-mb-6">Sélectionnez votre réseau :</label>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                     <button type="button" class="mm-btn active" data-method="Wave" style="padding:10px 8px; border:2px solid var(--accent-color); border-radius:10px; background:rgba(0,210,196,0.15); color:var(--text-primary); font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
                         <img src="assets/wave_logo.png" alt="Wave" style="height:22px; border-radius:50%; object-fit:contain;">
@@ -148,13 +148,13 @@ export async function renderParentDashboard(container) {
                 </div>
             </div>
 
-            <div style="margin-bottom:14px;">
-                <label style="font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px;">Numéro de Téléphone (Senegal)</label>
+            <div class="u-mb-14">
+                <label class="u-fs-sm u-muted u-block u-mb-6">Numéro de Téléphone (Senegal)</label>
                 <input type="tel" id="pay-phone-input" value="771234567" placeholder="Ex: 77 123 45 67" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-size:14px; font-weight:600;">
             </div>
 
             <div style="margin-bottom:18px;">
-                <label style="font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px;">Montant à régler (FCFA)</label>
+                <label class="u-fs-sm u-muted u-block u-mb-6">Montant à régler (FCFA)</label>
                 <input type="number" id="pay-amount-input" value="${Math.max(s.payment.overdue_amount, s.payment.next_due ? s.payment.next_due.amount : 0) || ''}" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--accent-color); font-size:18px; font-weight:bold;">
             </div>
 
@@ -289,7 +289,7 @@ export async function renderParentDashboard(container) {
 }
 
 export async function renderParentPayment(container, onPaymentSuccess) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
 
@@ -297,9 +297,9 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     const acc = s.payment;
     const receiptsHtml = acc.transactions.filter(t => t.receipt_number).length === 0 ? '' : `
         <div style="margin-top:18px; text-align:left;">
-            <div style="font-size:13px; font-weight:700; margin-bottom:8px;"><i class="fa-solid fa-receipt"></i> Mes reçus</div>
+            <div class="u-fs-md u-fw-bold u-mb-8"><i class="fa-solid fa-receipt"></i> Mes reçus</div>
             ${acc.transactions.filter(t => t.receipt_number).map(t => `
-                <button class="table-action-btn receipt-pdf-btn" data-id="${t.id}" data-receipt="${t.receipt_number}" style="display:flex; justify-content:space-between; width:100%; margin-bottom:6px;">
+                <button class="u-flex u-justify-between u-w-full u-mb-6 table-action-btn receipt-pdf-btn" data-id="${t.id}" data-receipt="${t.receipt_number}">
                     <span>${t.receipt_number} · ${t.date || ''}</span><span>${fcfa(t.amount)} <i class="fa-solid fa-file-pdf"></i></span>
                 </button>`).join('')}
         </div>`;
@@ -319,8 +319,8 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             </div>
             <div class="profile-section-card" style="max-width:600px; margin: 0 auto; text-align:center; padding:32px;">
                 <div style="font-size:50px; color:var(--success-color); margin-bottom:12px;">✓</div>
-                <h2 style="font-size:22px; font-weight:800; margin-bottom:8px; color:var(--success-color);">Scolarité de l'année réglée</h2>
-                <p style="font-size:14px; color:var(--text-secondary);">Total payé : ${fcfa(acc.paid)}</p>
+                <h2 class="u-fs-3xl u-fw-heavy u-mb-8 u-success">Scolarité de l'année réglée</h2>
+                <p class="u-fs-base u-muted">Total payé : ${fcfa(acc.paid)}</p>
                 ${receiptsHtml}
                 <button id="parent-receipt-done-btn" class="table-action-btn" style="margin-top:16px; background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color);">
                     Retour au Tableau de Bord
@@ -336,7 +336,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     const trancheAmount = Math.max(acc.overdue_amount, acc.next_due ? acc.next_due.amount : 0) || acc.balance;
     const row = (label, value, style = '') => `
         <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px; ${style}">
-            <span style="color:var(--text-secondary);">${label}</span><strong>${value}</strong>
+            <span class="u-muted">${label}</span><strong>${value}</strong>
         </div>`;
     const invoiceHtml = `
         ${row('Scolarité ' + acc.school_year + ' :', fcfa(acc.total_due))}
@@ -345,8 +345,8 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         ${row('Reste à payer sur l\'année :', fcfa(acc.balance))}
         ${acc.overdue_amount ? row('Dont en retard :', fcfa(acc.overdue_amount), 'color:var(--danger-color);') : ''}
         <details style="margin:10px 0; font-size:13px;">
-            <summary style="cursor:pointer; color:var(--accent-color);">Voir l'échéancier</summary>
-            <table class="data-table" style="margin-top:8px;">
+            <summary class="u-pointer u-accent">Voir l'échéancier</summary>
+            <table class="u-mt-8 data-table">
                 <thead><tr><th>Échéance</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead>
                 <tbody>${acc.schedule.map(i => `
                     <tr>
@@ -360,9 +360,9 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             </table>
         </details>
         <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0;">
-        <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:800;">
-            <span style="color:var(--accent-color);">À payer maintenant :</span>
-            <span style="color:var(--accent-color);">${fcfa(trancheAmount)}</span>
+        <div class="u-flex u-justify-between u-fs-xl u-fw-heavy">
+            <span class="u-accent">À payer maintenant :</span>
+            <span class="u-accent">${fcfa(trancheAmount)}</span>
         </div>
         ${receiptsHtml}`;
     const appHeaderTitle = `${acc.overdue_amount ? 'Retard' : (acc.next_due ? acc.next_due.label : 'Scolarité')} - ${s.name}`;
@@ -378,13 +378,13 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         <div class="parent-dashboard-grid">
             <!-- Left: Bill Details & Method Selector -->
             <div class="mobile-money-card">
-                <h3 style="font-size:16px; font-weight:700; margin-bottom:12px;">Facture courante</h3>
+                <h3 class="u-fs-lg u-fw-bold u-mb-12">Facture courante</h3>
                 <div style="background-color:var(--bg-primary); border:1px solid var(--border-color); padding:16px; border-radius:12px; margin-bottom:24px;">
                     ${invoiceHtml}
                 </div>
 
-                <h3 style="font-size:15px; font-weight:700; margin-bottom:8px;">Choisissez votre Moyen de Paiement</h3>
-                <p style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;">Intégration directe Wave & Orange Money sans intermédiaire bancaire</p>
+                <h3 class="u-fs-base-plus u-fw-bold u-mb-8">Choisissez votre Moyen de Paiement</h3>
+                <p class="u-fs-sm u-muted u-mb-16">Intégration directe Wave & Orange Money sans intermédiaire bancaire</p>
 
                 <div class="payment-options-grid">
                     <div class="payment-brand-btn wave active" id="pay-select-wave">
@@ -411,21 +411,21 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                         <div id="phone-app-input-stage" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                             <div>
                                 <div class="phone-logo" id="phone-app-logo">🐧</div>
-                                <h3 id="phone-app-title" style="font-size:16px; font-weight:800; text-align:center; margin-bottom:20px;">Paiement Sécurisé Wave</h3>
+                                <h3 id="phone-app-title" class="u-fs-lg u-fw-heavy u-text-center u-mb-20">Paiement Sécurisé Wave</h3>
 
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">ÉTABLISSEMENT BÉNÉFICIAIRE</label>
-                                    <div style="font-size:13px; font-weight:bold; margin-bottom:12px;">Mon Établissement</div>
+                                    <div class="u-fs-md u-fw-bold u-mb-12">Mon Établissement</div>
                                 </div>
 
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">SCOLARITÉ DE</label>
-                                    <div style="font-size:13px; font-weight:bold; margin-bottom:12px;">${appHeaderTitle}</div>
+                                    <div class="u-fs-md u-fw-bold u-mb-12">${appHeaderTitle}</div>
                                 </div>
 
                                 <div class="phone-input-group">
                                     <label class="phone-input-lbl">MONTANT DE TRANSACTION</label>
-                                    <div style="font-size:18px; font-weight:800; margin-bottom:16px;" id="phone-app-amount-text">${trancheAmount.toLocaleString()} FCFA</div>
+                                    <div class="u-fs-xl u-fw-heavy u-mb-16" id="phone-app-amount-text">${trancheAmount.toLocaleString()} FCFA</div>
                                 </div>
 
                                 <div class="phone-input-group">
@@ -440,14 +440,14 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                         <!-- Transaction Loading Stage -->
                         <div id="phone-app-loading-stage" style="display:none; height:100%;" class="phone-status-overlay">
                             <div class="loader" style="border-top-color:white; width:40px; height:40px;"></div>
-                            <h4 style="font-weight:700; margin-top:16px;">Traitement Wave...</h4>
+                            <h4 class="u-fw-bold u-mt-16">Traitement Wave...</h4>
                             <p style="font-size:11px; opacity:0.8; margin-top:8px;">Veuillez confirmer la transaction sur votre téléphone principal.</p>
                         </div>
 
                         <!-- Transaction Success Stage -->
                         <div id="phone-app-success-stage" style="display:none; height:100%;" class="phone-status-overlay">
                             <div class="phone-status-icon">🎉</div>
-                            <h3 style="font-weight:800; font-size:18px; margin-bottom:8px;">Transaction Réussie !</h3>
+                            <h3 class="u-fw-heavy u-fs-xl u-mb-8">Transaction Réussie !</h3>
                             <p style="font-size:11px; opacity:0.8; line-height:1.4; margin-bottom:20px;" id="success-receipt-p">
                                 Scolarité payée.<br>Reçu généré dans votre dossier parent.
                             </p>
@@ -544,7 +544,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
 }
 
 export async function renderParentNotifications(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
     const [notifications, smsPref] = await Promise.all([
@@ -557,7 +557,7 @@ export async function renderParentNotifications(container) {
             <div>
                 <h1 class="view-title">Messages de l'établissement</h1>
                 <div class="view-subtitle">Messages pour le <strong>${s.parent.phone}</strong> (${s.parent.name}). Les plus importants (absences, paiements, bulletins, alertes) peuvent aussi être envoyés par SMS.</div>
-                <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:13px; cursor:pointer;">
+                <label class="u-flex u-gap-8 u-items-center u-mt-10 u-fs-md u-pointer">
                     <input type="checkbox" id="sms-consent" ${smsPref.sms_opt_out ? '' : 'checked'}>
                     Recevoir aussi ces messages par SMS
                 </label>
@@ -569,10 +569,10 @@ export async function renderParentNotifications(container) {
 
         <div class="sms-inbox-container">
             ${notifications.length === 0 ? `
-                <div style="text-align:center; padding:40px; color:var(--text-secondary);">
+                <div class="u-text-center u-p-40 u-muted">
                     <div style="font-size:40px; margin-bottom:16px;">📬</div>
                     <strong>Aucun SMS reçu</strong>
-                    <p style="font-size:12px; color:var(--text-muted); margin-top:8px;">
+                    <p class="u-fs-sm u-faint u-mt-8">
                         Les alertes de notes, d'absences prises par l'enseignant, ou de paiement Wave s'afficheront ici en temps réel.
                     </p>
                 </div>

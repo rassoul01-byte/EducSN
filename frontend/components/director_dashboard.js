@@ -6,7 +6,7 @@ let attendanceChart = null;
 let paymentChart = null;
 
 export async function renderDirectorDashboard(container, onViewProfile) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const summary = await fetchSummary();
     const risks = await fetchDropoutRisk();
@@ -19,7 +19,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
     const topRisks = risks.slice(0, 3);
 
     container.innerHTML = `
-        <div class="view-title-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div class="u-flex u-justify-between u-items-center u-wrap u-gap-12 view-title-container">
             <div>
                 <h1 class="view-title">Tableau de Bord Directeur</h1>
                 <div class="view-subtitle">Aperçu analytique de l'établissement en temps réel</div>
@@ -62,14 +62,14 @@ export async function renderDirectorDashboard(container, onViewProfile) {
 
         <!-- Financial Card & Total Collected -->
         <div class="summary-card" style="margin-bottom:32px; background: var(--card-bg); border: 1.5px solid var(--border-color);">
-            <div class="card-title" style="color:var(--accent-color)">Fonds Scolaires Récoltés</div>
-            <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
+            <div class="u-accent card-title">Fonds Scolaires Récoltés</div>
+            <div class="u-flex u-justify-between u-items-end u-wrap u-gap-16">
                 <div>
                     <div class="card-value" style="font-size:38px; color:var(--accent-color)">${summary.total_collected.toLocaleString()} FCFA</div>
-                    <div style="font-size:12px; color:var(--text-secondary); margin-top:6px;">Dû pour l'année (grilles de frais) : ${summary.total_expected.toLocaleString()} FCFA · En retard : ${summary.total_overdue.toLocaleString()} FCFA (${summary.students_overdue} élève(s))</div>
+                    <div class="u-fs-sm u-muted u-mt-6">Dû pour l'année (grilles de frais) : ${summary.total_expected.toLocaleString()} FCFA · En retard : ${summary.total_overdue.toLocaleString()} FCFA (${summary.students_overdue} élève(s))</div>
                 </div>
                 <div style="background:rgba(255,255,255,0.05); padding:8px 16px; border-radius:12px; border:1px solid var(--border-color);">
-                    <span style="font-size:12px; color:var(--text-secondary);">Reste à recouvrer :</span>
+                    <span class="u-fs-sm u-muted">Reste à recouvrer :</span>
                     <strong style="color:var(--danger-color); font-size:15px; margin-left:6px;">${(summary.total_expected - summary.total_collected).toLocaleString()} FCFA</strong>
                 </div>
             </div>
@@ -100,14 +100,14 @@ export async function renderDirectorDashboard(container, onViewProfile) {
         <div class="risk-panel-card">
             <div class="risk-panel-header">
                 <span class="risk-panel-badge">Indicateur</span>
-                <h3 class="chart-title" style="margin: 0;">Élèves à risque de décrochage</h3>
+                <h3 class="u-m-0 chart-title">Élèves à risque de décrochage</h3>
             </div>
 
-            <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px; line-height:1.4;">
+            <p class="u-fs-md u-muted u-mb-16 u-lh-snug">
                 Score sur 100 calculé à partir des absences non justifiées, de la moyenne, des frais échus impayés et des antécédents disciplinaires. C'est un signal pour engager le dialogue avec la famille, pas un diagnostic.
             </p>
 
-            <div style="overflow-x: auto;">
+            <div class="u-scroll-x">
                 <table class="risk-table">
                     <thead>
                         <tr>
@@ -117,7 +117,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                             <th>Absences</th>
                             <th>Niveau de Risque</th>
                             <th>Raisons</th>
-                            <th style="text-align:right;">Actions</th>
+                            <th class="u-text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -126,11 +126,11 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                             return `
                             <tr>
                                 <td>
-                                    <strong style="cursor:pointer; color:var(--accent-color);" class="student-profile-link" data-id="${r.student_id}">${r.name}</strong>
+                                    <strong class="u-pointer u-accent student-profile-link" data-id="${r.student_id}">${r.name}</strong>
                                 </td>
                                 <td>${r.class_name}</td>
                                 <td><strong>${r.average !== null ? r.average + "/20" : "N/A"}</strong></td>
-                                <td><span style="color:var(--danger-color); font-weight:600;">${r.absences} cours</span></td>
+                                <td><span class="u-danger u-fw-semibold">${r.absences} cours</span></td>
                                 <td>
                                     <div class="risk-meter-container">
                                         <div class="risk-bar-bg">
@@ -142,7 +142,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                                 <td style="font-size:12px; color:var(--text-secondary); max-width:240px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;" title="${r.factors}">
                                     ${r.factors}
                                 </td>
-                                <td style="text-align:right;">
+                                <td class="u-text-right">
                                     <button class="send-alert-btn alert-trigger-btn" data-id="${r.student_id}" data-name="${r.name}">
                                         ⚡ Alerter Parent
                                     </button>
@@ -155,15 +155,15 @@ export async function renderDirectorDashboard(container, onViewProfile) {
         </div>
 
         <!-- CCTF v2: Pending Justifications validation section -->
-        <div class="chart-card" style="margin-bottom: 32px;">
+        <div class="u-mb-32 chart-card">
             <div class="chart-header">
                 <h3 class="chart-title">📨 Justifications d'Absence en Attente</h3>
                 <span class="badge-alert-count" style="display:${justifications.length > 0 ? 'inline-block' : 'none'}; position:static;">${justifications.length}</span>
             </div>
-            <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px; line-height:1.4;">
+            <p class="u-fs-md u-muted u-mb-16 u-lh-snug">
                 Absences signalées par les enseignants pour lesquelles les parents ont déposé un motif de justification. Les approuver changera l'état de l'absence en "Justifiée" et diminuera le score de risque de décrochage.
             </p>
-            <div style="overflow-x: auto;">
+            <div class="u-scroll-x">
                 <table class="risk-table">
                     <thead>
                         <tr>
@@ -171,19 +171,19 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                             <th>Classe</th>
                             <th>Date Absence</th>
                             <th>Motif Justificatif</th>
-                            <th style="text-align:right;">Décision</th>
+                            <th class="u-text-right">Décision</th>
                         </tr>
                     </thead>
                     <tbody>
                         ${justifications.length === 0 ? `
-                            <tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucun justificatif en attente de traitement.</td></tr>
+                            <tr><td colspan="5" class="empty-cell">Aucun justificatif en attente de traitement.</td></tr>
                         ` : justifications.map(j => `
                             <tr id="justif-row-${j.attendance_id}">
                                 <td><strong>${j.student_name}</strong></td>
                                 <td>${j.class_name}</td>
                                 <td><code>${j.date}</code></td>
-                                <td style="font-size:13px; color:var(--text-secondary);">${j.text || 'Aucun motif fourni'}</td>
-                                <td style="text-align:right; white-space:nowrap; display:flex; gap:8px; justify-content:flex-end;">
+                                <td class="u-fs-md u-muted">${j.text || 'Aucun motif fourni'}</td>
+                                <td class="u-text-right u-nowrap u-flex u-gap-8 u-justify-end">
                                     <button class="table-action-btn justif-approve-btn" data-id="${j.attendance_id}" style="background-color:rgba(0, 230, 118, 0.15); color:var(--success-color); border-color:var(--success-color)">Approuver</button>
                                     <button class="table-action-btn justif-reject-btn" data-id="${j.attendance_id}" style="background-color:rgba(255, 61, 0, 0.15); color:var(--danger-color); border-color:var(--danger-color)">Rejeter</button>
                                 </td>
@@ -361,7 +361,7 @@ function initCharts(summary) {
 }
 
 export async function renderStudentsList(container, onViewProfile) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const classes = await fetchClasses();
     const students = await fetchStudents();
@@ -375,19 +375,19 @@ export async function renderStudentsList(container, onViewProfile) {
         </div>
 
         <!-- Classes Overview Cards Grid -->
-        <h3 style="margin-bottom:16px; font-size:16px; font-weight:700;">Synthèse des Classes</h3>
+        <h3 class="u-mb-16 u-fs-lg u-fw-bold">Synthèse des Classes</h3>
         <div class="summary-cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom:32px;">
             ${classes.map(c => `
-                <div class="summary-card" style="padding:16px;">
-                    <div style="font-size:18px; font-weight:800; color:var(--text-primary);">${c.name}</div>
-                    <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">${c.room}</div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
+                <div class="u-p-16 summary-card">
+                    <div class="u-fs-xl u-fw-heavy u-text">${c.name}</div>
+                    <div class="u-fs-xs u-muted u-mt-2">${c.room}</div>
+                    <div class="u-flex u-justify-between u-items-center u-mt-16">
                         <div>
-                            <div style="font-size:14px; font-weight:700; color:var(--accent-color);">${c.headcount}</div>
+                            <div class="u-fs-base u-fw-bold u-accent">${c.headcount}</div>
                             <div style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Élèves</div>
                         </div>
                         <div>
-                            <div style="font-size:14px; font-weight:700; color:var(--success-color);">${c.average}/20</div>
+                            <div class="u-fs-base u-fw-bold u-success">${c.average}/20</div>
                             <div style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Moyenne</div>
                         </div>
                         <div>
@@ -424,7 +424,7 @@ export async function renderStudentsList(container, onViewProfile) {
                         <th>Présence</th>
                         <th>Scolarité</th>
                         <th>Risque</th>
-                        <th style="text-align:right;">Action</th>
+                        <th class="u-text-right">Action</th>
                     </tr>
                 </thead>
                 <tbody id="students-table-body">
@@ -485,12 +485,12 @@ function filterStudents(students, query, classId, onViewProfile) {
                 <td><code style="font-family:monospace; color:var(--text-secondary);">${s.student_number}</code></td>
                 <td>${s.class_name}</td>
                 <td><strong>${s.average !== null ? s.average + "/20" : "N/A"}</strong></td>
-                <td>${s.attendance_rate}% <span style="font-size:11px; color:var(--text-muted);">(${s.absences} abs)</span></td>
+                <td>${s.attendance_rate}% <span class="u-fs-xs u-faint">(${s.absences} abs)</span></td>
                 <td><span class="status-badge ${payClass}">${s.payment_status}</span></td>
                 <td>
                     <span style="color: ${riskColor}; font-weight:700;">${s.risk_score}/100</span>
                 </td>
-                <td style="text-align:right; display:flex; gap:6px; justify-content:flex-end;">
+                <td class="u-text-right u-flex u-gap-6 u-justify-end">
                     <button class="table-action-btn view-profile-btn" data-id="${s.id}">
                         📂 Profil
                     </button>
@@ -525,14 +525,14 @@ function filterStudents(students, query, classId, onViewProfile) {
 }
 
 export async function renderStudentProfile(container, studentId, onBack) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const s = await fetchStudentDetail(studentId);
 
     container.innerHTML = `
-        <div class="view-title-container" style="margin-bottom: 20px;">
+        <div class="u-mb-20 view-title-container">
             <div>
-                <button id="profile-back-btn" class="table-action-btn" style="margin-bottom:12px;">← Retour à la liste</button>
+                <button id="profile-back-btn" class="u-mb-12 table-action-btn">← Retour à la liste</button>
                 <h1 class="view-title">Dossier de l'Élève</h1>
             </div>
         </div>
@@ -582,49 +582,49 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border-color);">
                     <div style="font-size:13px; font-weight:800; color:var(--text-primary); margin-bottom:12px; letter-spacing:0.5px;">📈 INDICATEUR DE RISQUE DE DÉCROCHAGE</div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:12px;">
-                        <span style="color:var(--text-secondary);">Score :</span>
+                    <div class="u-flex u-justify-between u-items-center u-mb-6 u-fs-sm">
+                        <span class="u-muted">Score :</span>
                         <strong style="color:${s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)'}; font-size:14px;">${s.risk_score}/100</strong>
                     </div>
 
                     <!-- Breakdown bars -->
-                    <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+                    <div class="u-flex u-col u-gap-8 u-mt-12">
                         <div>
-                            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
+                            <div class="meta-row u-mb-2">
                                 <span>Assiduité (40 %)</span>
                                 <span>${s.risk_breakdown.assiduite} / 40 pts</span>
                             </div>
-                            <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
+                            <div class="progress-track">
                                 <div style="height:100%; width:${(s.risk_breakdown.assiduite / 40) * 100}%; background-color:var(--accent-color);"></div>
                             </div>
                         </div>
 
                         <div>
-                            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
+                            <div class="meta-row u-mb-2">
                                 <span>Résultats (35 %)</span>
                                 <span>${s.risk_breakdown.performance} / 35 pts</span>
                             </div>
-                            <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
+                            <div class="progress-track">
                                 <div style="height:100%; width:${(s.risk_breakdown.performance / 35) * 100}%; background-color:#ffb300;"></div>
                             </div>
                         </div>
 
                         <div>
-                            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
+                            <div class="meta-row u-mb-2">
                                 <span>Scolarité (15 %)</span>
                                 <span>${s.risk_breakdown.financier} / 15 pts</span>
                             </div>
-                            <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
+                            <div class="progress-track">
                                 <div style="height:100%; width:${(s.risk_breakdown.financier / 15) * 100}%; background-color:#f44336;"></div>
                             </div>
                         </div>
 
                         <div>
-                            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
+                            <div class="meta-row u-mb-2">
                                 <span>Discipline (10 %)</span>
                                 <span>${s.risk_breakdown.historique} / 10 pts</span>
                             </div>
-                            <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
+                            <div class="progress-track">
                                 <div style="height:100%; width:${(s.risk_breakdown.historique / 10) * 100}%; background-color:#00e676;"></div>
                             </div>
                         </div>
@@ -643,7 +643,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         </button>
                     </div>
 
-                    <div style="overflow-x: auto;">
+                    <div class="u-scroll-x">
                         <table class="data-table">
                             <thead>
                                 <tr>
@@ -656,13 +656,13 @@ export async function renderStudentProfile(container, studentId, onBack) {
                             </thead>
                             <tbody>
                                 ${s.grades.filter(g => g.term === s.report.term).length === 0 ? `
-                                    <tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucune note enregistrée</td></tr>
+                                    <tr><td colspan="5" class="empty-cell">Aucune note enregistrée</td></tr>
                                 ` : s.grades.filter(g => g.term === s.report.term).map(g => `
                                     <tr>
                                         <td><strong>${g.subject}</strong></td>
-                                        <td><span style="font-size:15px; font-weight:700; color:var(--accent-color);">${g.score}/20</span></td>
+                                        <td><span class="u-fs-base-plus u-fw-bold u-accent">${g.score}/20</span></td>
                                         <td>${g.coefficient}</td>
-                                        <td style="font-size:12px; color:var(--text-secondary);">${g.date}</td>
+                                        <td class="u-fs-sm u-muted">${g.date}</td>
                                         <td style="font-size:13px; font-style:italic; color:var(--text-secondary);">${g.comment || '-'}</td>
                                     </tr>
                                 `).join('')}
@@ -674,7 +674,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 <!-- Attendance History Card -->
                 <div class="profile-section-card">
                     <div class="section-card-title">Historique des Absences (${s.absences_count} signalées)</div>
-                    <div style="overflow-x: auto;">
+                    <div class="u-scroll-x">
                         <table class="data-table">
                             <thead>
                                 <tr>
@@ -685,13 +685,13 @@ export async function renderStudentProfile(container, studentId, onBack) {
                             </thead>
                             <tbody>
                                 ${s.attendances.filter(a => a.status === 'Absent').length === 0 ? `
-                                    <tr><td colspan="3" style="text-align:center; padding:20px; color:var(--success-color);">Aucune absence enregistrée. Félicitations !</td></tr>
+                                    <tr><td colspan="3" class="u-text-center u-p-20 u-success">Aucune absence enregistrée. Félicitations !</td></tr>
                                 ` : s.attendances.filter(a => a.status === 'Absent').map(a => `
                                     <tr>
                                         <td><strong>${a.date}</strong></td>
                                         <td><span class="status-badge unpaid">Absent</span></td>
                                         <td style="font-size:13px; color:var(--text-secondary); font-style:italic;">
-                                            ${a.reason || '<span style="color:var(--danger-color)">Non justifié</span>'}
+                                            ${a.reason || '<span class="u-danger">Non justifié</span>'}
                                         </td>
                                     </tr>
                                 `).join('')}
@@ -722,7 +722,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         <div class="bulletin-header-right">
                             <div class="school-logo-box">
                                 <i class="fa-solid fa-graduation-cap" style="font-size:28px; color:var(--accent-color);"></i>
-                                <div style="font-weight:800; font-size:11px; margin-top:2px;">ÉTABLISSEMENT</div>
+                                <div class="u-fw-heavy u-fs-xs u-mt-2">ÉTABLISSEMENT</div>
                             </div>
                         </div>
                     </div>
@@ -746,24 +746,24 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         <table class="bulletin-table senegal-format">
                             <thead>
                                 <tr>
-                                    <th style="text-align:left;">DISCIPLINES</th>
+                                    <th class="u-text-left">DISCIPLINES</th>
                                     <th style="text-align:center; width:50px;">COEF</th>
                                     <th style="text-align:center; width:60px;">NOTES</th>
                                     <th style="text-align:center; width:75px;">MOYENNE</th>
                                     <th style="text-align:center; width:70px;">POINTS</th>
-                                    <th style="text-align:left;">APPRÉCIATION</th>
+                                    <th class="u-text-left">APPRÉCIATION</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 ${s.report.subjects.length === 0 ? `
-                                    <tr><td colspan="6" style="text-align:center;">Aucune note pour cette période</td></tr>
+                                    <tr><td colspan="6" class="u-text-center">Aucune note pour cette période</td></tr>
                                 ` : s.report.subjects.map(line => `
                                     <tr>
                                         <td><strong>${line.subject.toUpperCase()}</strong></td>
-                                        <td style="text-align:center;">${line.coefficient}</td>
-                                        <td style="text-align:center;">${line.marks_count}</td>
-                                        <td style="text-align:center; font-weight:bold;">${line.average.toFixed(2)}</td>
-                                        <td style="text-align:center;">${line.points.toFixed(2)}</td>
+                                        <td class="u-text-center">${line.coefficient}</td>
+                                        <td class="u-text-center">${line.marks_count}</td>
+                                        <td class="u-text-center u-fw-bold">${line.average.toFixed(2)}</td>
+                                        <td class="u-text-center">${line.points.toFixed(2)}</td>
                                         <td style="font-size:11px; font-style:italic;">${line.mention}</td>
                                     </tr>
                                 `).join('')}
@@ -776,23 +776,23 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         <table class="bulletin-summary-table">
                             <tr>
                                 <td><strong>TOTAL DES POINTS :</strong></td>
-                                <td style="text-align:right;"><strong>${s.report.total_points.toFixed(2)} / ${s.report.total_coefficients * 20}</strong></td>
+                                <td class="u-text-right"><strong>${s.report.total_points.toFixed(2)} / ${s.report.total_coefficients * 20}</strong></td>
                             </tr>
                             <tr>
                                 <td><strong>MOYENNE GÉNÉRALE :</strong></td>
-                                <td style="text-align:right;"><strong class="highlight-score">${s.report.average !== null ? s.report.average.toFixed(2) : 'N/A'} / 20</strong></td>
+                                <td class="u-text-right"><strong class="highlight-score">${s.report.average !== null ? s.report.average.toFixed(2) : 'N/A'} / 20</strong></td>
                             </tr>
                             <tr>
                                 <td><strong>RANG :</strong></td>
-                                <td style="text-align:right;"><strong>${s.report.rank_label ? `${s.report.rank_label} / ${s.report.ranked_students} élève(s) classé(s)` : 'Non classé'}</strong></td>
+                                <td class="u-text-right"><strong>${s.report.rank_label ? `${s.report.rank_label} / ${s.report.ranked_students} élève(s) classé(s)` : 'Non classé'}</strong></td>
                             </tr>
                             <tr>
                                 <td><strong>MOYENNE DE LA CLASSE :</strong></td>
-                                <td style="text-align:right;"><strong>${s.report.class_average !== null ? `${s.report.class_average.toFixed(2)} (min ${s.report.class_min.toFixed(2)} · max ${s.report.class_max.toFixed(2)})` : 'N/A'}</strong></td>
+                                <td class="u-text-right"><strong>${s.report.class_average !== null ? `${s.report.class_average.toFixed(2)} (min ${s.report.class_min.toFixed(2)} · max ${s.report.class_max.toFixed(2)})` : 'N/A'}</strong></td>
                             </tr>
                             <tr>
                                 <td><strong>DÉCISION DU CONSEIL :</strong></td>
-                                <td style="text-align:right;"><strong>${s.report.decision || '—'}</strong></td>
+                                <td class="u-text-right"><strong>${s.report.decision || '—'}</strong></td>
                             </tr>
                         </table>
                     </div>
@@ -848,7 +848,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
 }
 
 export async function renderRiskAlerts(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 
     const [risks, method] = await Promise.all([fetchDropoutRisk(), fetchRiskMethod()]);
 
@@ -860,16 +860,16 @@ export async function renderRiskAlerts(container) {
             </div>
         </div>
 
-        <div class="risk-panel-card" style="margin-bottom: 24px;">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
-                <strong style="color:var(--text-primary);">${risks.length} élève(s) à suivre, dont ${risks.filter(r => r.risk_score >= method.high_threshold).length} à risque élevé (≥ ${method.high_threshold}/100)</strong>
+        <div class="u-mb-24 risk-panel-card">
+            <div class="u-flex u-items-center u-gap-12 u-mb-12 u-wrap">
+                <strong class="u-text">${risks.length} élève(s) à suivre, dont ${risks.filter(r => r.risk_score >= method.high_threshold).length} à risque élevé (≥ ${method.high_threshold}/100)</strong>
             </div>
             <details>
-                <summary style="cursor:pointer; font-size:13px; font-weight:600;">Comment le score est calculé</summary>
+                <summary class="u-pointer u-fs-md u-fw-semibold">Comment le score est calculé</summary>
                 <p style="font-size:13px; color:var(--text-secondary); line-height:1.5; margin:8px 0;">
                     Chaque critère est noté de 0 à 100 puis pondéré ; le total est sur 100. Ce n'est pas de l'intelligence artificielle : une règle fixe, appliquée à tous les élèves, à partir des données saisies dans EducSN.
                 </p>
-                <table class="data-table" style="font-size:13px;">
+                <table class="u-fs-md data-table">
                     <thead><tr><th>Critère</th><th>Poids</th><th>Ce qui est mesuré</th></tr></thead>
                     <tbody>${method.criteria.map(c => `<tr><td><strong>${c.label}</strong></td><td>${c.weight} %</td><td>${c.rule}</td></tr>`).join('')}</tbody>
                 </table>
@@ -887,7 +887,7 @@ export async function renderRiskAlerts(container) {
                         <th>Assiduité</th>
                         <th>Score Risque</th>
                         <th>Raisons</th>
-                        <th style="text-align:right;">Actions Directes</th>
+                        <th class="u-text-right">Actions Directes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -899,12 +899,12 @@ export async function renderRiskAlerts(container) {
                             <tr>
                                 <td><strong>${r.name}</strong></td>
                                 <td>${r.class_name}</td>
-                                <td><strong style="color:var(--danger-color);">${r.average !== null ? r.average + "/20" : "N/A"}</strong></td>
+                                <td><strong class="u-danger">${r.average !== null ? r.average + "/20" : "N/A"}</strong></td>
                                 <td>
                                     <span style="font-weight:600; color:${r.attendance_rate < 90 ? 'var(--danger-color)' : 'var(--text-primary)'}">
                                         ${r.attendance_rate}%
                                     </span>
-                                    <span style="font-size:11px; color:var(--text-muted);"> (${r.absences} abs)</span>
+                                    <span class="u-fs-xs u-faint"> (${r.absences} abs)</span>
                                 </td>
                                 <td>
                                     <div class="risk-meter-container">
@@ -914,8 +914,8 @@ export async function renderRiskAlerts(container) {
                                         <span class="risk-percentage" style="color: ${barColor}; font-weight:bold;">${r.risk_score}/100</span>
                                     </div>
                                 </td>
-                                <td style="font-size:12px; color:var(--text-secondary);">${r.factors}</td>
-                                <td style="text-align:right;">
+                                <td class="u-fs-sm u-muted">${r.factors}</td>
+                                <td class="u-text-right">
                                     <button class="send-alert-btn alert-action-btn" data-id="${r.student_id}" data-name="${r.name}">
                                         ⚡ Alerter Parent
                                     </button>

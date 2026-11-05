@@ -29,8 +29,8 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
         return `
             <div class="plan-card ${active ? 'active' : ''}" data-plan="${p.code}" role="button" tabindex="0" aria-pressed="${active}" style="border: 2px solid ${active ? 'var(--accent-color)' : 'var(--border-color)'}; background-color: var(--bg-primary); border-radius:14px; padding:16px; cursor:pointer; position:relative;">
                 ${p.recommended ? '<div style="position:absolute; top:-10px; right:10px; background-color:var(--accent-color); color:white; font-size:9px; font-weight:700; padding:2px 8px; border-radius:10px;">RECOMMANDÉ</div>' : ''}
-                <div style="font-size:13px; font-weight:700; color:var(--accent-color); text-transform:uppercase;">${p.name}</div>
-                <div style="font-size:20px; font-weight:800; color:var(--text-primary); margin:6px 0;">${Number(p.monthly_price).toLocaleString('fr-FR')} FCFA <span style="font-size:11px; font-weight:400;">/mois</span></div>
+                <div class="u-fs-md u-fw-bold u-accent u-uppercase">${p.name}</div>
+                <div style="font-size:20px; font-weight:800; color:var(--text-primary); margin:6px 0;">${Number(p.monthly_price).toLocaleString('fr-FR')} FCFA <span class="u-fs-xs u-fw-normal">/mois</span></div>
                 <ul style="font-size:11px; color:var(--text-secondary); padding-left:14px; line-height:1.6;">${p.features.map(x => `<li>${x}</li>`).join('')}</ul>
             </div>`;
     }
@@ -41,7 +41,7 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
         container.innerHTML = `
             <div style="max-width:840px; margin: 20px auto; background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; padding: 36px; box-shadow: var(--shadow-sm);">
                 <!-- Wizard Stepper Header -->
-                <div style="text-align:center; margin-bottom: 32px;">
+                <div class="u-text-center u-mb-32">
                     <div style="display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; background-color:rgba(0,180,216,0.1); border-radius:50%; color:var(--accent-color); font-size:28px; margin-bottom:12px;">
                         <i class="fa-solid fa-school-flag"></i>
                     </div>
@@ -55,17 +55,17 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                 <div style="display:flex; justify-content:center; align-items:center; gap:12px; margin-bottom: 36px; flex-wrap:wrap;">
                     <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 1 ? '1' : '0.4'};">
                         <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 1 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">1</div>
-                        <span style="font-size:12px; font-weight:600; color:var(--text-primary);">Établissement</span>
+                        <span class="u-fs-sm u-fw-semibold u-text">Établissement</span>
                     </div>
                     <div style="width:24px; height:2px; background-color:var(--border-color);"></div>
                     <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 2 ? '1' : '0.4'};">
                         <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 2 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">2</div>
-                        <span style="font-size:12px; font-weight:600; color:var(--text-primary);">Directeur</span>
+                        <span class="u-fs-sm u-fw-semibold u-text">Directeur</span>
                     </div>
                     <div style="width:24px; height:2px; background-color:var(--border-color);"></div>
                     <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 3 ? '1' : '0.4'};">
                         <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 3 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">3</div>
-                        <span style="font-size:12px; font-weight:600; color:var(--text-primary);">Forfait</span>
+                        <span class="u-fs-sm u-fw-semibold u-text">Forfait</span>
                     </div>
                 </div>
 
@@ -73,60 +73,60 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                 <form id="onboarding-form">
                     ${currentStep === 1 ? `
                         <!-- Step 1: School Info -->
-                        <div style="display:flex; flex-direction:column; gap:16px;">
-                            <h3 style="font-size:16px; font-weight:600; color:var(--accent-color); margin-bottom:4px;"><i class="fa-solid fa-building-columns"></i> Informations sur l'Établissement</h3>
+                        <div class="u-flex u-col u-gap-16">
+                            <h3 class="u-fs-lg u-fw-semibold u-accent u-mb-4"><i class="fa-solid fa-building-columns"></i> Informations sur l'Établissement</h3>
                             
                             <div>
-                                <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">NOM DE L'ÉCOLE *</label>
-                                <input type="text" id="reg-school-name" class="phone-text-field" value="${formData.school_name}" placeholder="Ex: Groupe Scolaire Excellence Dakar" required style="width:100%;">
+                                <label class="form-label u-mb-6">NOM DE L'ÉCOLE *</label>
+                                <input type="text" id="reg-school-name" class="u-w-full phone-text-field" value="${formData.school_name}" placeholder="Ex: Groupe Scolaire Excellence Dakar" required>
                             </div>
 
                             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
                                 <div>
-                                    <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">TÉLÉPHONE FIXE / CONTACT *</label>
-                                    <input type="text" id="reg-school-phone" class="phone-text-field" value="${formData.phone}" placeholder="Ex: 338250000" required style="width:100%;">
+                                    <label class="form-label u-mb-6">TÉLÉPHONE FIXE / CONTACT *</label>
+                                    <input type="text" id="reg-school-phone" class="u-w-full phone-text-field" value="${formData.phone}" placeholder="Ex: 338250000" required>
                                 </div>
                                 <div>
-                                    <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">IDENTIFIANT SLUG (OPTIONNEL)</label>
-                                    <input type="text" id="reg-school-slug" class="phone-text-field" value="${formData.slug}" placeholder="Ex: groupe-excellence" style="width:100%;">
+                                    <label class="form-label u-mb-6">IDENTIFIANT SLUG (OPTIONNEL)</label>
+                                    <input type="text" id="reg-school-slug" class="u-w-full phone-text-field" value="${formData.slug}" placeholder="Ex: groupe-excellence">
                                 </div>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">ADRESSE PHYSIQUE *</label>
-                                <input type="text" id="reg-school-address" class="phone-text-field" value="${formData.address}" placeholder="Ex: Avenue Cheikh Anta Diop, Dakar" required style="width:100%;">
+                                <label class="form-label u-mb-6">ADRESSE PHYSIQUE *</label>
+                                <input type="text" id="reg-school-address" class="u-w-full phone-text-field" value="${formData.address}" placeholder="Ex: Avenue Cheikh Anta Diop, Dakar" required>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">URL LOGO ÉCOLE (OPTIONNEL)</label>
-                                <input type="url" id="reg-school-logo" class="phone-text-field" value="${formData.logo_url}" placeholder="https://..." style="width:100%;">
+                                <label class="form-label u-mb-6">URL LOGO ÉCOLE (OPTIONNEL)</label>
+                                <input type="url" id="reg-school-logo" class="u-w-full phone-text-field" value="${formData.logo_url}" placeholder="https://...">
                             </div>
                         </div>
                     ` : ''}
 
                     ${currentStep === 2 ? `
                         <!-- Step 2: Director Info -->
-                        <div style="display:flex; flex-direction:column; gap:16px;">
-                            <h3 style="font-size:16px; font-weight:600; color:var(--accent-color); margin-bottom:4px;"><i class="fa-solid fa-user-tie"></i> Compte du Directeur Administrateur</h3>
+                        <div class="u-flex u-col u-gap-16">
+                            <h3 class="u-fs-lg u-fw-semibold u-accent u-mb-4"><i class="fa-solid fa-user-tie"></i> Compte du Directeur Administrateur</h3>
                             
                             <div>
-                                <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">NOM COMPLET DU DIRECTEUR *</label>
-                                <input type="text" id="reg-director-name" class="phone-text-field" value="${formData.director_name}" placeholder="Ex: M. Ousmane Ndiaye" required style="width:100%;">
+                                <label class="form-label u-mb-6">NOM COMPLET DU DIRECTEUR *</label>
+                                <input type="text" id="reg-director-name" class="u-w-full phone-text-field" value="${formData.director_name}" placeholder="Ex: M. Ousmane Ndiaye" required>
                             </div>
 
                             <div>
-                                <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">EMAIL PROFESSIONNEL (LOGIN) *</label>
-                                <input type="email" id="reg-director-email" class="phone-text-field" value="${formData.email}" placeholder="Ex: directeur@excellence.sn" required style="width:100%;">
+                                <label class="form-label u-mb-6">EMAIL PROFESSIONNEL (LOGIN) *</label>
+                                <input type="email" id="reg-director-email" class="u-w-full phone-text-field" value="${formData.email}" placeholder="Ex: directeur@excellence.sn" required>
                             </div>
 
                             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
                                 <div>
-                                    <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">MOT DE PASSE *</label>
-                                    <input type="password" id="reg-director-pwd" class="phone-text-field" value="${formData.password}" placeholder="••••••••" required style="width:100%;">
+                                    <label class="form-label u-mb-6">MOT DE PASSE *</label>
+                                    <input type="password" id="reg-director-pwd" class="u-w-full phone-text-field" value="${formData.password}" placeholder="••••••••" required>
                                 </div>
                                 <div>
-                                    <label style="display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">TÉLÉPHONE PERSONNEL *</label>
-                                    <input type="tel" id="reg-director-phone" class="phone-text-field" value="${formData.phone_director}" placeholder="77XXXXXXX" required style="width:100%;">
+                                    <label class="form-label u-mb-6">TÉLÉPHONE PERSONNEL *</label>
+                                    <input type="tel" id="reg-director-phone" class="u-w-full phone-text-field" value="${formData.phone_director}" placeholder="77XXXXXXX" required>
                                 </div>
                             </div>
                         </div>
@@ -134,21 +134,21 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
 
                     ${currentStep === 3 ? `
                         <!-- Step 3: Subscription Plans -->
-                        <div style="display:flex; flex-direction:column; gap:16px;">
-                            <h3 style="font-size:16px; font-weight:600; color:var(--accent-color); margin-bottom:4px;"><i class="fa-solid fa-tags"></i> Sélectionner votre Formule SaaS</h3>
+                        <div class="u-flex u-col u-gap-16">
+                            <h3 class="u-fs-lg u-fw-semibold u-accent u-mb-4"><i class="fa-solid fa-tags"></i> Sélectionner votre Formule SaaS</h3>
                             
                             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
                                 ${catalogue ? catalogue.plans.filter(p => p.public).map(planCard).join('') : '<div class="loader"></div>'}
                             </div>
-                            <p style="font-size:12px; color:var(--text-secondary); margin:0;">
+                            <p class="u-fs-sm u-muted u-m-0">
                                 ${planPrice > 0
                                     ? `Le forfait ${catalogue?.plans.find(p => p.code === selectedPlan)?.name || ''} démarre par <strong>${catalogue?.trial_days || 30} jours d'essai gratuit</strong>. Vous le réglerez ensuite par Wave ou Orange Money depuis « Mon abonnement ».`
                                     : 'Le forfait Freemium est gratuit, sans limite de durée.'}
                             </p>
 
                             <div style="margin-top:16px; padding:12px; border-radius:10px; background-color:rgba(255,255,255,0.03); border:1px solid var(--border-color); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-                                <span style="font-size:12px; color:var(--text-secondary); font-weight:600;">Moyens de paiement Sénégal acceptés :</span>
-                                <div style="display:flex; align-items:center; gap:12px;">
+                                <span class="u-fs-sm u-muted u-fw-semibold">Moyens de paiement Sénégal acceptés :</span>
+                                <div class="u-flex u-items-center u-gap-12">
                                     <div style="display:flex; align-items:center; gap:4px; font-size:12px; font-weight:bold; color:#00d2c4;">
                                         <img src="assets/wave_logo.png" alt="Wave" style="height:18px; border-radius:50%; object-fit:contain;">
                                         <span>Wave</span>
@@ -182,8 +182,8 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                     </div>
                 </form>
 
-                <div style="text-align:center; margin-top:20px; font-size:13px; color:var(--text-secondary);">
-                    Déjà un compte établissement ? <a href="#" id="goto-login-btn" style="color:var(--accent-color); font-weight:600; text-decoration:none;">Se connecter ici</a>
+                <div class="u-text-center u-mt-20 u-fs-md u-muted">
+                    Déjà un compte établissement ? <a href="#" id="goto-login-btn" class="u-accent u-fw-semibold u-no-underline">Se connecter ici</a>
                 </div>
             </div>
         `;

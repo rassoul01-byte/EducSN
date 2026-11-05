@@ -1,10 +1,11 @@
 {
   "name": "educsn-frontend-tooling",
   "private": true,
-  "description": "Outils de qualité du frontend EducSN (lint). Le frontend lui-même n'a pas d'étape de build.",
+  "description": "Outils de qualité du frontend EducSN (lint, garde du design system). Le frontend lui-même n'a pas d'étape de build.",
   "type": "module",
   "scripts": {
-    "lint": "eslint frontend"
+    "lint": "eslint frontend tools",
+    "check:styles": "node tools/check-inline-styles.js"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

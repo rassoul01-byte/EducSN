@@ -21,6 +21,21 @@
     --sidebar-width: 280px;
     --header-height: 80px;
 
+    /* Design system tokens (see the "Design system" section at the end of this file) */
+    --fs-xs: 11px;
+    --fs-sm: 12px;
+    --fs-md: 13px;
+    --fs-base: 14px;
+    --fs-lg: 16px;
+    --fs-xl: 18px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+    --shadow-sm: 0 1px 3px var(--shadow-color);
+    --success-light: rgba(22, 163, 74, 0.12);
+    --warning-light: rgba(217, 119, 6, 0.12);
+    --danger-light: rgba(220, 38, 38, 0.10);
+
     /* Payment Brands */
     --wave-bg: #00d2c4;
     --om-bg: #ff7900;
@@ -45,6 +60,94 @@
     --warning-color: #f59e0b;
     --danger-color: #ef4444;
 }
+
+/* ==========================================================================
+   Design system — components and utilities (generated from one mapping table)
+   Utilities carry !important: they replace inline styles and must keep winning
+   over normal rules, exactly as the inline styles did. The section sits BEFORE
+   the other rules so that the existing !important rules (mobile layout) still
+   win over it, as they won over the inline styles.
+   ========================================================================== */
+.form-label { display:block !important; font-size:var(--fs-sm) !important; font-weight:600 !important; color:var(--text-secondary) !important; }
+.form-row { display:flex !important; flex-wrap:wrap !important; gap:14px !important; align-items:flex-end !important; }
+.progress-track { height:6px !important; background-color:var(--bg-primary) !important; border-radius:3px !important; overflow:hidden !important; }
+.empty-cell { text-align:center !important; padding:20px !important; color:var(--text-secondary) !important; }
+.meta-row { display:flex !important; justify-content:space-between !important; font-size:var(--fs-xs) !important; color:var(--text-secondary) !important; }
+.u-accent { color:var(--accent-color) !important; }
+.u-block { display:block !important; }
+.u-col { flex-direction:column !important; }
+.u-danger { color:var(--danger-color) !important; }
+.u-faint { color:var(--text-muted) !important; }
+.u-flex { display:flex !important; }
+.u-flex-1 { flex:1 !important; }
+.u-flex-2 { flex:2 !important; }
+.u-fs-2xl { font-size:20px !important; }
+.u-fs-3xl { font-size:22px !important; }
+.u-fs-base { font-size:var(--fs-base) !important; }
+.u-fs-base-plus { font-size:15px !important; }
+.u-fs-lg { font-size:var(--fs-lg) !important; }
+.u-fs-md { font-size:var(--fs-md) !important; }
+.u-fs-sm { font-size:var(--fs-sm) !important; }
+.u-fs-xl { font-size:var(--fs-xl) !important; }
+.u-fs-xs { font-size:var(--fs-xs) !important; }
+.u-fw-bold { font-weight:bold !important; }
+.u-fw-heavy { font-weight:800 !important; }
+.u-fw-normal { font-weight:400 !important; }
+.u-fw-semibold { font-weight:600 !important; }
+.u-gap-10 { gap:10px !important; }
+.u-gap-12 { gap:12px !important; }
+.u-gap-14 { gap:14px !important; }
+.u-gap-16 { gap:16px !important; }
+.u-gap-6 { gap:6px !important; }
+.u-gap-8 { gap:8px !important; }
+.u-grid { display:grid !important; }
+.u-inline-block { display:inline-block !important; }
+.u-items-center { align-items:center !important; }
+.u-items-end { align-items:flex-end !important; }
+.u-items-start { align-items:flex-start !important; }
+.u-justify-between { justify-content:space-between !important; }
+.u-justify-center { justify-content:center !important; }
+.u-justify-end { justify-content:flex-end !important; }
+.u-lh-snug { line-height:1.4 !important; }
+.u-m-0 { margin:0 !important; }
+.u-mb-10 { margin-bottom:10px !important; }
+.u-mb-12 { margin-bottom:12px !important; }
+.u-mb-14 { margin-bottom:14px !important; }
+.u-mb-16 { margin-bottom:16px !important; }
+.u-mb-2 { margin-bottom:2px !important; }
+.u-mb-20 { margin-bottom:20px !important; }
+.u-mb-24 { margin-bottom:24px !important; }
+.u-mb-28 { margin-bottom:28px !important; }
+.u-mb-32 { margin-bottom:32px !important; }
+.u-mb-4 { margin-bottom:4px !important; }
+.u-mb-40 { margin-bottom:40px !important; }
+.u-mb-6 { margin-bottom:6px !important; }
+.u-mb-8 { margin-bottom:8px !important; }
+.u-mt-10 { margin-top:10px !important; }
+.u-mt-12 { margin-top:12px !important; }
+.u-mt-14 { margin-top:14px !important; }
+.u-mt-16 { margin-top:16px !important; }
+.u-mt-2 { margin-top:2px !important; }
+.u-mt-20 { margin-top:20px !important; }
+.u-mt-6 { margin-top:6px !important; }
+.u-mt-8 { margin-top:8px !important; }
+.u-muted { color:var(--text-secondary) !important; }
+.u-no-underline { text-decoration:none !important; }
+.u-nowrap { white-space:nowrap !important; }
+.u-p-16 { padding:16px !important; }
+.u-p-20 { padding:20px !important; }
+.u-p-40 { padding:40px !important; }
+.u-pointer { cursor:pointer !important; }
+.u-pre-line { white-space:pre-line !important; }
+.u-scroll-x { overflow-x:auto !important; }
+.u-success { color:var(--success-color) !important; }
+.u-text { color:var(--text-primary) !important; }
+.u-text-center { text-align:center !important; }
+.u-text-left { text-align:left !important; }
+.u-text-right { text-align:right !important; }
+.u-uppercase { text-transform:uppercase !important; }
+.u-w-full { width:100% !important; }
+.u-wrap { flex-wrap:wrap !important; }
 
 * {
     margin: 0;

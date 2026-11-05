@@ -25,17 +25,17 @@ export function openStudentImportModal(onImportSuccess) {
             
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid var(--border-color); padding-bottom:14px;">
                 <div>
-                    <h2 style="font-size:20px; font-weight:800; color:var(--accent-color); margin:0;">
+                    <h2 class="u-fs-2xl u-fw-heavy u-accent u-m-0">
                         <i class="fa-solid fa-file-import"></i> Importation d'Élèves en Masse (Excel / CSV)
                     </h2>
-                    <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Importez les dossiers élèves et créez automatiquement les comptes parents et les classes.</div>
+                    <div class="u-fs-sm u-muted u-mt-2">Importez les dossiers élèves et créez automatiquement les comptes parents et les classes.</div>
                 </div>
                 <button id="close-import-modal-btn" style="background:none; border:none; font-size:20px; color:var(--text-secondary); cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <!-- Download Template & Instruction Header -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:var(--accent-light); padding:14px 18px; border-radius:12px; margin-bottom:20px; border:1px solid var(--accent-color);">
-                <div style="font-size:13px; color:var(--accent-color); font-weight:600;">
+                <div class="u-fs-md u-accent u-fw-semibold">
                     <i class="fa-solid fa-circle-info"></i> Téléchargez le modèle CSV pré-formaté avec les colonnes : <code>Prénom, Nom, Classe, Sexe, DateNaissance, NomParent, TelephoneParent</code>
                 </div>
                 <button id="download-template-csv-btn" class="table-action-btn" style="background:var(--accent-color); color:white; border:none; font-weight:800; padding:8px 16px; border-radius:8px; font-size:12px;">
@@ -44,21 +44,21 @@ export function openStudentImportModal(onImportSuccess) {
             </div>
 
             <!-- Paste CSV area / File Input -->
-            <div style="margin-bottom:20px;">
-                <label style="display:block; font-size:12px; font-weight:700; color:var(--text-secondary); margin-bottom:6px;">
+            <div class="u-mb-20">
+                <label class="u-block u-fs-sm u-fw-bold u-muted u-mb-6">
                     COLLER LES DONNÉES CSV OU GLISSER-DÉPOSER LE FICHIER :
                 </label>
                 <textarea id="csv-paste-textarea" style="width:100%; height:110px; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:monospace; font-size:12px;" placeholder="Prenom,Nom,Classe,Sexe,DateNaissance,NomParent,TelephoneParent&#10;Abdoulaye,Ndiaye,3ème A,M,2010-04-12,Mamadou Ndiaye,778901234&#10;Fatou,Diop,4ème A,F,2011-08-25,Babacar Diop,776543210"></textarea>
             </div>
 
             <!-- Preview Table Header -->
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 style="font-size:14px; font-weight:800; margin:0;"><i class="fa-solid fa-eye"></i> Aperçu Avant Importation (<span id="preview-count">0</span> élèves détectés — exemple ci-dessous)</h3>
+            <div class="u-flex u-justify-between u-items-center u-mb-10">
+                <h3 class="u-fs-base u-fw-heavy u-m-0"><i class="fa-solid fa-eye"></i> Aperçu Avant Importation (<span id="preview-count">0</span> élèves détectés — exemple ci-dessous)</h3>
             </div>
 
             <!-- Live Preview Table -->
             <div style="overflow-x:auto; margin-bottom:24px; max-height:220px; border:1px solid var(--border-color); border-radius:10px;">
-                <table class="data-table" style="font-size:12px;">
+                <table class="u-fs-sm data-table">
                     <thead>
                         <tr>
                             <th>Prénom</th>
@@ -87,7 +87,7 @@ export function openStudentImportModal(onImportSuccess) {
             </div>
 
             <!-- Modal Footer Buttons -->
-            <div style="display:flex; justify-content:flex-end; gap:12px;">
+            <div class="u-flex u-justify-end u-gap-12">
                 <button id="cancel-import-btn" class="table-action-btn" style="padding:10px 18px;">Annuler</button>
                 <button id="execute-import-btn" class="save-section-btn" style="background:var(--accent-color); color:white; font-weight:800; padding:12px 24px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
                     <i class="fa-solid fa-check-double"></i> Importer <span id="btn-import-count">0</span> Élèves Maintenant

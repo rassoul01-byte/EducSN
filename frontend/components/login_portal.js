@@ -6,12 +6,12 @@ const ICON_STYLE = "position:absolute; left:14px; top:12px; color:var(--text-sec
 
 function header(icon, title, subtitle) {
     return `
-        <div style="text-align:center; margin-bottom: 28px;">
+        <div class="u-text-center u-mb-28">
             <div style="display:inline-flex; align-items:center; justify-content:center; width:60px; height:60px; background-color:rgba(0,180,216,0.1); border-radius:50%; color:var(--accent-color); font-size:26px; margin-bottom:12px;">
                 <i class="fa-solid ${icon}"></i>
             </div>
             <h1 style="font-size:24px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">${title}</h1>
-            <p style="color:var(--text-secondary); font-size:13px;">${subtitle}</p>
+            <p class="u-muted u-fs-md">${subtitle}</p>
         </div>`;
 }
 
@@ -27,7 +27,7 @@ function field(id, label, icon, type, placeholder, extra = '') {
 }
 
 function link(id, text) {
-    return `<a href="#" id="${id}" style="color:var(--accent-color); font-weight:600; text-decoration:none;">${text}</a>`;
+    return `<a href="#" id="${id}" class="u-accent u-fw-semibold u-no-underline">${text}</a>`;
 }
 
 export function renderLoginPortal(container, onLoginSuccess) {
@@ -44,10 +44,10 @@ export function renderLoginPortal(container, onLoginSuccess) {
 
             <div style="margin-top:20px; padding:14px; border-radius:12px; background-color:rgba(0,180,216,0.06); font-size:13px; color:var(--text-secondary); text-align:center;">
                 Votre établissement vous a remis un code ? ${link('goto-activate-btn', 'Activer mon compte')}<br>
-                <span style="font-size:12px;">Mot de passe oublié : demandez un nouveau code à la direction.</span>
+                <span class="u-fs-sm">Mot de passe oublié : demandez un nouveau code à la direction.</span>
             </div>
 
-            <div style="text-align:center; margin-top:16px; font-size:13px; color:var(--text-secondary);">
+            <div class="u-text-center u-mt-16 u-fs-md u-muted">
                 Pas encore d'espace pour votre école ? ${link('goto-register-btn', 'Inscrire votre établissement')}
             </div>
         </div>
@@ -111,7 +111,7 @@ export function renderActivatePortal(container, onActivated) {
                     <i class="fa-solid fa-check"></i> Activer et me connecter
                 </button>
             </form>
-            <div style="text-align:center; margin-top:20px; font-size:13px; color:var(--text-secondary);">
+            <div class="u-text-center u-mt-20 u-fs-md u-muted">
                 Déjà activé ? ${link('goto-login-btn', 'Se connecter')}
             </div>
         </div>

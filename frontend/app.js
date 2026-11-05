@@ -648,14 +648,14 @@ document.addEventListener('DOMContentLoaded', () => {
             modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
             modal.innerHTML = `
                 <form id="password-form" style="background:var(--card-bg); color:var(--text-primary); width:100%; max-width:420px; border-radius:18px; border:1px solid var(--border-color); padding:26px; display:grid; gap:14px;">
-                    <h2 style="font-size:19px; font-weight:800; margin:0;"><i class="fa-solid fa-key" style="color:var(--accent-color);"></i> Changer mon mot de passe</h2>
+                    <h2 style="font-size:19px; font-weight:800; margin:0;"><i class="u-accent fa-solid fa-key"></i> Changer mon mot de passe</h2>
                     <div><label class="phone-input-lbl" for="pwd-current">MOT DE PASSE ACTUEL</label>
-                        <input id="pwd-current" type="password" class="phone-text-field" required autocomplete="current-password" style="width:100%; margin-top:6px;"></div>
+                        <input id="pwd-current" type="password" class="u-w-full u-mt-6 phone-text-field" required autocomplete="current-password"></div>
                     <div><label class="phone-input-lbl" for="pwd-new">NOUVEAU MOT DE PASSE</label>
-                        <input id="pwd-new" type="password" class="phone-text-field" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum, lettres et chiffres" style="width:100%; margin-top:6px;"></div>
+                        <input id="pwd-new" type="password" class="u-w-full u-mt-6 phone-text-field" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum, lettres et chiffres"></div>
                     <div><label class="phone-input-lbl" for="pwd-new2">CONFIRMER</label>
-                        <input id="pwd-new2" type="password" class="phone-text-field" required minlength="8" autocomplete="new-password" style="width:100%; margin-top:6px;"></div>
-                    <div style="display:flex; gap:10px; justify-content:flex-end;">
+                        <input id="pwd-new2" type="password" class="u-w-full u-mt-6 phone-text-field" required minlength="8" autocomplete="new-password"></div>
+                    <div class="u-flex u-gap-10 u-justify-end">
                         <button type="button" class="table-action-btn" id="pwd-cancel">Annuler</button>
                         <button type="submit" class="save-section-btn">Enregistrer</button>
                     </div>

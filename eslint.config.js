@@ -19,4 +19,9 @@ export default [
       "no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }],
     },
   },
+  {
+    // Repository scripts (Node)
+    files: ["tools/**/*.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node } },
+  },
 ];

@@ -13,12 +13,12 @@ function field(id, label, value, placeholder = '') {
     return `
         <div style="flex:1 1 180px;">
             <label class="phone-input-lbl" for="${id}">${label}</label>
-            <input id="${id}" class="phone-text-field" style="width:100%; margin-top:6px;" value="${value || ''}" placeholder="${placeholder}">
+            <input id="${id}" class="u-w-full u-mt-6 phone-text-field" value="${value || ''}" placeholder="${placeholder}">
         </div>`;
 }
 
 export async function renderBulletinGenerator(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
     const [classes, school] = await Promise.all([fetchClasses(), fetchSchoolSettings()]);
     if (!pageState.classId || !classes.some(c => c.id === pageState.classId)) {
         pageState.classId = classes[0]?.id || null;
@@ -32,9 +32,9 @@ export async function renderBulletinGenerator(container) {
             </div>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:24px;">
+        <div class="u-mb-24 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-school"></i> En-tête des bulletins</span></div>
-            <form id="school-settings-form" style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;">
+            <form id="school-settings-form" class="form-row">
                 ${field('set-name', "NOM DE L'ÉTABLISSEMENT", school.name)}
                 ${field('set-academy', "INSPECTION D'ACADÉMIE (IA)", school.academy, 'Ex : DAKAR')}
                 ${field('set-ief', 'IEF', school.ief, 'Ex : DAKAR PLATEAU')}
@@ -47,7 +47,7 @@ export async function renderBulletinGenerator(container) {
 
         <div class="profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-scroll"></i> Bulletins de la classe</span></div>
-            ${classes.length === 0 ? '<p style="color:var(--text-secondary);">Aucune classe. Importez d\'abord vos élèves.</p>' : `
+            ${classes.length === 0 ? '<p class="u-muted">Aucune classe. Importez d\'abord vos élèves.</p>' : `
             <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; margin-bottom:18px;">
                 <div>
                     <label class="phone-input-lbl" for="bul-class">CLASSE</label>
@@ -65,7 +65,7 @@ export async function renderBulletinGenerator(container) {
                     <i class="fa-solid fa-paper-plane"></i> Publier les bulletins de la classe
                 </button>
             </div>
-            <div id="bul-table" style="overflow-x:auto;"></div>`}
+            <div id="bul-table" class="u-scroll-x"></div>`}
         </div>
     `;
 
@@ -96,20 +96,20 @@ export async function renderBulletinGenerator(container) {
         const data = await fetchClassReportCards(pageState.classId, pageState.term);
         tableEl.innerHTML = `
             <table class="data-table">
-                <thead><tr><th>Élève</th><th>Moyenne</th><th>Rang</th><th>Décision</th><th>Bulletin publié</th><th style="text-align:right;">PDF</th></tr></thead>
+                <thead><tr><th>Élève</th><th>Moyenne</th><th>Rang</th><th>Décision</th><th>Bulletin publié</th><th class="u-text-right">PDF</th></tr></thead>
                 <tbody>
-                    ${data.students.length === 0 ? '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucun élève dans cette classe.</td></tr>' :
+                    ${data.students.length === 0 ? '<tr><td colspan="6" class="empty-cell">Aucun élève dans cette classe.</td></tr>' :
                     data.students.map(row => `
                         <tr>
                             <td><strong>${row.name}</strong></td>
-                            <td>${row.average !== null ? row.average.toFixed(2) + ' / 20' : '<span style="color:var(--text-secondary);">Pas de note</span>'}</td>
+                            <td>${row.average !== null ? row.average.toFixed(2) + ' / 20' : '<span class="u-muted">Pas de note</span>'}</td>
                             <td>${row.rank_label || '-'}</td>
-                            <td style="font-size:12px;">${row.decision || '-'}</td>
-                            <td style="font-size:12px;">${row.published
+                            <td class="u-fs-sm">${row.decision || '-'}</td>
+                            <td class="u-fs-sm">${row.published
                                 ? `Version ${row.published.version} · ${new Date(row.published.published_at).toLocaleDateString('fr-FR')}`
-                                : '<span style="color:var(--text-secondary);">Non publié</span>'}</td>
-                            <td style="text-align:right;">
-                                <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+                                : '<span class="u-muted">Non publié</span>'}</td>
+                            <td class="u-text-right">
+                                <div class="u-flex u-gap-6 u-justify-end u-wrap">
                                     ${row.average !== null ? `<button class="table-action-btn bul-preview" data-student="${row.student_id}" title="Calculé à partir des notes actuelles, non archivé">Aperçu</button>` : ''}
                                     ${row.published ? `<button class="table-action-btn bul-official" data-card="${row.published.id}" style="color:var(--success-color); border-color:var(--success-color);"><i class="fa-solid fa-file-pdf"></i> Officiel</button>` : ''}
                                 </div>

@@ -26,10 +26,10 @@ function planForm(plan, classId, canEdit) {
     const num = (name, label, value, min, max) => `
         <div style="flex:1 1 120px;">
             <label class="phone-input-lbl">${label}</label>
-            <input type="number" class="phone-text-field plan-field" data-name="${name}" value="${value}" min="${min}" max="${max}" ${dis} style="width:100%; margin-top:6px;">
+            <input type="number" class="u-w-full u-mt-6 phone-text-field plan-field" data-name="${name}" value="${value}" min="${min}" max="${max}" ${dis}>
         </div>`;
     return `
-        <form class="fee-plan-form" data-class="${classId ?? ''}" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+        <form class="u-flex u-wrap u-gap-12 u-items-end fee-plan-form" data-class="${classId ?? ''}">
             ${num('registration_fee', 'INSCRIPTION (FCFA)', p.registration_fee, 0, 5000000)}
             ${num('monthly_fee', 'MENSUALITÉ (FCFA)', p.monthly_fee, 0, 5000000)}
             ${num('months', 'NOMBRE DE MOIS', p.months, 1, 12)}
@@ -53,13 +53,13 @@ function accountModal(student, acc) {
     modal.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
     modal.innerHTML = `
         <div style="background:var(--card-bg); color:var(--text-primary); width:100%; max-width:760px; max-height:90vh; overflow-y:auto; border-radius:18px; border:1px solid var(--border-color); padding:24px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div class="u-flex u-justify-between u-items-center u-mb-12">
                 <h2 style="font-size:19px; font-weight:800; margin:0;">Compte scolarité - ${student.name}</h2>
                 <button class="table-action-btn" id="account-close">Fermer</button>
             </div>
             <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">
                 ${acc.school_year} · Dû ${fcfa(acc.total_due)} · Payé ${fcfa(acc.paid)} · Reste ${fcfa(acc.balance)}
-                ${acc.overdue_amount ? ` · <strong style="color:var(--danger-color);">${fcfa(acc.overdue_amount)} en retard</strong>` : ' · à jour'}
+                ${acc.overdue_amount ? ` · <strong class="u-danger">${fcfa(acc.overdue_amount)} en retard</strong>` : ' · à jour'}
                 ${acc.pending ? ` · ${fcfa(acc.pending)} en attente de confirmation` : ''}
             </p>
             <h3 style="font-size:14px; margin:14px 0 6px;">Échéancier</h3>
@@ -70,7 +70,7 @@ function accountModal(student, acc) {
                 </tbody></table>
             <h3 style="font-size:14px; margin:18px 0 6px;">Paiements</h3>
             <table class="data-table"><thead><tr><th>Date</th><th>Montant</th><th>Mode</th><th>Statut</th><th>Reçu</th></tr></thead>
-                <tbody>${acc.transactions.length === 0 ? '<tr><td colspan="5" style="text-align:center; color:var(--text-secondary);">Aucun paiement</td></tr>' :
+                <tbody>${acc.transactions.length === 0 ? '<tr><td colspan="5" class="u-text-center u-muted">Aucun paiement</td></tr>' :
                     acc.transactions.map(t => `
                     <tr><td>${t.date || ''}</td><td>${fcfa(t.amount)}</td><td>${t.method === 'Cash' ? 'Espèces' : (t.method || '')}</td><td>${t.status}</td>
                         <td>${t.receipt_number ? `<button class="table-action-btn receipt-btn" data-id="${t.id}" data-receipt="${t.receipt_number}"><i class="fa-solid fa-file-pdf"></i> ${t.receipt_number}</button>` : '-'}</td></tr>`).join('')}
@@ -85,7 +85,7 @@ function accountModal(student, acc) {
 }
 
 export async function renderComptablePortal(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
     const canEditPlans = state.role === 'director';
     const [summary, students, pending, plans] = await Promise.all([fetchSummary(), fetchStudents(), fetchPendingPayments(), fetchFeePlans()]);
     const debtors = students.filter(s => s.balance > 0).sort((a, b) => b.overdue_amount - a.overdue_amount || b.balance - a.balance);
@@ -96,37 +96,37 @@ export async function renderComptablePortal(container) {
                 <h1 class="view-title">Caisse & Frais de scolarité</h1>
                 <div class="view-subtitle">Année ${plans.school_year} · seuls les montants réellement encaissés sont comptés</div>
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div class="u-flex u-gap-10 u-wrap">
                 <button id="export-balances" class="table-action-btn"><i class="fa-solid fa-file-csv"></i> Soldes par élève (Excel)</button>
                 <button id="export-journal" class="table-action-btn"><i class="fa-solid fa-file-csv"></i> Journal des encaissements (Excel)</button>
             </div>
         </div>
 
-        <div class="summary-cards-grid" style="margin-bottom:28px;">
+        <div class="u-mb-28 summary-cards-grid">
             ${statCard('Encaissé', fcfa(summary.total_collected), `sur ${fcfa(summary.total_expected)} dus pour l'année`, 'var(--accent-color)', 'fa-sack-dollar')}
             ${statCard('Taux de recouvrement', `${summary.recovery_rate}%`, `Exigible à date : ${fcfa(summary.due_to_date)}`, 'var(--success-color)', 'fa-chart-line')}
             ${statCard('En retard', fcfa(summary.total_overdue), `${summary.students_overdue} élève(s) concerné(s)`, 'var(--danger-color)', 'fa-triangle-exclamation')}
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:28px;">
+        <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-hourglass-half"></i> Paiements Mobile Money à confirmer (${pending.length})</span>
                 <button id="reconcile-btn" class="table-action-btn" title="Interroge l'opérateur pour les paiements en ligne en attente"><i class="fa-solid fa-rotate"></i> Vérifier auprès de l'opérateur</button></div>
             <p style="font-size:13px; color:var(--text-secondary); margin:0 0 14px;">Vérifiez sur le compte marchand Wave / Orange Money que les fonds sont arrivés avant de confirmer. Un reçu est alors émis.</p>
-            <div style="overflow-x:auto;"><table class="data-table">
-                <thead><tr><th>Référence</th><th>Élève</th><th>Montant</th><th>Moyen</th><th>Date</th><th style="text-align:right;">Actions</th></tr></thead>
-                <tbody>${pending.length === 0 ? '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text-secondary);">Aucune demande en attente.</td></tr>' :
+            <div class="u-scroll-x"><table class="data-table">
+                <thead><tr><th>Référence</th><th>Élève</th><th>Montant</th><th>Moyen</th><th>Date</th><th class="u-text-right">Actions</th></tr></thead>
+                <tbody>${pending.length === 0 ? '<tr><td colspan="6" class="u-text-center u-p-16 u-muted">Aucune demande en attente.</td></tr>' :
                     pending.map(p => `
                     <tr><td><code>${p.reference}</code></td><td><strong>${p.student_name}</strong></td><td>${fcfa(p.amount)}</td><td>${p.method}</td><td>${p.date || ''}</td>
-                        <td style="text-align:right;"><div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <td class="u-text-right"><div class="u-flex u-gap-8 u-justify-end">
                             <button class="table-action-btn confirm-payment-btn" data-ref="${p.reference}" data-approved="true" style="color:var(--success-color); border-color:var(--success-color);"><i class="fa-solid fa-check"></i> Fonds reçus</button>
                             <button class="table-action-btn confirm-payment-btn" data-ref="${p.reference}" data-approved="false" style="color:var(--danger-color); border-color:var(--danger-color);"><i class="fa-solid fa-xmark"></i> Rejeter</button>
                         </div></td></tr>`).join('')}
                 </tbody></table></div>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:28px;">
+        <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-money-bill-wave"></i> Encaissement en espèces</span></div>
-            <form id="cash-form" style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;">
+            <form id="cash-form" class="form-row">
                 <div style="flex:2 1 240px;">
                     <label class="phone-input-lbl" for="cash-student">ÉLÈVE</label>
                     <select id="cash-student" class="phone-text-field" required style="width:100%; margin-top:6px; background:var(--bg-primary); color:var(--text-primary);">
@@ -136,26 +136,26 @@ export async function renderComptablePortal(container) {
                 </div>
                 <div style="flex:1 1 140px;">
                     <label class="phone-input-lbl" for="cash-amount">MONTANT REÇU (FCFA)</label>
-                    <input id="cash-amount" type="number" min="1" step="1" required class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="Ex : 15000">
+                    <input id="cash-amount" type="number" min="1" step="1" required class="u-w-full u-mt-6 phone-text-field" placeholder="Ex : 15000">
                 </div>
                 <div style="flex:2 1 200px;">
                     <label class="phone-input-lbl" for="cash-note">OBJET (FACULTATIF)</label>
-                    <input id="cash-note" maxlength="200" class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="Ex : Mensualité novembre">
+                    <input id="cash-note" maxlength="200" class="u-w-full u-mt-6 phone-text-field" placeholder="Ex : Mensualité novembre">
                 </div>
                 <button type="submit" class="save-section-btn" style="height:44px;">Encaisser et émettre le reçu</button>
             </form>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:28px;">
+        <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-list-check"></i> Reste à recouvrer (${debtors.length} élève(s))</span></div>
-            <div style="overflow-x:auto;"><table class="data-table">
-                <thead><tr><th>Élève</th><th>Classe</th><th>Reste (année)</th><th>En retard</th><th style="text-align:right;">Actions</th></tr></thead>
-                <tbody>${debtors.length === 0 ? '<tr><td colspan="5" style="text-align:center; padding:16px; color:var(--success-color);">Tous les élèves ont soldé leur scolarité.</td></tr>' :
+            <div class="u-scroll-x"><table class="data-table">
+                <thead><tr><th>Élève</th><th>Classe</th><th>Reste (année)</th><th>En retard</th><th class="u-text-right">Actions</th></tr></thead>
+                <tbody>${debtors.length === 0 ? '<tr><td colspan="5" class="u-text-center u-p-16 u-success">Tous les élèves ont soldé leur scolarité.</td></tr>' :
                     debtors.map(s => `
-                    <tr><td><strong>${s.name}</strong><div style="font-size:11px; color:var(--text-secondary);">${s.student_number || ''}</div></td>
+                    <tr><td><strong>${s.name}</strong><div class="u-fs-xs u-muted">${s.student_number || ''}</div></td>
                         <td>${s.class_name}</td><td>${fcfa(s.balance)}</td>
                         <td>${s.overdue_amount ? `<span class="status-badge unpaid">${fcfa(s.overdue_amount)}</span>` : '<span class="status-badge paid">À jour</span>'}</td>
-                        <td style="text-align:right;"><div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+                        <td class="u-text-right"><div class="u-flex u-gap-8 u-justify-end u-wrap">
                             <button class="table-action-btn account-btn" data-id="${s.id}" data-name="${s.name}">Compte</button>
                             ${s.overdue_amount ? `<button class="table-action-btn relance-btn" data-id="${s.id}" data-name="${s.name}" data-amount="${s.overdue_amount}" style="color:var(--warning-color); border-color:var(--warning-color);"><i class="fa-solid fa-paper-plane"></i> Relancer</button>` : ''}
                         </div></td></tr>`).join('')}
@@ -171,13 +171,13 @@ export async function renderComptablePortal(container) {
             <h3 style="font-size:14px; margin:8px 0;">Grille par défaut ${plans.default_plan ? `(total ${fcfa(plans.default_plan.total)})` : '(non définie : scolarité annuelle par défaut)'}</h3>
             ${planForm(plans.default_plan, null, canEditPlans)}
             <h3 style="font-size:14px; margin:20px 0 8px;">Par classe</h3>
-            <div style="overflow-x:auto;"><table class="data-table">
-                <thead><tr><th>Classe</th><th>Grille appliquée</th><th>Total annuel</th>${canEditPlans ? '<th style="text-align:right;">Actions</th>' : ''}</tr></thead>
+            <div class="u-scroll-x"><table class="data-table">
+                <thead><tr><th>Classe</th><th>Grille appliquée</th><th>Total annuel</th>${canEditPlans ? '<th class="u-text-right">Actions</th>' : ''}</tr></thead>
                 <tbody>${plans.classes.map(c => `
                     <tr><td><strong>${c.class_name}</strong></td>
                         <td>${c.uses_default ? 'Grille par défaut' : `Spécifique : ${fcfa(c.own_plan.registration_fee)} + ${c.own_plan.months} × ${fcfa(c.own_plan.monthly_fee)}`}</td>
                         <td>${fcfa(c.total)}</td>
-                        ${canEditPlans ? `<td style="text-align:right;"><div style="display:flex; gap:8px; justify-content:flex-end;">
+                        ${canEditPlans ? `<td class="u-text-right"><div class="u-flex u-gap-8 u-justify-end">
                             <button class="table-action-btn edit-class-plan" data-class="${c.class_id}">Définir</button>
                             ${c.uses_default ? '' : `<button class="table-action-btn reset-class-plan" data-class="${c.class_id}">Revenir au défaut</button>`}
                         </div></td>` : ''}</tr>

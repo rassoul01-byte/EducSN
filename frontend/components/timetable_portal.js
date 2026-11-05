@@ -13,7 +13,7 @@ export const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', '
 
 const LABEL = 'display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;';
 const INPUT = 'padding:6px 12px; font-size:13px;';
-const loader = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+const loader = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
 const muted = (text) => `<p style="font-size:13px; color:var(--text-secondary); margin:8px 0;">${text}</p>`;
 
 /** Week grid: one column per day. Each slot shows hours, subject and the extra line (class or teacher). */
@@ -24,15 +24,15 @@ export function weekGrid(slots, { extra = (s) => s.teacher_name, deletable = fal
     return `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px;">
         ${days.map(d => `
             <div style="background:var(--bg-primary); border:1px solid var(--border-color); border-radius:12px; padding:10px;">
-                <div style="font-weight:700; font-size:13px; margin-bottom:8px;">${d.name}</div>
-                ${d.slots.length === 0 ? '<div style="font-size:12px; color:var(--text-secondary);">—</div>' : d.slots.map(s => `
+                <div class="u-fw-bold u-fs-md u-mb-8">${d.name}</div>
+                ${d.slots.length === 0 ? '<div class="u-fs-sm u-muted">—</div>' : d.slots.map(s => `
                     <div style="border-left:3px solid var(--accent-color); padding:4px 8px; margin-bottom:8px; font-size:12px;">
-                        <div style="display:flex; justify-content:space-between; gap:6px;">
+                        <div class="u-flex u-justify-between u-gap-6">
                             <code>${s.hours}</code>
                             ${deletable ? `<button class="table-action-btn slot-delete" data-id="${s.id}" title="Supprimer ce créneau" aria-label="Supprimer ce créneau" style="padding:0 6px;">✕</button>` : ''}
                         </div>
-                        <div style="font-weight:600; color:var(--accent-color);">${s.subject}</div>
-                        <div style="color:var(--text-secondary);">${[extra(s), s.room].filter(Boolean).join(' · ')}</div>
+                        <div class="u-fw-semibold u-accent">${s.subject}</div>
+                        <div class="u-muted">${[extra(s), s.room].filter(Boolean).join(' · ')}</div>
                     </div>`).join('')}
             </div>`).join('')}
     </div>`;
@@ -43,16 +43,16 @@ export function homeworkList(items, { showClass = false } = {}) {
     if (!items.length) return muted('Aucun devoir pour le moment.');
     return items.map(h => `
         <div style="background:var(--bg-primary); border:1px solid var(--border-color); border-radius:12px; padding:12px; margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong style="color:var(--accent-color); font-size:14px;">${h.subject}${showClass && h.class_name ? ` · ${h.class_name}` : ''}</strong>
+            <div class="u-flex u-justify-between u-items-center u-gap-8">
+                <strong class="u-accent u-fs-base">${h.subject}${showClass && h.class_name ? ` · ${h.class_name}` : ''}</strong>
                 <span class="status-badge" style="font-size:10px; padding:2px 8px; ${h.status === 'À faire'
                     ? 'background-color:rgba(255,179,0,0.15); color:var(--warning-color);'
                     : 'background-color:rgba(0,0,0,0.05); color:var(--text-secondary);'}">${h.status}</span>
             </div>
             <p style="font-size:13px; line-height:1.4; margin:6px 0; white-space:pre-line;">${h.description}</p>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
-                <span style="color:var(--danger-color); font-weight:600;"><i class="fa-solid fa-clock"></i> Pour le ${formatDateFr(h.due_date)}</span>
-                <span style="color:var(--text-secondary);">${h.author || ''}
+            <div class="u-flex u-justify-between u-items-center u-fs-sm">
+                <span class="u-danger u-fw-semibold"><i class="fa-solid fa-clock"></i> Pour le ${formatDateFr(h.due_date)}</span>
+                <span class="u-muted">${h.author || ''}
                     ${h.can_delete ? `<button class="table-action-btn hw-delete" data-id="${h.id}" style="margin-left:6px;">Supprimer</button>` : ''}</span>
             </div>
         </div>`).join('');
@@ -89,13 +89,13 @@ export async function renderDirectorTimetable(container) {
             </div>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:24px;">
+        <div class="u-mb-24 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-chalkboard-user"></i> Affectations des enseignants</span></div>
             ${activeTeachers.length === 0 || classes.length === 0
                 ? muted(activeTeachers.length === 0
                     ? "Créez d'abord les comptes enseignants dans « Équipe & Comptes »."
                     : "Importez d'abord vos élèves pour créer les classes.")
-                : `<form id="assign-form" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:16px;">
+                : `<form id="assign-form" class="u-flex u-wrap u-gap-12 u-items-end u-mb-16">
                     <div><label for="as-teacher" style="${LABEL}">ENSEIGNANT</label>
                         <select id="as-teacher" class="filter-dropdown" style="${INPUT}" required>
                             ${activeTeachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}</select></div>
@@ -108,17 +108,17 @@ export async function renderDirectorTimetable(container) {
                 </form>`}
             <datalist id="subject-list">${SUBJECTS.map(s => `<option value="${s}"></option>`).join('')}</datalist>
             ${assignments.length === 0 ? muted('Aucune affectation pour le moment.') : `
-                <div style="overflow-x:auto;"><table class="data-table">
+                <div class="u-scroll-x"><table class="data-table">
                     <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th><th></th></tr></thead>
                     <tbody>${assignments.map(a => `<tr>
                         <td>${a.class_name}</td><td><strong>${a.subject}</strong></td><td>${a.teacher_name}</td>
-                        <td style="text-align:right;"><button class="table-action-btn as-delete" data-id="${a.id}">Retirer</button></td>
+                        <td class="u-text-right"><button class="table-action-btn as-delete" data-id="${a.id}">Retirer</button></td>
                     </tr>`).join('')}</tbody>
                 </table></div>`}
         </div>
 
         <div class="profile-section-card">
-            <div class="section-card-title" style="flex-wrap:wrap; gap:12px;">
+            <div class="u-wrap u-gap-12 section-card-title">
                 <span><i class="fa-solid fa-calendar-days"></i> Emploi du temps</span>
                 ${classes.length ? `<select id="tt-class" class="filter-dropdown" style="${INPUT}" aria-label="Classe">
                     ${classes.map(c => `<option value="${c.id}" ${c.id === classId ? 'selected' : ''}>${c.name}</option>`).join('')}</select>` : ''}
@@ -201,24 +201,24 @@ export async function renderTeacherSchedule(container) {
             </div>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:24px;">
+        <div class="u-mb-24 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-chalkboard-user"></i> Mes classes et matières</span></div>
             ${assignments.length === 0
                 ? muted("Aucune classe ne vous est encore affectée. Demandez à la direction de vous attribuer vos classes et matières.")
-                : `<div style="display:flex; flex-wrap:wrap; gap:8px;">${assignments.map(a =>
+                : `<div class="u-flex u-wrap u-gap-8">${assignments.map(a =>
                     `<span class="status-badge" style="font-size:12px; padding:4px 10px;">${a.class_name} · ${a.subject}</span>`).join('')}</div>`}
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:24px;">
+        <div class="u-mb-24 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-calendar-days"></i> Ma semaine</span></div>
             ${weekGrid(slots, { extra: (s) => s.class_name })}
         </div>
 
         ${assignments.length ? `
-        <div class="profile-section-card" style="margin-bottom:24px;">
+        <div class="u-mb-24 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-book-bookmark"></i> Donner un devoir</span></div>
             <form id="hw-form" style="display:flex; flex-direction:column; gap:12px; max-width:640px;">
-                <div style="display:flex; flex-wrap:wrap; gap:12px;">
+                <div class="u-flex u-wrap u-gap-12">
                     <div><label for="hw-target" style="${LABEL}">CLASSE ET MATIÈRE</label>
                         <select id="hw-target" class="filter-dropdown" style="${INPUT}">
                             ${assignments.map((a, i) => `<option value="${i}">${a.class_name} · ${a.subject}</option>`).join('')}</select></div>

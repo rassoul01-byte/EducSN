@@ -25,7 +25,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
             <!-- Sticky Navbar -->
             <header style="position:sticky; top:0; z-index:1000; background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border-color); padding:14px 24px;">
                 <div style="max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; align-items:center;">
-                    <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" id="brand-logo-btn">
+                    <div class="u-flex u-items-center u-gap-10 u-pointer" id="brand-logo-btn">
                         <div style="width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg, #15803d, #166534); color:white; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; shadow:0 4px 12px rgba(21,128,61,0.2);">
                             <i class="fa-solid fa-graduation-cap"></i>
                         </div>
@@ -37,12 +37,12 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
 
                     <nav style="display:none; align-items:center; gap:24px;" class="desktop-nav-links">
                         <a href="#fonctionnalites" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;">Fonctionnalités</a>
-                        <a href="#suivi-decrochage" style="font-size:14px; font-weight:600; color:var(--accent-color); text-decoration:none; transition:color 0.2s;"><i class="fa-solid fa-chart-line" style="color:var(--accent-color);"></i> Suivi des élèves</a>
+                        <a href="#suivi-decrochage" style="font-size:14px; font-weight:600; color:var(--accent-color); text-decoration:none; transition:color 0.2s;"><i class="u-accent fa-solid fa-chart-line"></i> Suivi des élèves</a>
                         <a href="#senegal-bulletin" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;"><i class="fa-solid fa-scroll" style="color:#15803d;"></i> Bulletin Sénégal</a>
                         <a href="#tarifs" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;">Tarifs SaaS</a>
                     </nav>
 
-                    <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="u-flex u-items-center u-gap-10">
                         <button id="landing-login-btn" class="table-action-btn" style="border:1.5px solid #15803d; color:#15803d; background:transparent; font-weight:700; padding:10px 18px; border-radius:10px;">
                             Se connecter
                         </button>
@@ -68,7 +68,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                         Centralisez la gestion administrative, pédagogique et financière de votre établissement dans une plateforme simple, sécurisée et accessible partout au Sénégal.
                     </p>
 
-                    <div style="display:flex; justify-content:center; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:40px;">
+                    <div class="u-flex u-justify-center u-items-center u-gap-14 u-wrap u-mb-40">
                         <button id="hero-register-btn" style="background-color:#15803d; color:white; font-size:16px; font-weight:800; padding:16px 32px; border-radius:14px; border:none; cursor:pointer; box-shadow:0 10px 25px rgba(21,128,61,0.3); transition:all 0.2s;">
                             <i class="fa-solid fa-rocket"></i> Inscrire mon école (Essai Gratuit)
                         </button>
@@ -79,12 +79,12 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
 
                     <!-- Trust Badge -->
                     <div style="display:inline-flex; align-items:center; gap:16px; padding:12px 24px; background:white; border-radius:50px; border:1px solid #e2e8f0; box-shadow:0 4px 20px rgba(0,0,0,0.04); font-size:13px; color:#64748b;">
-                        <div style="display:flex; align-items:center; gap:6px;">
+                        <div class="u-flex u-items-center u-gap-6">
                             <img src="assets/wave_logo.png" alt="Wave" style="height:18px; border-radius:50%;">
                             <span style="font-weight:700; color:#0f172a;">Wave Direct</span>
                         </div>
                         <span>•</span>
-                        <div style="display:flex; align-items:center; gap:6px;">
+                        <div class="u-flex u-items-center u-gap-6">
                             <img src="assets/orange_money.png" alt="Orange Money" style="height:16px; border-radius:3px;">
                             <span style="font-weight:700; color:#0f172a;">Orange Money</span>
                         </div>

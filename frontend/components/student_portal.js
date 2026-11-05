@@ -3,7 +3,7 @@ import { state } from '../app.js';
 import { weekGrid, homeworkList } from './timetable_portal.js';
 
 export async function renderStudentPortal(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
     
     // Student linked to the logged-in account (set by app.js)
     const studentId = state.selectedParentStudentId;
@@ -23,11 +23,11 @@ export async function renderStudentPortal(container) {
         </div>
 
         <!-- Timetable and Homework tabs grid -->
-        <div class="parent-dashboard-grid" style="align-items: flex-start;">
+        <div class="u-items-start parent-dashboard-grid">
             <!-- Left: Weekly Timetable -->
-            <div class="profile-section-card" style="flex: 2;">
+            <div class="u-flex-2 profile-section-card">
                 <div class="section-card-title"><span><i class="fa-solid fa-calendar-days"></i> Emploi du Temps Hebdomadaire</span></div>
-                <p style="font-size:12px; color:var(--text-secondary); margin-bottom:16px;">
+                <p class="u-fs-sm u-muted u-mb-16">
                     Cours de la classe de ${s.class_name}, définis par la direction.
                 </p>
                 ${weekGrid(timetable)}
@@ -44,13 +44,13 @@ export async function renderStudentPortal(container) {
                 <!-- Academic Results Summary -->
                 <div class="profile-section-card">
                     <div class="section-card-title"><span><i class="fa-solid fa-chart-simple"></i> Mes Résultats Académiques</span></div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px;">
-                        <span style="font-size:14px; color:var(--text-secondary);">Moyenne Générale :</span>
-                        <strong style="font-size:22px; color:var(--accent-color);">${s.average !== null ? s.average + '/20' : 'N/A'}</strong>
+                    <div class="u-flex u-justify-between u-items-center u-mt-16">
+                        <span class="u-fs-base u-muted">Moyenne Générale :</span>
+                        <strong class="u-fs-3xl u-accent">${s.average !== null ? s.average + '/20' : 'N/A'}</strong>
                     </div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-                        <span style="font-size:14px; color:var(--text-secondary);">Absences totales :</span>
-                        <strong style="font-size:16px; color:var(--danger-color);">${s.absences_count} cours</strong>
+                    <div class="u-flex u-justify-between u-items-center u-mt-8">
+                        <span class="u-fs-base u-muted">Absences totales :</span>
+                        <strong class="u-fs-lg u-danger">${s.absences_count} cours</strong>
                     </div>
                 </div>
             </div>

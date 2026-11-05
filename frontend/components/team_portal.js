@@ -38,16 +38,16 @@ function openModal(innerHtml) {
 function showCredentials(data) {
     const waUrl = typeof data.whatsapp_url === 'string' && data.whatsapp_url.startsWith('https://wa.me/') ? data.whatsapp_url : null;
     const modal = openModal(`
-        <h2 style="font-size:19px; font-weight:800; margin:0 0 4px;"><i class="fa-solid fa-key" style="color:var(--accent-color);"></i> Accès créé pour ${data.user.full_name}</h2>
+        <h2 style="font-size:19px; font-weight:800; margin:0 0 4px;"><i class="u-accent fa-solid fa-key"></i> Accès créé pour ${data.user.full_name}</h2>
         <p style="font-size:13px; color:var(--text-secondary); margin:0 0 18px;">Transmettez ces informations à la personne. <strong>Le code ne sera plus affiché</strong> : en cas de perte, générez-en un nouveau.</p>
         <div style="display:grid; gap:10px; margin-bottom:18px;">
-            <div><div class="phone-input-lbl">IDENTIFIANT DE CONNEXION</div><code style="font-size:15px;">${data.identifier}</code></div>
+            <div><div class="phone-input-lbl">IDENTIFIANT DE CONNEXION</div><code class="u-fs-base-plus">${data.identifier}</code></div>
             <div><div class="phone-input-lbl">CODE D'ACTIVATION (valable ${data.expires_in_days} jours)</div>
                 <div id="team-code" style="font-size:28px; font-weight:800; letter-spacing:4px; color:var(--accent-color);">${data.activation_code}</div></div>
         </div>
         <label class="phone-input-lbl" for="team-message">MESSAGE À ENVOYER</label>
         <textarea id="team-message" class="phone-text-field" rows="6" readonly style="width:100%; margin-top:6px; resize:vertical;"></textarea>
-        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; justify-content:flex-end;">
+        <div class="u-flex u-wrap u-gap-10 u-mt-16 u-justify-end">
             <button class="table-action-btn" id="team-copy-btn"><i class="fa-solid fa-copy"></i> Copier le message</button>
             ${waUrl ? `<a class="table-action-btn" id="team-wa-btn" href="${waUrl}" target="_blank" rel="noopener" style="background:#25d366; color:#fff; border:none; text-decoration:none;"><i class="fa-brands fa-whatsapp"></i> Envoyer par WhatsApp</a>` : ''}
             <button class="save-section-btn" id="team-close-btn">J'ai transmis le code</button>
@@ -69,12 +69,12 @@ function askIdentifier(title, onSubmit) {
     const modal = openModal(`
         <h2 style="font-size:18px; font-weight:800; margin:0 0 6px;">${title}</h2>
         <p style="font-size:13px; color:var(--text-secondary); margin:0 0 16px;">Renseignez au moins un identifiant de connexion.</p>
-        <form id="team-id-form" style="display:grid; gap:12px;">
+        <form id="team-id-form" class="u-grid u-gap-12">
             <div><label class="phone-input-lbl" for="team-id-email">EMAIL</label>
-                <input id="team-id-email" type="email" class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="eleve@exemple.sn"></div>
+                <input id="team-id-email" type="email" class="u-w-full u-mt-6 phone-text-field" placeholder="eleve@exemple.sn"></div>
             <div><label class="phone-input-lbl" for="team-id-phone">TÉLÉPHONE</label>
-                <input id="team-id-phone" type="tel" class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="77 123 45 67"></div>
-            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <input id="team-id-phone" type="tel" class="u-w-full u-mt-6 phone-text-field" placeholder="77 123 45 67"></div>
+            <div class="u-flex u-gap-10 u-justify-end">
                 <button type="button" class="table-action-btn" id="team-id-cancel">Annuler</button>
                 <button type="submit" class="save-section-btn">Créer l'accès</button>
             </div>
@@ -94,7 +94,7 @@ function askIdentifier(title, onSubmit) {
 }
 
 export async function renderTeamPortal(container) {
-    container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
+    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
     const team = await fetchTeam();
 
     const familyAction = (status, userId, kind, studentId) => {
@@ -112,31 +112,31 @@ export async function renderTeamPortal(container) {
             </div>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:28px;">
+        <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-user-plus"></i> Ajouter un membre de l'équipe</span></div>
-            <form id="team-staff-form" style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end;">
+            <form id="team-staff-form" class="form-row">
                 <div style="flex:1 1 200px;"><label class="phone-input-lbl" for="staff-name">NOM COMPLET</label>
-                    <input id="staff-name" class="phone-text-field" required minlength="2" style="width:100%; margin-top:6px;" placeholder="Ex : Aïssatou Diallo"></div>
+                    <input id="staff-name" class="u-w-full u-mt-6 phone-text-field" required minlength="2" placeholder="Ex : Aïssatou Diallo"></div>
                 <div style="flex:0 1 160px;"><label class="phone-input-lbl" for="staff-role">RÔLE</label>
                     <select id="staff-role" class="phone-text-field" style="width:100%; margin-top:6px; background-color:var(--bg-primary); color:var(--text-primary);">
                         <option value="teacher">Enseignant</option>
                         <option value="accountant">Comptable</option>
                     </select></div>
                 <div style="flex:1 1 180px;"><label class="phone-input-lbl" for="staff-email">EMAIL</label>
-                    <input id="staff-email" type="email" class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="facultatif si téléphone"></div>
+                    <input id="staff-email" type="email" class="u-w-full u-mt-6 phone-text-field" placeholder="facultatif si téléphone"></div>
                 <div style="flex:1 1 150px;"><label class="phone-input-lbl" for="staff-phone">TÉLÉPHONE</label>
-                    <input id="staff-phone" type="tel" class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="77 123 45 67"></div>
+                    <input id="staff-phone" type="tel" class="u-w-full u-mt-6 phone-text-field" placeholder="77 123 45 67"></div>
                 <div style="flex:1 1 150px;" id="staff-speciality-wrap"><label class="phone-input-lbl" for="staff-speciality">MATIÈRE</label>
-                    <input id="staff-speciality" class="phone-text-field" style="width:100%; margin-top:6px;" placeholder="Ex : Mathématiques"></div>
+                    <input id="staff-speciality" class="u-w-full u-mt-6 phone-text-field" placeholder="Ex : Mathématiques"></div>
                 <button type="submit" class="save-section-btn" style="height:44px;">Créer l'accès</button>
             </form>
         </div>
 
-        <div class="profile-section-card" style="margin-bottom:28px;">
+        <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-users"></i> Équipe (${team.staff.length})</span></div>
-            <div style="overflow-x:auto;">
+            <div class="u-scroll-x">
                 <table class="data-table">
-                    <thead><tr><th>Nom</th><th>Rôle</th><th>Identifiant</th><th>Statut</th><th style="text-align:right;">Actions</th></tr></thead>
+                    <thead><tr><th>Nom</th><th>Rôle</th><th>Identifiant</th><th>Statut</th><th class="u-text-right">Actions</th></tr></thead>
                     <tbody>
                         ${team.staff.map(u => `
                             <tr>
@@ -144,9 +144,9 @@ export async function renderTeamPortal(container) {
                                 <td>${u.role_label}</td>
                                 <td><code>${u.email || u.phone || ''}</code></td>
                                 <td>${statusBadge(u.status)}</td>
-                                <td style="text-align:right;">
-                                    ${u.role === 'director' ? '<span style="font-size:12px; color:var(--text-secondary);">Vous</span>' : `
-                                    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+                                <td class="u-text-right">
+                                    ${u.role === 'director' ? '<span class="u-fs-sm u-muted">Vous</span>' : `
+                                    <div class="u-flex u-gap-8 u-justify-end u-wrap">
                                         <button class="table-action-btn team-new-code" data-user="${u.id}"><i class="fa-solid fa-rotate"></i> Nouveau code</button>
                                         <button class="table-action-btn team-toggle" data-user="${u.id}" data-active="${u.status !== 'disabled'}"
                                             style="color:${u.status === 'disabled' ? 'var(--success-color)' : 'var(--danger-color)'};">
@@ -163,18 +163,18 @@ export async function renderTeamPortal(container) {
             <div class="section-card-title"><span><i class="fa-solid fa-people-roof"></i> Accès des familles</span></div>
             <p style="font-size:13px; color:var(--text-secondary); margin:0 0 14px;">Un seul compte parent suffit pour tous ses enfants inscrits (même numéro de téléphone).</p>
             <input id="team-family-filter" class="phone-text-field" type="search" placeholder="Rechercher un élève ou un parent…" aria-label="Rechercher une famille" style="width:100%; max-width:360px; margin-bottom:14px;">
-            <div style="overflow-x:auto;">
+            <div class="u-scroll-x">
                 <table class="data-table">
                     <thead><tr><th>Élève</th><th>Classe</th><th>Parent</th><th>Accès parent</th><th>Accès élève</th></tr></thead>
                     <tbody id="team-family-rows">
-                        ${team.families.length === 0 ? `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-secondary);">Aucun élève inscrit. Importez vos élèves depuis le tableau de bord.</td></tr>` :
+                        ${team.families.length === 0 ? `<tr><td colspan="5" class="empty-cell">Aucun élève inscrit. Importez vos élèves depuis le tableau de bord.</td></tr>` :
                         team.families.map(f => `
                             <tr data-search="${(f.student_name + ' ' + (f.parent_name || '') + ' ' + (f.parent_phone || '')).toLowerCase()}">
                                 <td><strong>${f.student_name}</strong></td>
                                 <td>${f.class_name}</td>
-                                <td>${f.parent_name || '<em style="color:var(--text-secondary);">Non renseigné</em>'}<br><code style="font-size:11px;">${f.parent_phone || ''}</code></td>
-                                <td><div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">${statusBadge(f.parent_account_status)}${f.parent_name ? familyAction(f.parent_account_status, f.parent_user_id, 'parent', f.student_id) : ''}</div></td>
-                                <td><div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">${statusBadge(f.student_account_status)}${familyAction(f.student_account_status, f.student_user_id, 'student', f.student_id)}</div></td>
+                                <td>${f.parent_name || '<em class="u-muted">Non renseigné</em>'}<br><code class="u-fs-xs">${f.parent_phone || ''}</code></td>
+                                <td><div class="u-flex u-col u-gap-6 u-items-start">${statusBadge(f.parent_account_status)}${f.parent_name ? familyAction(f.parent_account_status, f.parent_user_id, 'parent', f.student_id) : ''}</div></td>
+                                <td><div class="u-flex u-col u-gap-6 u-items-start">${statusBadge(f.student_account_status)}${familyAction(f.student_account_status, f.student_user_id, 'student', f.student_id)}</div></td>
                             </tr>`).join('')}
                     </tbody>
                 </table>
