@@ -15,13 +15,16 @@ import models_educsn as models
 import security
 import seed_educsn
 from deps import ROLE_SUPERADMIN
+from services.observability import install_request_logging, setup_logging, setup_sentry
 from routers import (
-    audit, auth, dashboard, finance, mobile_money, notifications, online_payments, payments, pedagogy, report_cards,
+    audit, auth, dashboard, finance, health, mobile_money, notifications, online_payments, payments, pedagogy, report_cards,
     saas, students,
     subscriptions, team, timetable,
     whatsapp,
 )
 
+setup_logging()
+setup_sentry()  # does nothing without SENTRY_DSN
 logger = logging.getLogger("educsn")
 
 
@@ -95,6 +98,8 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+install_request_logging(app)
+
 # CORS: explicit origins only. Auth uses a Bearer header, so no credentials/cookies.
 app.add_middleware(
     CORSMiddleware,
@@ -106,6 +111,6 @@ app.add_middleware(
 
 # Order matters only for overlapping paths: e.g. /api/notifications/me is
 # declared before /api/notifications/{phone} inside routers/notifications.py.
-for module in (auth, team, dashboard, students, pedagogy, payments, mobile_money,
+for module in (health, auth, team, dashboard, students, pedagogy, payments, mobile_money,
                notifications, saas, whatsapp, audit, report_cards, finance, online_payments, timetable, subscriptions):
     app.include_router(module.router)

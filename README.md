@@ -263,6 +263,37 @@ Sans `DATABASE_URL` PostgreSQL, l'API refuse de démarrer sur Vercel : aucune do
 
 ---
 
+## 🛟 Sauvegardes et suivi
+
+### Sauvegardes
+
+Chaque nuit, GitHub Actions (`.github/workflows/backup.yml`) sauvegarde la base de production, **chiffre** le fichier, le restaure dans une base jetable pour vérifier qu'il est utilisable, puis le garde 30 jours. Le fichier contient des données de mineurs : il est chiffré, les journaux n'affichent aucune donnée ni aucun chiffre, et **le dépôt doit rester privé** (la sauvegarde refuse de tourner sinon). Toute personne ayant accès au dépôt peut télécharger ces fichiers chiffrés : limitez les accès.
+
+**À configurer une fois** dans *Settings → Secrets and variables → Actions* du dépôt. Tant que ce n'est pas fait, l'exécution échoue volontairement, pour que l'absence de sauvegarde ne passe pas inaperçue :
+* `BACKUP_DATABASE_URL` : la chaîne Supabase *Session pooler* (port 5432). Pas le *Transaction pooler* (6543), que `pg_dump` ne supporte pas, ni la connexion directe, en IPv6 seulement.
+* `BACKUP_PASSPHRASE` : une longue phrase aléatoire, par exemple `openssl rand -base64 48`. **Gardez-en une copie hors de GitHub (gestionnaire de mots de passe) : sans elle, aucune sauvegarde n'est récupérable**, et GitHub ne permet pas de relire un secret.
+
+Lancez ensuite *Actions → Sauvegarde → Run workflow* et vérifiez que l'exécution réussit.
+
+### Restaurer la production
+
+À faire au calme, et de préférence à deux. **Commencez toujours par une base neuve, jamais par-dessus la base en service.**
+1. Téléchargez le dernier artefact de *Actions → Sauvegarde* et décompressez-le.
+2. Créez un nouveau projet Supabase et copiez sa chaîne *Session pooler*.
+3. Restaurez avec un client PostgreSQL de version égale ou supérieure à celle de la sauvegarde :
+```bash
+gpg --decrypt educsn_AAAAMMJJ_HHMM.dump.gpg | pg_restore --dbname="<chaîne de la nouvelle base>" --schema=public --no-owner --no-privileges --exit-on-error
+```
+4. Vérifiez les données, puis pointez `DATABASE_URL` (Vercel) vers la nouvelle base et redéployez.
+
+### Suivi
+
+* **Journaux** : en production, une ligne JSON par requête (route, statut, durée, identifiant renvoyé dans l'en-tête `X-Request-ID`), visible dans les logs Vercel. Jamais l'URL réelle ni le contenu de la requête.
+* **Erreurs** : renseignez `SENTRY_DSN` dans Vercel pour activer Sentry (choisissez la région UE à la création du compte). Seuls le type de l'erreur et sa position dans le code partent, jamais son message ni les données. Sans cette variable, rien n'est envoyé.
+* **Disponibilité** : `GET /api/health` répond 200 si l'API joint la base, 503 sinon. À brancher sur un service de surveillance externe.
+
+---
+
 ## 🧹 Réinitialisation de la Base de Données
 
 Le démarrage ne supprime jamais de données (il applique seulement les migrations en attente).

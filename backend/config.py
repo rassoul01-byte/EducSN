@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     # Secret sent by Vercel Cron in "Authorization: Bearer <CRON_SECRET>"
     cron_secret: Optional[str] = Field(None, validation_alias=AliasChoices("CRON_SECRET"))
 
+    # Error tracking (see services/observability.py): nothing is sent without a DSN
+    sentry_dsn: Optional[str] = Field(None, validation_alias=AliasChoices("SENTRY_DSN"))
+    vercel_git_commit_sha: Optional[str] = Field(None, validation_alias=AliasChoices("VERCEL_GIT_COMMIT_SHA"))
+
     @property
     def behind_proxy(self) -> bool:
         return self.trust_proxy if self.trust_proxy is not None else self.is_serverless
