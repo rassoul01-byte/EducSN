@@ -108,6 +108,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["X-Total-Count"],
 )
 
 # Order matters only for overlapping paths: e.g. /api/notifications/me is

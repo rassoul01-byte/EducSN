@@ -172,6 +172,16 @@ export function fetchStudents(filters = {}, timeoutMs) {
     return getJson(`/students?${params.toString()}`, 'Failed to fetch students', timeoutMs);
 }
 
+/** One page of students, and how many match in total. */
+export async function fetchStudentsPage({ query, classId, limit, offset }) {
+    const params = new URLSearchParams({ limit, offset });
+    if (query) params.append('query', query);
+    if (classId) params.append('class_id', classId);
+    const res = await apiFetch(`${API_BASE_URL}/students?${params.toString()}`);
+    if (!res.ok) throw await errorFromResponse(res, 'Impossible de charger les élèves.');
+    return { students: await res.json(), total: parseInt(res.headers.get('X-Total-Count'), 10) || 0 };
+}
+
 export const fetchStudentDetail = (id) => getJson(`/students/${encodeURIComponent(id)}`, 'Failed to fetch student details');
 export const fetchMyStudents = () => getJson('/me/students', 'Failed to fetch linked students');
 export const addGrade = (gradeData) => postJson('/grades', gradeData, "Échec de l'enregistrement de la note");

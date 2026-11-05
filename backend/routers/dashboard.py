@@ -1,10 +1,10 @@
 """Director / accountant dashboards: statistics, classes, dropout risk, alerts."""
 import datetime
-
-
+from collections import Counter, defaultdict
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -15,9 +15,10 @@ from deps import (
 )
 from schemas.school import AlertRequest
 from services.notifications import add_notification, send_after_action
-from services.payments import TX_CONFIRMED, student_account
-from services.risk import ALERT_THRESHOLD, CRITERIA, method as risk_method, student_metrics
-from services.grading import TERMS, class_ranking
+from services.payments import TX_CONFIRMED
+from services.school_metrics import STUDENT_LINKS, SchoolMetrics
+from services.risk import ALERT_THRESHOLD, CRITERIA, method as risk_method
+from services.grading import TERMS, class_ranking, weighted_average
 
 router = APIRouter(tags=["Tableau de bord"])
 
@@ -50,50 +51,52 @@ def get_summary(
     user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT)),
 ):
     school_id = school_id_of(user)
-    q_students = db.query(models.Student).filter(models.Student.school_id == school_id)
-    q_atts = db.query(models.Attendance).filter(models.Attendance.school_id == school_id)
-    q_payments = db.query(models.Payment).filter(
-        models.Payment.school_id == school_id, models.Payment.status == TX_CONFIRMED
-    )
+    students = db.query(models.Student).filter(models.Student.school_id == school_id).all()
+    data = SchoolMetrics(db, school_id)
 
-    total_students = q_students.count()
+    total_students = len(students)
     total_classes = db.query(models.Class).filter(models.Class.school_id == school_id).count()
     total_teachers = db.query(models.Teacher).filter(models.Teacher.school_id == school_id).count()
 
     term = school_current_term(db, school_id)
-    student_averages = [r["average"] for c in db.query(models.Class.id).filter(models.Class.school_id == school_id).all()
-                        for r in class_ranking(db, c[0], term)]
+    student_averages = []
+    for s in students:
+        average = weighted_average(g for g in data.grades[s.id] if g.term == term) if s.class_id else None
+        if average is not None:
+            student_averages.append(average)
     # None = no data yet (shown as "—"), which is not the same as a real 0
     general_average = round(sum(student_averages) / len(student_averages), 2) if student_averages else None
 
-    total_atts_cnt = q_atts.count()
-    presents = q_atts.filter(models.Attendance.status == "Présent").count()
+    today = datetime.date.today()
+    days = [(today - datetime.timedelta(days=i)) for i in range(6, -1, -1)]
+    a = models.Attendance
+    by_day = defaultdict(lambda: [0, 0])  # date -> [records, present]
+    for date, status, count in db.query(a.date, a.status, func.count()).filter(
+            a.school_id == school_id, a.date >= days[0].isoformat(), a.date <= today.isoformat()).group_by(a.date, a.status):
+        by_day[date][0] += count
+        by_day[date][1] += count if status == "Présent" else 0
+    history = []
+    for day in days:
+        total, present = by_day[day.isoformat()]
+        history.append({"date": day.strftime("%a %d %b"), "rate": round((present / total) * 100, 1) if total else 0.0})
+
+    total_atts_cnt = sum(len(rows) for rows in data.attendances.values())
+    presents = sum(1 for rows in data.attendances.values() for r in rows if r.status == "Présent")
     attendance_rate = round((presents / total_atts_cnt) * 100, 1) if total_atts_cnt else None
 
     # Finances: sum of every student's account (fee plans, confirmed money only)
-    accounts = [student_account(db, s) for s in q_students.all()]
-    total_expected = sum(a["total_due"] for a in accounts)
-    collected_from_students = sum(a["paid"] for a in accounts)
+    accounts = [data.account(s) for s in students]
+    total_expected = sum(acc["total_due"] for acc in accounts)
+    collected_from_students = sum(acc["paid"] for acc in accounts)
     # Money received for students deleted since then stays collected, but is no longer "due":
     # it counts in the total, not in the recovery rate of the current students.
-    total_collected = collected_from_students + round(sum(
-        p.amount or 0 for p in q_payments.filter(models.Payment.student_id.is_(None))))
-    due_to_date = sum(a["due_to_date"] for a in accounts)
-    total_overdue = sum(a["overdue_amount"] for a in accounts)
-    students_overdue = sum(1 for a in accounts if a["overdue_amount"] > 0)
+    confirmed = [p for rows in data.payments.values() for p in rows if p.status == TX_CONFIRMED]
+    total_collected = collected_from_students + round(sum(p.amount or 0 for p in data.payments[None] if p.status == TX_CONFIRMED))
+    due_to_date = sum(acc["due_to_date"] for acc in accounts)
+    total_overdue = sum(acc["overdue_amount"] for acc in accounts)
+    students_overdue = sum(1 for acc in accounts if acc["overdue_amount"] > 0)
     recovery_rate = round((collected_from_students / total_expected) * 100, 1) if total_expected > 0 else None
-
-    paid = q_payments
-    history = []
-    today = datetime.date.today()
-    for i in range(6, -1, -1):
-        day_str = (today - datetime.timedelta(days=i)).isoformat()
-        day_total = q_atts.filter(models.Attendance.date == day_str).count()
-        day_presents = q_atts.filter(models.Attendance.date == day_str, models.Attendance.status == "Présent").count()
-        history.append({
-            "date": (today - datetime.timedelta(days=i)).strftime("%a %d %b"),
-            "rate": round((day_presents / day_total) * 100, 1) if day_total else 0.0,
-        })
+    methods = Counter(p.method for p in confirmed)
 
     return {
         "total_students": total_students,
@@ -109,9 +112,9 @@ def get_summary(
         "total_overdue": total_overdue,
         "students_overdue": students_overdue,
         "payments_by_method": {
-            "Wave": paid.filter(models.Payment.method == "Wave").count(),
-            "Orange Money": paid.filter(models.Payment.method == "Orange Money").count(),
-            "Espèces": paid.filter(models.Payment.method == "Cash").count(),
+            "Wave": methods["Wave"],
+            "Orange Money": methods["Orange Money"],
+            "Espèces": methods["Cash"],
         },
         "attendance_history": history,
     }
@@ -128,21 +131,41 @@ def get_classes(
     classes = db.query(models.Class).filter(models.Class.school_id == school_id)
     if user.role == ROLE_TEACHER:
         classes = classes.filter(models.Class.id.in_(teacher_class_ids(user) or {-1}))
-    for c in classes.order_by(models.Class.name).all():
-        students_count = db.query(models.Student).filter(models.Student.class_id == c.id).count()
-        averages = [r["average"] for r in class_ranking(db, c.id, term)]
-        atts = db.query(models.Attendance.status).join(models.Student, models.Attendance.student_id == models.Student.id) \
-            .filter(models.Student.class_id == c.id).all()
-        presents = sum(1 for a in atts if a[0] == "Présent")
+    classes = classes.order_by(models.Class.name).all()
+    class_ids = [c.id for c in classes]
+
+    s, a, g = models.Student, models.Attendance, models.Grade
+    headcount = dict(db.query(s.class_id, func.count()).filter(s.class_id.in_(class_ids)).group_by(s.class_id).all())
+    attendance = defaultdict(lambda: [0, 0])  # class -> [records, present]
+    for cid, status, count in db.query(s.class_id, a.status, func.count()).join(s, a.student_id == s.id) \
+            .filter(s.class_id.in_(class_ids)).group_by(s.class_id, a.status):
+        attendance[cid][0] += count
+        attendance[cid][1] += count if status == "Présent" else 0
+    grades_by_student = defaultdict(list)
+    class_of = {}
+    for row in db.query(s.class_id, g.student_id, g.subject, g.score, g.coefficient, g.kind).join(s, g.student_id == s.id) \
+            .filter(s.class_id.in_(class_ids), g.term == term):
+        grades_by_student[row.student_id].append(row)
+        class_of[row.student_id] = row.class_id
+    averages_by_class = defaultdict(list)
+    for student_id, grades in grades_by_student.items():
+        average = weighted_average(grades)
+        if average is not None:
+            averages_by_class[class_of[student_id]].append(average)
+
+    results = []
+    for c in classes:
+        averages = averages_by_class[c.id]
+        records, presents = attendance[c.id]
         results.append({
             "id": c.id,
             "name": c.name,
             "level": c.level,
             "room": c.room,
-            "headcount": students_count,
+            "headcount": headcount.get(c.id, 0),
             "average": round(sum(averages) / len(averages), 2) if averages else None,
             "term": term,
-            "attendance_rate": round((presents / len(atts)) * 100, 1) if atts else 0.0,
+            "attendance_rate": round((presents / records) * 100, 1) if records else 0.0,
         })
     return results
 
@@ -160,8 +183,10 @@ def get_dropout_risk(
 ):
     """Students whose risk indicator reaches the alert threshold, highest first, with the reasons."""
     risk_list = []
-    for s in db.query(models.Student).filter(models.Student.school_id == school_id_of(user)).all():
-        m = student_metrics(db, s)
+    school_id = school_id_of(user)
+    data = SchoolMetrics(db, school_id)
+    for s in db.query(models.Student).options(*STUDENT_LINKS).filter(models.Student.school_id == school_id).all():
+        m = data.metrics(s)
         if m["risk_score"] < ALERT_THRESHOLD:
             continue
         # Reasons use exactly the data that fed the score

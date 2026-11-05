@@ -10,6 +10,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from database import get_db
+from services.school_metrics import STUDENT_LINKS
 from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER, ROLE_PARENT, ROLE_STUDENT
 from services import accounts, audit
 import models_educsn as models
@@ -108,7 +109,7 @@ def get_team(db: Session = Depends(get_db), director: models.User = Depends(requ
         models.User.school_id == school_id, models.User.role.in_([ROLE_PARENT, ROLE_STUDENT])).all()}
 
     families = []
-    students = db.query(models.Student).filter(models.Student.school_id == school_id) \
+    students = db.query(models.Student).options(*STUDENT_LINKS).filter(models.Student.school_id == school_id) \
         .order_by(models.Student.last_name, models.Student.first_name).all()
     for s in students:
         parent = s.parent

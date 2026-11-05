@@ -2130,6 +2130,15 @@ body {
     display: contents;
 }
 
+.students-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+}
+
 /* ---- Privacy policy (frontend/components/privacy_portal.js) ------------------------------- */
 .privacy-page {
     max-width: 760px;

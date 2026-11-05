@@ -101,6 +101,12 @@ def current_term(db: Session, student_id: int) -> str:
     return last[0] if last and last[0] else DEFAULT_TERM
 
 
+def current_term_of(grades: Iterable) -> str:
+    """Same rule as current_term(), on marks already read."""
+    latest = max(grades, key=lambda g: (g.date or "", g.id), default=None)
+    return latest.term if latest is not None and latest.term else DEFAULT_TERM
+
+
 def term_average(db: Session, student_id: int, term: str) -> Optional[float]:
     grades = db.query(models.Grade).filter(models.Grade.student_id == student_id, models.Grade.term == term).all()
     return weighted_average(grades)

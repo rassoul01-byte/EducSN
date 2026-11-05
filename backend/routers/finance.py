@@ -13,7 +13,8 @@ import models_educsn as models
 from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT
 from services import audit
 from services.accounts import normalize_phone
-from services.payments import plan_for, schedule, student_account
+from services.payments import plan_for, schedule
+from services.school_metrics import STUDENT_LINKS, SchoolMetrics
 from services.school_year import school_year
 
 router = APIRouter(tags=["Finances"])
@@ -153,15 +154,16 @@ def _csv_response(rows, header, filename: str) -> Response:
 
 
 def _students(db: Session, user: models.User):
-    return db.query(models.Student).filter(models.Student.school_id == school_id_of(user)) \
+    return db.query(models.Student).options(*STUDENT_LINKS).filter(models.Student.school_id == school_id_of(user)) \
         .order_by(models.Student.last_name, models.Student.first_name).all()
 
 
 @router.get("/api/finance/export/balances.csv")
 def export_balances(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT))):
     rows = []
+    data = SchoolMetrics(db, school_id_of(user))
     for s in _students(db, user):
-        a = student_account(db, s)
+        a = data.account(s)
         rows.append([s.student_number, s.last_name, s.first_name, s.school_class.name if s.school_class else "",
                      s.parent.name if s.parent else "", s.parent.phone if s.parent else "",
                      a["total_due"], a["paid"], a["balance"], a["overdue_amount"], a["pending"], a["status"]])

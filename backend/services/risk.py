@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 import models_educsn as models
 from services.payments import student_account, risk_payment_status
-from services.grading import current_term, term_average
+from services.grading import current_term_of, weighted_average
 
 
 RISK_WEIGHTS = {"assiduite": 0.40, "performance": 0.35, "financier": 0.15, "historique": 0.10}
@@ -71,13 +71,19 @@ def risk_level_of(score: float) -> str:
 
 
 def student_metrics(db: Session, s: models.Student) -> dict:
-    # Weighted average (coefficients) of the student's current period
-    avg = term_average(db, s.id, current_term(db, s.id))
+    grades = db.query(models.Grade).filter(models.Grade.student_id == s.id).all()
     atts = db.query(models.Attendance).filter(models.Attendance.student_id == s.id).all()
+    return metrics_from(s, grades, atts, student_account(db, s))
+
+
+def metrics_from(s: models.Student, grades: list, atts: list, account: dict) -> dict:
+    """The figures of a student from data already read (rows or objects)."""
+    # Weighted average (coefficients) of the student's current period
+    term = current_term_of(grades)
+    avg = weighted_average(g for g in grades if g.term == term)
     total_absences = sum(1 for a in atts if a.status == "Absent")
     unjustified = sum(1 for a in atts if a.status == "Absent" and not a.is_justified)
     att_rate = round(((len(atts) - total_absences) / len(atts)) * 100, 1) if atts else 0.0
-    account = student_account(db, s)
     payment_status = account["status"]
     # The risk indicator looks at arrears (overdue fees), not at the yearly total
     risk_payment = risk_payment_status(account)

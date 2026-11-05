@@ -104,13 +104,29 @@ def _payment_options(school: Optional[models.School]) -> dict:
     }
 
 
+def plans_of_school(db: Session, school_id: str, year: str) -> dict:
+    """Every plan of the school for the year, by class (None = default plan)."""
+    plans = db.query(models.FeePlan).filter(models.FeePlan.school_id == school_id, models.FeePlan.school_year == year)
+    return {p.class_id: p for p in plans}
+
+
+def pick_plan(plans: dict, class_id: Optional[int]) -> Optional[models.FeePlan]:
+    return plans.get(class_id) or plans.get(None)
+
+
 def student_account(db: Session, student: models.Student, today: Optional[datetime.date] = None) -> dict:
     today = today or datetime.date.today()
     year = school_year(today)
-    items = schedule(plan_for(db, student.school_id, student.class_id, year), year)
-
+    plan = plan_for(db, student.school_id, student.class_id, year)
     txs = db.query(models.Payment).filter(models.Payment.student_id == student.id) \
         .order_by(models.Payment.id.asc()).all()
+    return account_from(plan, txs, student.school, today, year)
+
+
+def account_from(plan: Optional[models.FeePlan], txs: list, school: Optional[models.School],
+                 today: datetime.date, year: str) -> dict:
+    """The account of a student from data already read: txs oldest first (rows or Payment objects)."""
+    items = schedule(plan, year)
     confirmed = [p for p in txs if p.status == TX_CONFIRMED]
     paid = round(sum(p.amount or 0 for p in confirmed))
     pending = round(sum(p.amount or 0 for p in txs if p.status == TX_PENDING))
@@ -147,7 +163,7 @@ def student_account(db: Session, student: models.Student, today: Optional[dateti
                      "due_date": next_item["due_date"]} if next_item else None,
         "schedule": items,
         "transactions": [_tx_out(p) for p in reversed(txs)],
-        "payment_options": _payment_options(student.school),
+        "payment_options": _payment_options(school),
         # Last payment (kept for the screens that show it)
         "date": last.date if last else None,
         "method": last.method if last else None,

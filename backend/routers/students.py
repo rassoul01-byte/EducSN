@@ -4,7 +4,7 @@ import secrets
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -16,6 +16,7 @@ from deps import (
 from schemas.school import StudentImportRequest
 from services import accounts, audit
 from services.risk import student_metrics
+from services.school_metrics import STUDENT_LINKS, SchoolMetrics
 from services.grading import TERMS, student_report
 
 router = APIRouter(tags=["Élèves"])
@@ -23,29 +24,41 @@ router = APIRouter(tags=["Élèves"])
 
 @router.get("/api/students")
 def get_students(
+    response: Response,
     query: Optional[str] = None,
     class_id: Optional[int] = None,
+    limit: Optional[int] = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     user: models.User = Depends(require_roles(*STAFF_ROLES)),
 ):
+    """Students with their figures. With limit: one page, and the total in X-Total-Count."""
     school_id = school_id_of(user)
     q = db.query(models.Student).join(models.Class, models.Student.class_id == models.Class.id) \
         .filter(models.Student.school_id == school_id)
     if query:
-        search = f"%{query[:80]}%"
+        search = query[:80]
+        full_name = models.Student.first_name + " " + models.Student.last_name
         q = q.filter(
-            models.Student.first_name.like(search)
-            | models.Student.last_name.like(search)
-            | models.Student.student_number.like(search)
+            full_name.icontains(search, autoescape=True)
+            | models.Student.student_number.icontains(search, autoescape=True)
         )
     if class_id:
         q = q.filter(models.Student.class_id == class_id)
     if user.role == ROLE_TEACHER:
         q = q.filter(models.Student.class_id.in_(teacher_class_ids(user) or {-1}))
 
+    response.headers["X-Total-Count"] = str(q.count())
+    # The id makes the order stable: a student never appears on two pages
+    q = q.options(*STUDENT_LINKS).order_by(models.Student.last_name.asc(), models.Student.first_name.asc(), models.Student.id.asc())
+    if limit is not None:
+        q = q.offset(offset).limit(limit)
+    students = q.all()
+    data = SchoolMetrics(db, school_id, [s.id for s in students])
+
     results = []
-    for s in q.order_by(models.Student.last_name.asc()).all():
-        m = student_metrics(db, s)
+    for s in students:
+        m = data.metrics(s)
         results.append({
             "id": s.id,
             "first_name": s.first_name,

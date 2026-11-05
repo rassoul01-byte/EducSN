@@ -258,6 +258,8 @@ npm ci
 npx playwright install chromium
 npm run test:e2e
 ```
+Pour mesurer les écrans sur une école de taille réelle (base jetable uniquement) : `cd backend && DATABASE_URL=... python ../tools/perf_school.py 1000`. Le nombre de requêtes SQL d'un écran ne doit pas dépendre du nombre d'élèves : `tests/test_performance.py` y veille.
+
 La couverture du backend se mesure avec `cd backend && python -m pytest --cov`.
 
 ---

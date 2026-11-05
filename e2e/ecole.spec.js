@@ -147,6 +147,24 @@ test('le directeur importe ses élèves et crée les accès', async ({ page }) =
     await toast(page, 'Numéros de paiement enregistrés');
 });
 
+test('la liste des élèves se cherche et se filtre sur le serveur', async ({ page }) => {
+    await login(page, school.director);
+    await page.goto('/#/eleves');
+    await expect(page.locator('#students-table-body tr')).toHaveCount(2);
+    await expect(page.locator('#students-pager')).toContainText('2 élève(s)');
+
+    const searched = page.waitForResponse(r => r.url().includes('query=awa'));
+    await page.locator('#students-search').fill('awa');
+    await searched;
+    await expect(page.locator('#students-table-body tr')).toHaveCount(1);
+    await expect(page.locator('#students-table-body')).toContainText('Awa Ndiaye');
+
+    await page.locator('#students-search').fill('');
+    await expect(page.locator('#students-table-body tr')).toHaveCount(2);
+    await page.locator('#class-filter-dropdown').selectOption({ label: '3ème A' });
+    await expect(page.locator('#students-table-body')).toContainText('Aucun élève');
+});
+
 test('une réponse lente n\'écrase pas l\'écran affiché ensuite', async ({ page }) => {
     await login(page, school.director);
     await page.goto('/#/eleves');

@@ -1,4 +1,4 @@
-import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch, downloadFile, deleteStudent } from '../api.js';
+import { fetchSummary, fetchClasses, fetchStudentsPage, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch, downloadFile, deleteStudent } from '../api.js';
 import { notifyError, refreshView, confirmDialog, loadingHtml } from '../ui_states.js';
 import { openStudentImportModal } from './import_students_modal.js';
 import { state } from '../app.js';
@@ -385,11 +385,12 @@ function initCharts(summary) {
     }
 }
 
+const STUDENTS_PER_PAGE = 50;
+
 export async function renderStudentsList(container, onViewProfile) {
     container.innerHTML = loadingHtml();
 
     const classes = await fetchClasses();
-    const students = await fetchStudents();
 
     container.innerHTML = `
         <div class="view-title-container">
@@ -454,10 +455,11 @@ export async function renderStudentsList(container, onViewProfile) {
                     </tr>
                 </thead>
                 <tbody id="students-table-body">
-                    <!-- Loaded dynamically via filterStudents() -->
+                    <!-- Filled by loadPage() -->
                 </tbody>
             </table>
         </div>
+        <div id="students-pager" class="students-pager" aria-live="polite"></div>
     `;
 
     document.getElementById('school-export-btn').addEventListener('click', () =>
@@ -466,29 +468,50 @@ export async function renderStudentsList(container, onViewProfile) {
     const searchEl = document.getElementById('students-search');
     const filterEl = document.getElementById('class-filter-dropdown');
 
-    // Initial load of students list
-    filterStudents(students, '', null, onViewProfile);
+    const page = { offset: 0 };
+    let latest = 0;
 
-    // Add real-time event listeners
-    searchEl.addEventListener('input', (e) => {
-        filterStudents(students, e.target.value, filterEl.value, onViewProfile);
-    });
+    // One page at a time, searched on the server: a school may have thousands of students
+    async function loadPage() {
+        const request = ++latest;
+        const query = searchEl.value.trim();
+        const classId = filterEl.value;
+        try {
+            const { students, total } = await fetchStudentsPage({ query, classId, limit: STUDENTS_PER_PAGE, offset: page.offset });
+            if (request !== latest || !container.isConnected) return; // a more recent search is on its way
+            filterStudents(students, query, classId, onViewProfile);
+            renderPager(total);
+        } catch (err) {
+            if (request === latest) notifyError(err);
+        }
+    }
 
-    filterEl.addEventListener('change', (e) => {
-        filterStudents(students, searchEl.value, e.target.value, onViewProfile);
+    function renderPager(total) {
+        const pager = document.getElementById('students-pager');
+        if (!pager) return;
+        if (total <= STUDENTS_PER_PAGE) { pager.innerHTML = total ? `<span class="u-fs-sm u-muted">${total} élève(s)</span>` : ''; return; }
+        const last = Math.min(page.offset + STUDENTS_PER_PAGE, total);
+        pager.innerHTML = `
+            <button type="button" class="table-action-btn" id="students-prev" ${page.offset === 0 ? 'disabled' : ''}>← Précédents</button>
+            <span class="u-fs-sm u-muted">${page.offset + 1} à ${last} sur ${total} élèves</span>
+            <button type="button" class="table-action-btn" id="students-next" ${last >= total ? 'disabled' : ''}>Suivants →</button>`;
+        pager.querySelector('#students-prev').addEventListener('click', () => { page.offset -= STUDENTS_PER_PAGE; loadPage(); });
+        pager.querySelector('#students-next').addEventListener('click', () => { page.offset += STUDENTS_PER_PAGE; loadPage(); });
+    }
+
+    let searchTimer = null;
+    searchEl.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { page.offset = 0; loadPage(); }, 300); // when the typing pauses
     });
+    filterEl.addEventListener('change', () => { page.offset = 0; loadPage(); });
+
+    await loadPage();
 }
 
-function filterStudents(students, query, classId, onViewProfile) {
+function filterStudents(filtered, query, classId, onViewProfile) {
     const tableBody = document.getElementById('students-table-body');
     if (!tableBody) return;
-
-    const filtered = students.filter(s => {
-        const matchesQuery = s.name.toLowerCase().includes(query.toLowerCase()) ||
-                             s.student_number.toLowerCase().includes(query.toLowerCase());
-        const matchesClass = !classId || s.class_id == classId;
-        return matchesQuery && matchesClass;
-    });
 
     if (filtered.length === 0) {
         tableBody.innerHTML = `<tr><td colspan="8" class="empty-cell">${query || classId ? 'Aucun élève ne correspond à cette recherche.' : 'Aucun élève inscrit pour le moment. Importez-les depuis le tableau de bord.'}</td></tr>`;
