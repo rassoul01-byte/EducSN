@@ -1,16 +1,17 @@
 import { fetchStudentDetail, fetchTimetable, fetchHomework } from '../api.js';
+import { loadingHtml, emptyHtml } from '../ui_states.js';
 import { state } from '../app.js';
 import { weekGrid, homeworkList } from './timetable_portal.js';
 
 export async function renderStudentPortal(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
     
     // Student linked to the logged-in account (set by app.js)
     const studentId = state.selectedParentStudentId;
     const s = await fetchStudentDetail(studentId);
     
     const [timetable, homeworks] = s.class_id
-        ? await Promise.all([fetchTimetable(s.class_id).catch(() => []), fetchHomework(s.class_id).catch(() => [])])
+        ? await Promise.all([fetchTimetable(s.class_id).catch(() => null), fetchHomework(s.class_id).catch(() => null)])
         : [[], []];
     const isParent = state.role === 'parent';
     
@@ -30,7 +31,7 @@ export async function renderStudentPortal(container) {
                 <p class="u-fs-sm u-muted u-mb-16">
                     Cours de la classe de ${s.class_name}, définis par la direction.
                 </p>
-                ${weekGrid(timetable)}
+                ${timetable ? weekGrid(timetable) : emptyHtml({ icon: 'fa-wifi', title: 'Emploi du temps indisponible', text: 'Il n\'a pas pu être chargé. Réessayez plus tard.', compact: true })}
             </div>
 
             <!-- Right: Homework Assignments and Grades -->
@@ -38,7 +39,7 @@ export async function renderStudentPortal(container) {
                 <!-- Homework Card -->
                 <div class="profile-section-card">
                     <div class="section-card-title"><span><i class="fa-solid fa-book-bookmark"></i> Cahier de Textes & Devoirs</span></div>
-                    <div style="margin-top:12px; max-height:420px; overflow-y:auto;">${homeworkList(homeworks)}</div>
+                    <div style="margin-top:12px; max-height:420px; overflow-y:auto;">${homeworks ? homeworkList(homeworks) : emptyHtml({ icon: 'fa-wifi', title: 'Devoirs indisponibles', text: 'Ils n\'ont pas pu être chargés. Réessayez plus tard.', compact: true })}</div>
                 </div>
 
                 <!-- Academic Results Summary -->

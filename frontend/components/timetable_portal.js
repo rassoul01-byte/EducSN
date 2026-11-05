@@ -6,6 +6,7 @@ import {
     fetchHomework, addHomework, deleteHomework, WEEK_DAYS, formatDateFr,
 } from '../api.js';
 import { state } from '../app.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 
 // Usual subjects (free entry also possible)
 export const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', 'Arabe', 'Histoire-Géographie', 'Sciences Physiques',
@@ -13,7 +14,7 @@ export const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', '
 
 const LABEL = 'display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;';
 const INPUT = 'padding:6px 12px; font-size:13px;';
-const loader = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+const loader = loadingHtml();
 const muted = (text) => `<p style="font-size:13px; color:var(--text-secondary); margin:8px 0;">${text}</p>`;
 
 /** Week grid: one column per day. Each slot shows hours, subject and the extra line (class or teacher). */
@@ -62,7 +63,7 @@ function wireDeletes(container, selector, action, refresh, confirmText) {
     container.querySelectorAll(selector).forEach(btn => btn.addEventListener('click', async () => {
         if (confirmText && !confirm(confirmText)) return;
         btn.disabled = true;
-        try { await action(btn.dataset.id); refresh(); } catch (err) { alert(err.message); btn.disabled = false; }
+        try { await action(btn.dataset.id); refresh(); } catch (err) { notifyError(err); btn.disabled = false; }
     }));
 }
 
@@ -156,7 +157,7 @@ export async function renderDirectorTimetable(container) {
             });
             window.showToast?.('Affectation enregistrée.');
             refresh();
-        } catch (err) { alert(err.message); }
+        } catch (err) { notifyError(err); }
     });
     wireDeletes(container, '.as-delete', deleteAssignment, refresh, "Retirer cette matière à l'enseignant ?");
 
@@ -176,7 +177,7 @@ export async function renderDirectorTimetable(container) {
             });
             window.showToast?.('Cours ajouté.');
             refresh();
-        } catch (err) { alert(err.message); }
+        } catch (err) { notifyError(err); }
     });
     wireDeletes(container, '.slot-delete', deleteTimetableSlot, refresh, 'Supprimer ce cours ?');
 }
@@ -249,7 +250,7 @@ export async function renderTeacherSchedule(container) {
             });
             window.showToast?.('Devoir publié : élèves et parents le voient dans leur espace.');
             refresh();
-        } catch (err) { alert(err.message); }
+        } catch (err) { notifyError(err); }
     });
     wireDeletes(container, '.hw-delete', deleteHomework, refresh, 'Supprimer ce devoir ?');
 }

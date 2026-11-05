@@ -6,6 +6,7 @@ import {
     fetchFeePlans, saveFeePlan, resetFeePlan, fetchStudentAccount, payCash, openPdf, downloadFile, reconcilePayments
 } from '../api.js';
 import { state } from '../app.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 
 const MONTHS = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
@@ -80,12 +81,12 @@ function accountModal(student, acc) {
     document.body.append(modal);
     modal.querySelector('#account-close').addEventListener('click', () => modal.remove());
     modal.querySelectorAll('.receipt-btn').forEach(btn => btn.addEventListener('click', () => {
-        openPdf(`/payments/${btn.dataset.id}/receipt.pdf`, `recu_${btn.dataset.receipt}.pdf`).catch(err => alert(err.message));
+        openPdf(`/payments/${btn.dataset.id}/receipt.pdf`, `recu_${btn.dataset.receipt}.pdf`).catch(err => notifyError(err));
     }));
 }
 
 export async function renderComptablePortal(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
     const canEditPlans = state.role === 'director';
     const [summary, students, pending, plans] = await Promise.all([fetchSummary(), fetchStudents(), fetchPendingPayments(), fetchFeePlans()]);
     const debtors = students.filter(s => s.balance > 0).sort((a, b) => b.overdue_amount - a.overdue_amount || b.balance - a.balance);
@@ -104,7 +105,7 @@ export async function renderComptablePortal(container) {
 
         <div class="u-mb-28 summary-cards-grid">
             ${statCard('Encaissé', fcfa(summary.total_collected), `sur ${fcfa(summary.total_expected)} dus pour l'année`, 'var(--accent-color)', 'fa-sack-dollar')}
-            ${statCard('Taux de recouvrement', `${summary.recovery_rate}%`, `Exigible à date : ${fcfa(summary.due_to_date)}`, 'var(--success-color)', 'fa-chart-line')}
+            ${statCard('Taux de recouvrement', summary.recovery_rate === null ? '—' : `${summary.recovery_rate}%`, `Exigible à date : ${fcfa(summary.due_to_date)}`, 'var(--success-color)', 'fa-chart-line')}
             ${statCard('En retard', fcfa(summary.total_overdue), `${summary.students_overdue} élève(s) concerné(s)`, 'var(--danger-color)', 'fa-triangle-exclamation')}
         </div>
 
@@ -189,9 +190,9 @@ export async function renderComptablePortal(container) {
     const refresh = () => renderComptablePortal(container);
 
     container.querySelector('#export-balances').addEventListener('click', () =>
-        downloadFile('/finance/export/balances.csv', `soldes_scolarite_${plans.school_year.replace(/\s/g, '')}.csv`).catch(err => alert(err.message)));
+        downloadFile('/finance/export/balances.csv', `soldes_scolarite_${plans.school_year.replace(/\s/g, '')}.csv`).catch(err => notifyError(err)));
     container.querySelector('#export-journal').addEventListener('click', () =>
-        downloadFile('/finance/export/transactions.csv', 'journal_encaissements.csv').catch(err => alert(err.message)));
+        downloadFile('/finance/export/transactions.csv', 'journal_encaissements.csv').catch(err => notifyError(err)));
 
     container.querySelector('#reconcile-btn').addEventListener('click', async (e) => {
         const btn = e.currentTarget;
@@ -201,7 +202,7 @@ export async function renderComptablePortal(container) {
             window.showToast?.(r.checked === 0 ? 'Aucun paiement en ligne en attente.'
                 : `${r.checked} vérifié(s) : ${r.confirmed} confirmé(s), ${r.rejected} rejeté(s), ${r.still_pending} toujours en attente.`);
             refresh();
-        } catch (err) { alert(err.message); btn.disabled = false; }
+        } catch (err) { notifyError(err); btn.disabled = false; }
     });
 
     container.querySelectorAll('.confirm-payment-btn').forEach(btn => btn.addEventListener('click', async () => {
@@ -212,7 +213,7 @@ export async function renderComptablePortal(container) {
             const res = await confirmPayment(btn.dataset.ref, approved);
             window.showToast?.(approved ? `Paiement confirmé - reçu ${res.receipt_number}.` : 'Demande rejetée.');
             refresh();
-        } catch (e) { alert(e.message); btn.disabled = false; }
+        } catch (e) { notifyError(e); btn.disabled = false; }
     }));
 
     container.querySelector('#cash-form').addEventListener('submit', async (e) => {
@@ -220,7 +221,7 @@ export async function renderComptablePortal(container) {
         const studentId = parseInt(container.querySelector('#cash-student').value, 10);
         const amount = parseInt(container.querySelector('#cash-amount').value, 10);
         const note = container.querySelector('#cash-note').value.trim() || null;
-        if (!studentId || !(amount > 0)) { alert('Choisissez un élève et un montant valide.'); return; }
+        if (!studentId || !(amount > 0)) { notifyError('Choisissez un élève et un montant valide.'); return; }
         const btn = e.submitter;
         if (btn) btn.disabled = true;
         try {
@@ -228,11 +229,11 @@ export async function renderComptablePortal(container) {
             window.showToast?.(res.message);
             await openPdf(`/payments/${res.payment_id}/receipt.pdf`, `recu_${res.receipt_number}.pdf`).catch(() => {});
             refresh();
-        } catch (err) { alert(err.message); if (btn) btn.disabled = false; }
+        } catch (err) { notifyError(err); if (btn) btn.disabled = false; }
     });
 
     container.querySelectorAll('.account-btn').forEach(btn => btn.addEventListener('click', async () => {
-        try { accountModal({ name: btn.dataset.name }, await fetchStudentAccount(btn.dataset.id)); } catch (e) { alert(e.message); }
+        try { accountModal({ name: btn.dataset.name }, await fetchStudentAccount(btn.dataset.id)); } catch (e) { notifyError(e); }
     }));
 
     container.querySelectorAll('.relance-btn').forEach(btn => btn.addEventListener('click', async () => {
@@ -243,7 +244,7 @@ export async function renderComptablePortal(container) {
                 message: `RAPPEL SCOLARITÉ : ${fcfa(btn.dataset.amount)} restent dus pour ${btn.dataset.name}. Merci de régulariser via Wave, Orange Money ou au secrétariat.`
             });
             btn.innerHTML = '✓ Relancé';
-        } catch (e) { alert(e.message); btn.disabled = false; }
+        } catch (e) { notifyError(e); btn.disabled = false; }
     }));
 
     container.querySelectorAll('.fee-plan-form').forEach(form => form.addEventListener('submit', async (e) => {
@@ -254,7 +255,7 @@ export async function renderComptablePortal(container) {
             await saveFeePlan(payload);
             window.showToast?.('Grille de frais enregistrée.');
             refresh();
-        } catch (err) { alert(err.message); }
+        } catch (err) { notifyError(err); }
     }));
 
     container.querySelectorAll('.edit-class-plan').forEach(btn => btn.addEventListener('click', () => {
@@ -264,6 +265,6 @@ export async function renderComptablePortal(container) {
 
     container.querySelectorAll('.reset-class-plan').forEach(btn => btn.addEventListener('click', async () => {
         if (!confirm('Cette classe reviendra à la grille par défaut. Continuer ?')) return;
-        try { await resetFeePlan(btn.dataset.class); refresh(); } catch (err) { alert(err.message); }
+        try { await resetFeePlan(btn.dataset.class); refresh(); } catch (err) { notifyError(err); }
     }));
 }

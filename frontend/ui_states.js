@@ -1,0 +1,71 @@
+// Screen states shared by every screen: loading, empty, error — and how action errors are shown.
+//
+//   loadingHtml('Chargement des élèves…')
+//   emptyHtml({ icon: 'fa-user-graduate', title: 'Aucun élève', text: '…', action: { id: 'x', label: 'Importer' } })
+//   errorHtml(err)            -> card adapted to the error (offline, forbidden, server…) + retry button
+//   notifyError(err, '…')     -> toast for a failed action (replaces alert())
+
+import { escapeHtml, OFFLINE_MESSAGE } from './api.js';
+
+export function loadingHtml(label = 'Chargement…') {
+    return `<div class="state-card state-loading loader-container" role="status">
+        <div class="loader" aria-hidden="true"></div>
+        <p class="state-text">${escapeHtml(label)}</p>
+    </div>`;
+}
+
+/** Empty list or screen: say why it is empty and, when possible, what to do. */
+export function emptyHtml({ icon = 'fa-inbox', title, text = '', action = null, compact = false } = {}) {
+    return `<div class="state-card state-empty${compact ? ' state-compact' : ''}">
+        <i class="fa-solid ${icon} state-icon" aria-hidden="true"></i>
+        <p class="state-title">${escapeHtml(title)}</p>
+        ${text ? `<p class="state-text">${escapeHtml(text)}</p>` : ''}
+        ${action ? `<button type="button" class="save-section-btn" id="${escapeHtml(action.id)}">${escapeHtml(action.label)}</button>` : ''}
+    </div>`;
+}
+
+const ERROR_SCREENS = {
+    offline: { icon: 'fa-wifi', title: 'Pas de connexion', retry: true },
+    readonly: { icon: 'fa-lock', title: 'Établissement en lecture seule', retry: false },
+    forbidden: { icon: 'fa-ban', title: 'Accès refusé', retry: false, home: true },
+    notfound: { icon: 'fa-circle-question', title: 'Introuvable', retry: false, home: true },
+    ratelimit: { icon: 'fa-hourglass-half', title: 'Trop de tentatives', retry: true },
+    server: { icon: 'fa-triangle-exclamation', title: 'Le service a rencontré un problème', retry: true },
+};
+
+/** Error card for a screen that could not load. Buttons: #state-retry and/or #state-home. */
+export function errorHtml(err) {
+    const kind = err?.kind || 'server';
+    const screen = ERROR_SCREENS[kind] || ERROR_SCREENS.server;
+    const text = kind === 'offline' ? OFFLINE_MESSAGE
+        : kind === 'notfound' ? "Cette page n'existe pas ou n'est plus disponible."
+        : kind === 'forbidden' ? "Vous n'avez pas accès à ces données."
+        : (err?.name === 'ApiError' && err.message) || 'Réessayez dans quelques instants.'; // never a JS stack message
+    return `<div class="state-card state-error" role="alert">
+        <i class="fa-solid ${screen.icon} state-icon" aria-hidden="true"></i>
+        <p class="state-title">${escapeHtml(screen.title)}</p>
+        <p class="state-text">${escapeHtml(text)}</p>
+        <div class="state-actions">
+            ${screen.retry !== false ? '<button type="button" class="save-section-btn" id="state-retry">Réessayer</button>' : ''}
+            ${screen.home ? '<button type="button" class="table-action-btn" id="state-home">Retour à l\'accueil</button>' : ''}
+        </div>
+    </div>`;
+}
+
+/**
+ * Shows why an action failed. `err` may be an ApiError (server message), a network error,
+ * a plain Error or a string; `fallback` is used when the error carries no useful message.
+ */
+export function notifyError(err, fallback = "L'opération n'a pas abouti.") {
+    let message;
+    if (typeof err === 'string') message = err;
+    else if (err?.name === 'ApiError') message = err.kind === 'offline' ? OFFLINE_MESSAGE : (err.message || fallback);
+    else {
+        // A bug in the page, not a refusal of the server: log it, show something useful
+        console.error(err);
+        message = fallback;
+    }
+    if (window.showToast) window.showToast(message, 'error');
+    else alert(message);
+}
+window.notifyError = notifyError;

@@ -1,6 +1,7 @@
 // Batch Excel/CSV Student Importer Modal for Schools
 
 import { API_BASE_URL, apiFetch, escapeHtml } from '../api.js';
+import { notifyError } from '../ui_states.js';
 
 export function openStudentImportModal(onImportSuccess) {
     let existingModal = document.getElementById('student-import-modal');
@@ -156,7 +157,7 @@ export function openStudentImportModal(onImportSuccess) {
     document.getElementById('execute-import-btn').addEventListener('click', async () => {
         const executeBtn = document.getElementById('execute-import-btn');
         if (parsedStudents.length === 0) {
-            alert("Collez d'abord vos élèves au format CSV (l'exemple affiché n'est pas importé).");
+            notifyError("Collez d'abord vos élèves au format CSV (l'exemple affiché n'est pas importé).");
             return;
         }
         executeBtn.disabled = true;
@@ -175,11 +176,11 @@ export function openStudentImportModal(onImportSuccess) {
                 modal.remove();
                 if (onImportSuccess) onImportSuccess();
             } else {
-                alert(data.detail || "Erreur lors de l'importation");
+                notifyError(typeof data.detail === 'string' ? data.detail : "L'importation n'a pas abouti.");
             }
         } catch (err) {
             console.error(err);
-            alert("Erreur de connexion lors de l'importation.");
+            notifyError(err, "L'importation n'a pas abouti.");
         } finally {
             executeBtn.disabled = false;
         }

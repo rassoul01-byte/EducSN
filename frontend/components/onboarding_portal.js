@@ -1,4 +1,5 @@
 import { API_BASE_URL, apiFetch, saveTokens, fetchPlans } from '../api.js';
+import { notifyError } from '../ui_states.js';
 
 export function renderOnboardingPortal(container, onComplete, initialPlan = null) {
     let currentStep = 1;
@@ -315,11 +316,11 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                     } else {
                         const errData = await res.json();
                         const detail = Array.isArray(errData.detail) ? errData.detail.map(d => d.msg).join('\n') : errData.detail;
-                        alert(detail || "Erreur lors de l'inscription de l'école.");
+                        notifyError(detail || "L'inscription n'a pas abouti.");
                     }
                 } catch (err) {
                     console.error(err);
-                    alert("Inscription impossible : " + err.message);
+                    notifyError(err, "L'inscription n'a pas abouti. Réessayez.");
                 } finally {
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = "<i class='fa-solid fa-check'></i> Inscrire l'école";

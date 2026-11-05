@@ -1,6 +1,7 @@
 // Director screen: SMS activation, sending follow-up (sent / pending / failed / refused) and retries.
 
 import { fetchSmsOverview, saveSmsSettings, dispatchSms, retrySms } from '../api.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 
 const KIND_LABELS = { absence: 'Absence', payment: 'Paiement', bulletin: 'Bulletin', alert: 'Alerte', grade: 'Note', info: 'Information' };
 const STATUS = {
@@ -11,7 +12,7 @@ const STATUS = {
 };
 
 export async function renderSmsPortal(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
     const ov = await fetchSmsOverview();
     const st = ov.stats_30_days;
 
@@ -65,7 +66,7 @@ export async function renderSmsPortal(container) {
         try {
             await saveSmsSettings(e.target.checked);
             window.showToast?.(e.target.checked ? 'Envoi par SMS activé.' : 'Envoi par SMS désactivé.');
-        } catch (err) { alert(err.message); e.target.checked = !e.target.checked; }
+        } catch (err) { notifyError(err); e.target.checked = !e.target.checked; }
     });
 
     container.querySelector('#sms-dispatch').addEventListener('click', async (e) => {
@@ -74,11 +75,11 @@ export async function renderSmsPortal(container) {
             const r = await dispatchSms();
             window.showToast?.(`${r.sent} SMS envoyé(s), ${r.failed} échec(s), ${r.remaining} en attente.`);
             refresh();
-        } catch (err) { alert(err.message); }
+        } catch (err) { notifyError(err); }
     });
 
     container.querySelectorAll('.sms-retry').forEach(btn => btn.addEventListener('click', async () => {
         btn.disabled = true;
-        try { await retrySms(btn.dataset.id); refresh(); } catch (err) { alert(err.message); btn.disabled = false; }
+        try { await retrySms(btn.dataset.id); refresh(); } catch (err) { notifyError(err); btn.disabled = false; }
     }));
 }

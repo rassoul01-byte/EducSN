@@ -18,13 +18,16 @@ const DIALOGS = '[role="dialog"], .modal-backdrop, #parent-pay-modal';
 
 let uid = 0;
 let liveRegion = null;
+let alertRegion = null;
 
-/** Reads a message to screen-reader users (polite: after what they are hearing). */
-export function announce(message) {
-    if (!liveRegion) return;
-    liveRegion.textContent = '';
+/** Reads a message to screen-reader users: polite (after what they are hearing) or, for
+ *  errors, assertive (right away). */
+export function announce(message, { assertive = false } = {}) {
+    const region = assertive ? alertRegion : liveRegion;
+    if (!region) return;
+    region.textContent = '';
     // A new text node is announced even when the same message comes twice
-    setTimeout(() => { liveRegion.textContent = String(message ?? ''); }, 50);
+    setTimeout(() => { region.textContent = String(message ?? ''); }, 50);
 }
 
 function linkLabels(root) {
@@ -171,6 +174,11 @@ export function initA11y() {
     liveRegion.setAttribute('role', 'status');
     liveRegion.setAttribute('aria-live', 'polite');
     document.body.append(liveRegion);
+    alertRegion = document.createElement('div');
+    alertRegion.id = 'a11y-alert';
+    alertRegion.className = 'sr-only';
+    alertRegion.setAttribute('role', 'alert');
+    document.body.append(alertRegion);
 
     document.addEventListener('keydown', onKeydown);
     let scheduled = false;

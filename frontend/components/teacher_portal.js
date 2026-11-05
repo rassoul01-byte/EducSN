@@ -1,4 +1,5 @@
 import { fetchStudents, fetchClasses, fetchAssignments, addAttendance, addGrade, escapeHtml, TERMS } from '../api.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
 export async function renderTeacherQrCode(container, onScanSuccess) {
@@ -96,7 +97,7 @@ export async function renderTeacherAttendance(container) {
         return;
     }
 
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     // Fetch students of the selected class
     const students = await fetchStudents({ class_id: state.selectedTeacherClassId });
@@ -156,7 +157,6 @@ export async function renderTeacherAttendance(container) {
             const status = btn.dataset.status;
 
             // Toggle active classes
-            const row = document.getElementById(`attendance-row-${studentId}`);
             const buttons = btn.parentElement.querySelectorAll('.attendance-btn');
             buttons.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
@@ -204,7 +204,7 @@ export async function renderTeacherAttendance(container) {
             console.error(err);
             btn.disabled = false;
             btn.innerHTML = '💾 Enregistrer l\'Appel';
-            alert("Erreur lors de la sauvegarde de la feuille d'appel.");
+            notifyError(err, "La feuille d'appel n'a pas pu être enregistrée.");
         }
     });
 }
@@ -215,7 +215,7 @@ export async function renderTeacherGrades(container) {
         return;
     }
 
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const [students, mine] = await Promise.all([
         fetchStudents({ class_id: state.selectedTeacherClassId }),
@@ -307,7 +307,7 @@ export async function renderTeacherGrades(container) {
         const coefficient = parseInt(document.getElementById('grade-coefficient').value, 10);
         const kind = document.getElementById('grade-kind').value;
         if (!subject) {
-            alert("Aucune matière ne vous est affectée dans cette classe. Demandez à la direction de vous l'attribuer.");
+            notifyError("Aucune matière ne vous est affectée dans cette classe. Demandez à la direction de vous l'attribuer.");
             btn.disabled = false;
             btn.innerHTML = '💾 Valider les Notes';
             return;
@@ -350,7 +350,7 @@ export async function renderTeacherGrades(container) {
             console.error(err);
             btn.disabled = false;
             btn.innerHTML = '💾 Valider les Notes';
-            alert("Erreur lors de l'enregistrement des notes.");
+            notifyError(err, "Les notes n'ont pas pu être enregistrées.");
         }
     });
 }

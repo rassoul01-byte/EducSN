@@ -2415,3 +2415,29 @@ body {
 @media (max-width: 768px) {
     .subscription-banner { margin: 12px 12px 0; }
 }
+
+/* ---- Screen states: loading, empty, error (frontend/ui_states.js) ------------------------ */
+.state-card {
+    text-align: center;
+    padding: 40px 20px;
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--card-bg);
+    color: var(--text-primary);
+    max-width: 560px;
+    margin: 24px auto;
+}
+.state-loading { border: none; background: transparent; }
+.state-compact { padding: 20px 16px; margin: 8px auto; }
+.state-icon { font-size: 34px; color: var(--text-muted); margin-bottom: 12px; display: block; }
+.state-error .state-icon { color: var(--danger-color); }
+.state-title { font-size: var(--fs-lg); font-weight: 700; margin-bottom: 6px; }
+.state-text { font-size: var(--fs-md); color: var(--text-secondary); line-height: 1.5; margin-bottom: 16px; }
+.state-loading .state-text { margin: 0; }
+.state-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+/* Toast tones */
+.toast-alert.toast-error { border-color: var(--danger-color); }
+.toast-alert.toast-error i { color: var(--danger-color); }
+.toast-alert.toast-warning { border-color: var(--warning-color); }
+.toast-alert.toast-warning i { color: var(--warning-color); }

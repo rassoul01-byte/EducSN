@@ -181,6 +181,17 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## 🚦 États des écrans
+
+* **Chargement** : même indicateur sur tous les écrans ; au-delà de 8 secondes, il signale une connexion lente.
+* **Erreurs** : chaque appel à l'API renvoie une erreur typée (hors ligne, lecture seule, accès refusé, introuvable, serveur). Un écran qui ne charge pas affiche une carte adaptée avec « Réessayer » ; les détails techniques ne sont jamais montrés.
+* **Actions** : un échec affiche la raison donnée par le serveur dans un message non bloquant (au lieu d'une fenêtre alert), lu immédiatement par les lecteurs d'écran.
+* **Vides** : une nouvelle école voit ses trois premiers pas ; un chiffre sans donnée s'affiche « — » (jamais un faux 0 ni une fausse tendance) ; une section qui n'a pas pu charger dit « indisponible », pas « aucun ».
+* **Connexion** : perte et retour de la connexion signalés ; l'écran en échec se recharge au retour.
+* Composants : `frontend/ui_states.js` (`loadingHtml`, `emptyHtml`, `errorHtml`, `notifyError`).
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

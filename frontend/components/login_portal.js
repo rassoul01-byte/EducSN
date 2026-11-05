@@ -1,4 +1,5 @@
 import { API_BASE_URL, apiFetch, activateAccount } from '../api.js';
+import { notifyError } from '../ui_states.js';
 
 const CARD_STYLE = "max-width:440px; margin: 40px auto; background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; padding: 36px; box-shadow: var(--shadow-sm);";
 const LABEL_STYLE = "display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;";
@@ -85,11 +86,11 @@ export function renderLoginPortal(container, onLoginSuccess) {
                 onLoginSuccess?.(data);
             } else {
                 const err = await res.json();
-                alert(typeof err.detail === 'string' ? err.detail : "Identifiant ou mot de passe incorrect.");
+                notifyError(typeof err.detail === 'string' ? err.detail : "Identifiant ou mot de passe incorrect.");
             }
         } catch (err) {
             console.error(err);
-            alert("Erreur de connexion au serveur.");
+            notifyError(err, "Connexion impossible pour le moment.");
         } finally {
             submitBtn.disabled = false;
             submitBtn.innerHTML = "<i class='fa-solid fa-right-to-bracket'></i> Se Connecter";
@@ -126,7 +127,7 @@ export function renderActivatePortal(container, onActivated) {
         e.preventDefault();
         const password = document.getElementById('activate-password').value;
         if (password !== document.getElementById('activate-password2').value) {
-            alert('Les deux mots de passe ne correspondent pas.');
+            notifyError('Les deux mots de passe ne correspondent pas.');
             return;
         }
         const btn = document.getElementById('activate-submit-btn');
@@ -140,7 +141,7 @@ export function renderActivatePortal(container, onActivated) {
             window.showToast?.(`Compte activé. Bienvenue ${data.user.full_name} !`);
             onActivated?.(data);
         } catch (err) {
-            alert(err.message);
+            notifyError(err);
             btn.disabled = false;
         }
     });

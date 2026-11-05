@@ -63,11 +63,12 @@ def get_summary(
     term = school_current_term(db, school_id)
     student_averages = [r["average"] for c in db.query(models.Class.id).filter(models.Class.school_id == school_id).all()
                         for r in class_ranking(db, c[0], term)]
-    general_average = round(sum(student_averages) / len(student_averages), 2) if student_averages else 0.0
+    # None = no data yet (shown as "—"), which is not the same as a real 0
+    general_average = round(sum(student_averages) / len(student_averages), 2) if student_averages else None
 
     total_atts_cnt = q_atts.count()
     presents = q_atts.filter(models.Attendance.status == "Présent").count()
-    attendance_rate = round((presents / total_atts_cnt) * 100, 1) if total_atts_cnt else 0.0
+    attendance_rate = round((presents / total_atts_cnt) * 100, 1) if total_atts_cnt else None
 
     # Finances: sum of every student's account (fee plans, confirmed money only)
     accounts = [student_account(db, s) for s in q_students.all()]
@@ -76,7 +77,7 @@ def get_summary(
     due_to_date = sum(a["due_to_date"] for a in accounts)
     total_overdue = sum(a["overdue_amount"] for a in accounts)
     students_overdue = sum(1 for a in accounts if a["overdue_amount"] > 0)
-    recovery_rate = round((total_collected / total_expected) * 100, 1) if total_expected > 0 else 0.0
+    recovery_rate = round((total_collected / total_expected) * 100, 1) if total_expected > 0 else None
 
     paid = q_payments
     history = []

@@ -1,6 +1,7 @@
 // SaaS super-admin console: schools, subscriptions, payments to verify, alerts.
 
-import { API_BASE_URL, apiFetch, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr } from '../api.js';
+import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr } from '../api.js';
+import { notifyError, loadingHtml, errorHtml } from '../ui_states.js';
 import { money } from './subscription_portal.js';
 
 const STATUS_STYLE = {
@@ -15,7 +16,7 @@ function card(title, value, sub, color = 'inherit') {
 }
 
 export async function renderSuperAdminPortal(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     try {
         const [schoolsRes, notifRes, pending] = await Promise.all([
@@ -23,7 +24,8 @@ export async function renderSuperAdminPortal(container) {
             apiFetch(`${API_BASE_URL}/notifications/me`),
             fetchSaasInvoices('En attente'),
         ]);
-        const schools = schoolsRes.ok ? await schoolsRes.json() : [];
+        if (!schoolsRes.ok) throw await errorFromResponse(schoolsRes, 'Impossible de charger les établissements.');
+        const schools = await schoolsRes.json();
         const notifications = notifRes.ok ? await notifRes.json() : [];
 
         const count = (st) => schools.filter(s => s.status === st).length;
@@ -116,7 +118,7 @@ export async function renderSuperAdminPortal(container) {
                 await decideSaasInvoice(btn.dataset.id, approved);
                 window.showToast?.(approved ? 'Paiement confirmé, abonnement prolongé.' : 'Paiement rejeté.');
                 refresh();
-            } catch (err) { alert(err.message); btn.disabled = false; }
+            } catch (err) { notifyError(err); btn.disabled = false; }
         }));
 
         container.querySelectorAll('.school-status').forEach(btn => btn.addEventListener('click', async () => {
@@ -127,10 +129,11 @@ export async function renderSuperAdminPortal(container) {
                 await updateSchoolStatus(btn.dataset.id, { status: btn.dataset.status });
                 window.showToast?.(suspend ? 'Établissement suspendu.' : 'Établissement réactivé.');
                 refresh();
-            } catch (err) { alert(err.message); btn.disabled = false; }
+            } catch (err) { notifyError(err); btn.disabled = false; }
         }));
     } catch (err) {
-        console.error(err);
-        container.innerHTML = `<div class="u-text-center u-p-40 u-danger">Erreur de chargement de la console.</div>`;
+        if (err?.name !== 'ApiError') console.error(err);
+        container.innerHTML = errorHtml(err);
+        container.querySelector('#state-retry')?.addEventListener('click', () => renderSuperAdminPortal(container));
     }
 }

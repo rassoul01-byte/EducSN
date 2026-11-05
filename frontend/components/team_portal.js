@@ -1,4 +1,5 @@
 // Director screen: staff accounts (teachers, accountants) and family access (parents, students)
+import { notifyError, loadingHtml } from '../ui_states.js';
 
 import {
     fetchTeam, createStaffAccount, createParentAccount, createStudentAccount,
@@ -84,7 +85,7 @@ function askIdentifier(title, onSubmit) {
         e.preventDefault();
         const email = modal.querySelector('#team-id-email').value.trim();
         const phone = modal.querySelector('#team-id-phone').value.trim();
-        if (!email && !phone) { alert('Renseignez un email ou un téléphone.'); return; }
+        if (!email && !phone) { notifyError('Renseignez un email ou un téléphone.'); return; }
         const payload = {};
         if (email) payload.email = email;
         if (phone) payload.phone = phone;
@@ -94,7 +95,7 @@ function askIdentifier(title, onSubmit) {
 }
 
 export async function renderTeamPortal(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
     const team = await fetchTeam();
 
     const familyAction = (status, userId, kind, studentId) => {
@@ -190,7 +191,7 @@ export async function renderTeamPortal(container) {
             if (data?.activation_code) showCredentials(data);
             await refresh();
         } catch (e) {
-            alert(e.message);
+            notifyError(e);
             btn.disabled = false;
         }
     };
@@ -210,7 +211,7 @@ export async function renderTeamPortal(container) {
         const email = container.querySelector('#staff-email').value.trim();
         const phone = container.querySelector('#staff-phone').value.trim();
         const speciality = container.querySelector('#staff-speciality').value.trim();
-        if (!email && !phone) { alert('Renseignez un email ou un téléphone : ce sera son identifiant de connexion.'); return; }
+        if (!email && !phone) { notifyError('Renseignez un email ou un téléphone : ce sera son identifiant de connexion.'); return; }
         if (email) payload.email = email;
         if (phone) payload.phone = phone;
         if (speciality && payload.role === 'teacher') payload.speciality = speciality;

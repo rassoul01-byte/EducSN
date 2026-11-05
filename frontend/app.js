@@ -13,6 +13,7 @@ import { renderSmsPortal } from './components/sms_portal.js';
 import { renderDirectorTimetable, renderTeacherSchedule } from './components/timetable_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
 import { initA11y, announce } from './a11y.js';
+import { loadingHtml, errorHtml, notifyError } from './ui_states.js';
 import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment, fetchSubscription } from './api.js';
 
 // Backend role -> frontend space
@@ -340,9 +341,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mainLayoutEl) mainLayoutEl.style.marginLeft = isPublicView ? '0' : 'var(--sidebar-width)';
         if (mainContentEl) mainContentEl.style.padding = isPublicView ? '0' : '24px';
 
-        mainContainer.innerHTML = '';
+        // Same loading state on every screen until the component draws its own content;
+        // on a slow connection (common on mobile data), say so instead of spinning silently.
+        const renderId = ++renderCounter;
+        mainContainer.innerHTML = isPublicView ? '' : loadingHtml();
+        const slowTimer = setTimeout(() => {
+            const text = renderId === renderCounter && mainContainer.querySelector('.state-loading .state-text');
+            if (text) text.textContent = 'Le chargement prend plus de temps que prévu… (connexion lente ?)';
+        }, 8000);
 
         if ((state.role === 'parent' || state.role === 'student') && !isPublicView && !state.selectedParentStudentId) {
+            clearTimeout(slowTimer);
             renderMessage("Aucun élève rattaché", "Aucun élève n'est encore rattaché à votre compte. Contactez le secrétariat de l'établissement.");
             return;
         }
@@ -433,11 +442,27 @@ document.addEventListener('DOMContentLoaded', () => {
                     setView('landing');
             }
         } catch (err) {
-            console.error(err);
-            if (!state.token) return; // session expired: the login page is being shown
-            renderMessage("Impossible de charger cette page", "Le service est momentanément indisponible ou vous n'avez pas accès à ces données. Réessayez dans quelques instants.");
+            if (err?.name !== 'ApiError') console.error(err);
+            if (!state.token && !isPublicView) return; // session expired: the login page is being shown
+            if (renderId !== renderCounter) return;    // the user already went to another screen
+            state.lastRenderFailed = true;
+            mainContainer.innerHTML = errorHtml(err);
+            mainContainer.querySelector('#state-retry')?.addEventListener('click', () => render());
+            mainContainer.querySelector('#state-home')?.addEventListener('click', () => setView(state.role ? VIEWS_BY_ROLE[state.role][0] : 'landing'));
+            return;
+        } finally {
+            clearTimeout(slowTimer);
         }
+        state.lastRenderFailed = false;
     }
+    let renderCounter = 0;
+
+    // Connection lost / back: tell the user, and reload the screen that failed meanwhile
+    window.addEventListener('offline', () => window.showToast?.('Connexion Internet perdue : les données affichées peuvent ne plus être à jour.', 'warning'));
+    window.addEventListener('online', () => {
+        window.showToast?.('Connexion rétablie.');
+        if (state.lastRenderFailed) render();
+    });
 
     async function updateGlobalBadges() {
         const riskBadge = document.getElementById('risk-alert-badge');
@@ -568,23 +593,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Toast alerts: the message is inserted as text, never as HTML.
-    window.showToast = function(message) {
+    // tone: 'info' (default), 'warning' or 'error' (stays longer, read out at once)
+    window.showToast = function(message, tone = 'info') {
         const toast = document.createElement('div');
-        toast.className = 'toast-alert';
+        toast.className = `toast-alert toast-${tone}`;
         const icon = document.createElement('span');
-        icon.innerHTML = '<i class="fa-solid fa-bell"></i>';
+        icon.innerHTML = tone === 'error' ? '<i class="fa-solid fa-circle-exclamation"></i>'
+            : tone === 'warning' ? '<i class="fa-solid fa-triangle-exclamation"></i>' : '<i class="fa-solid fa-bell"></i>';
         icon.setAttribute('aria-hidden', 'true');
         const body = document.createElement('div');
         body.textContent = String(message ?? '');
         toast.append(icon, ' ', body);
         document.body.appendChild(toast);
-        announce(message); // screen readers hear it too
+        announce(message, { assertive: tone === 'error' }); // screen readers hear it too
 
         setTimeout(() => {
             toast.style.opacity = '0';
             toast.style.transform = 'translateY(20px)';
             setTimeout(() => toast.remove(), 400);
-        }, 3000);
+        }, tone === 'error' ? 6000 : 3000);
     };
 
     const headerLogoutBtn = document.getElementById('header-logout-btn');
@@ -694,7 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.preventDefault();
                 const newPassword = modal.querySelector('#pwd-new').value;
                 if (newPassword !== modal.querySelector('#pwd-new2').value) {
-                    alert('Les deux mots de passe ne correspondent pas.');
+                    notifyError('Les deux mots de passe ne correspondent pas.');
                     return;
                 }
                 try {
@@ -705,7 +732,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     modal.remove();
                     window.showToast?.('Mot de passe modifié. Vos autres appareils ont été déconnectés.');
                 } catch (err) {
-                    alert(err.message);
+                    notifyError(err);
                 }
             });
         });

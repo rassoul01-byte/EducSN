@@ -1,4 +1,5 @@
 import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch } from '../api.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 import { openStudentImportModal } from './import_students_modal.js';
 import { state } from '../app.js';
 
@@ -6,17 +7,23 @@ let attendanceChart = null;
 let paymentChart = null;
 
 export async function renderDirectorDashboard(container, onViewProfile) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const summary = await fetchSummary();
     const risks = await fetchDropoutRisk();
 
     // Fetch pending justifications under CCTF v2
     const justifRes = await apiFetch(`${API_BASE_URL}/director/justifications`);
+    // Side panel: a failure must not hide the dashboard, but must not look like "nothing pending" either
+    const justificationsFailed = !justifRes.ok;
     const justifications = justifRes.ok ? await justifRes.json() : [];
 
     // Top 3 highest risk students
     const topRisks = risks.slice(0, 3);
+
+    // No data yet -> "—" (a real 0 % is shown as 0 %)
+    const metric = (value, unit) => (value === null || value === undefined) ? '—' : `${value}${unit}`;
+    const isNewSchool = summary.total_students === 0;
 
     container.innerHTML = `
         <div class="u-flex u-justify-between u-items-center u-wrap u-gap-12 view-title-container">
@@ -29,33 +36,49 @@ export async function renderDirectorDashboard(container, onViewProfile) {
             </button>
         </div>
 
+        ${isNewSchool ? `
+        <!-- First steps of a new school -->
+        <div class="profile-section-card u-mb-24" id="welcome-steps">
+            <div class="section-card-title"><span><i class="fa-solid fa-flag-checkered"></i> Bienvenue sur EducSN : vos premiers pas</span></div>
+            <ol class="u-fs-base u-lh-relaxed" style="padding-left:20px; margin:0 0 12px;">
+                <li><strong>Importez vos élèves</strong> (copier-coller depuis Excel) : les classes et les fiches familles sont créées.</li>
+                <li><strong>Créez les accès</strong> de vos enseignants, de votre comptable et des parents.</li>
+                <li><strong>Renseignez vos frais</strong> (inscription, mensualité) pour suivre les paiements.</li>
+            </ol>
+            <div class="u-flex u-wrap u-gap-10">
+                <button type="button" class="save-section-btn" id="welcome-import">1. Importer les élèves</button>
+                <a class="table-action-btn" href="#/equipe">2. Équipe & comptes</a>
+                <a class="table-action-btn" href="#/caisse">3. Frais de scolarité</a>
+            </div>
+        </div>` : ''}
+
         <!-- Summary Cards Grid -->
         <div class="summary-cards-grid">
             <div class="summary-card">
                 <div class="card-title">Élèves Inscrits</div>
                 <div class="card-value">${summary.total_students}</div>
-                <div class="card-trend neutral"><i class="fa-solid fa-location-dot"></i> ${summary.school_name || 'Mon Établissement'}</div>
+                <div class="card-trend neutral"><i class="fa-solid fa-location-dot"></i> ${summary.school_name || state.school?.name || 'Mon établissement'}</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-school"></i></div>
             </div>
 
             <div class="summary-card">
                 <div class="card-title">Moyenne Générale</div>
-                <div class="card-value">${summary.general_average}/20</div>
-                <div class="card-trend up"><i class="fa-solid fa-arrow-up"></i> +0.4 ce trimestre</div>
+                <div class="card-value">${metric(summary.general_average, '/20')}</div>
+                <div class="card-trend neutral">${summary.general_average === null ? 'Aucune note saisie' : 'Moyenne pondérée de la période'}</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-chart-line"></i></div>
             </div>
 
             <div class="summary-card">
                 <div class="card-title">Taux de Présence</div>
-                <div class="card-value">${summary.attendance_rate}%</div>
-                <div class="card-trend up"><i class="fa-solid fa-arrow-up"></i> +1.2% ce mois</div>
+                <div class="card-value">${metric(summary.attendance_rate, '%')}</div>
+                <div class="card-trend neutral">${summary.attendance_rate === null ? "Aucun appel enregistré" : "Sur tous les appels enregistrés"}</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-calendar-days"></i></div>
             </div>
 
             <div class="summary-card">
                 <div class="card-title">Recouvrement Frais</div>
-                <div class="card-value">${summary.recovery_rate}%</div>
-                <div class="card-trend up"><i class="fa-solid fa-arrow-up"></i> Wave & OM natif</div>
+                <div class="card-value">${metric(summary.recovery_rate, '%')}</div>
+                <div class="card-trend neutral">${summary.recovery_rate === null ? 'Aucun frais défini' : "Encaissé sur le dû de l'année"}</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-credit-card"></i></div>
             </div>
         </div>
@@ -176,7 +199,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                     </thead>
                     <tbody>
                         ${justifications.length === 0 ? `
-                            <tr><td colspan="5" class="empty-cell">Aucun justificatif en attente de traitement.</td></tr>
+                            <tr><td colspan="5" class="empty-cell">${justificationsFailed ? 'Les justificatifs n\'ont pas pu être chargés. Actualisez la page.' : 'Aucun justificatif en attente de traitement.'}</td></tr>
                         ` : justifications.map(j => `
                             <tr id="justif-row-${j.attendance_id}">
                                 <td><strong>${j.student_name}</strong></td>
@@ -201,6 +224,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
         importBtn.addEventListener('click', () => {
             openStudentImportModal(() => renderDirectorDashboard(container, onViewProfile));
         });
+        document.getElementById('welcome-import')?.addEventListener('click', () => importBtn.click());
     }
 
     container.querySelectorAll('.student-profile-link').forEach(link => {
@@ -261,18 +285,18 @@ export async function renderDirectorDashboard(container, onViewProfile) {
 
             try {
                 const message = `Alerte de l'établissement: Nous constatons des absences répétées et une baisse des notes pour votre enfant ${studentName}. Merci de contacter le professeur principal au plus vite.`;
-                const res = await triggerAlert({ student_id: studentId, message });
+                await triggerAlert({ student_id: studentId, message });
 
                 btn.className = 'send-alert-btn sent';
                 btn.innerHTML = '✓ Envoyé';
                 if (window.showToast) {
-                    window.showToast(`SMS urgent envoyé avec succès au parent de ${studentName} !`);
+                    window.showToast(`Alerte envoyée au parent de ${studentName}.`);
                 }
             } catch (e) {
                 console.error(e);
                 btn.disabled = false;
                 btn.innerHTML = '⚡ Alerter Parent';
-                alert("Erreur lors de l'envoi de l'alerte.");
+                notifyError(e, "L'alerte n'a pas pu être envoyée.");
             }
         });
     });
@@ -361,7 +385,7 @@ function initCharts(summary) {
 }
 
 export async function renderStudentsList(container, onViewProfile) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const classes = await fetchClasses();
     const students = await fetchStudents();
@@ -387,7 +411,7 @@ export async function renderStudentsList(container, onViewProfile) {
                             <div style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Élèves</div>
                         </div>
                         <div>
-                            <div class="u-fs-base u-fw-bold u-success">${c.average}/20</div>
+                            <div class="u-fs-base u-fw-bold u-success">${c.average === null || c.average === undefined ? '—' : c.average + '/20'}</div>
                             <div style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Moyenne</div>
                         </div>
                         <div>
@@ -462,7 +486,7 @@ function filterStudents(students, query, classId, onViewProfile) {
     });
 
     if (filtered.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-secondary);">Aucun élève trouvé</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="8" class="empty-cell">${query || classId ? 'Aucun élève ne correspond à cette recherche.' : 'Aucun élève inscrit pour le moment. Importez-les depuis le tableau de bord.'}</td></tr>`;
         return;
     }
 
@@ -525,7 +549,7 @@ function filterStudents(students, query, classId, onViewProfile) {
 }
 
 export async function renderStudentProfile(container, studentId, onBack) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const s = await fetchStudentDetail(studentId);
 
@@ -848,7 +872,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
 }
 
 export async function renderRiskAlerts(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const [risks, method] = await Promise.all([fetchDropoutRisk(), fetchRiskMethod()]);
 
@@ -892,7 +916,7 @@ export async function renderRiskAlerts(container) {
                 </thead>
                 <tbody>
                     ${risks.length === 0 ? `
-                        <tr><td colspan="7" style="text-align:center; padding:30px; color:var(--success-color);">Aucun élève à risque de décrochage identifié. Excellent !</td></tr>
+                        <tr><td colspan="7" class="empty-cell">Aucun élève n'atteint le seuil d'alerte (${method.alert_threshold}/100).</td></tr>
                     ` : risks.map(r => {
                         const barColor = r.risk_score >= 70 ? 'var(--danger-color)' : 'var(--warning-color)';
                         return `
@@ -950,7 +974,7 @@ export async function renderRiskAlerts(container) {
                 console.error(e);
                 btn.disabled = false;
                 btn.innerHTML = '⚡ Alerter Parent';
-                alert("Erreur lors de l'envoi de l'alerte.");
+                notifyError(e, "L'alerte n'a pas pu être envoyée.");
             }
         });
     });

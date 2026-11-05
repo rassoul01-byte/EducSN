@@ -1,12 +1,14 @@
 import { fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference } from '../api.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
 
-    const bulletins = await fetchStudentReportCards(s.id).catch(() => []);
+    // null = could not be loaded (different from "none published yet")
+    const bulletins = await fetchStudentReportCards(s.id).catch(() => null);
     const averageText = s.average !== null ? `${s.average}/20` : 'Pas de note';
     const riskColor = s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)';
 
@@ -101,7 +103,9 @@ export async function renderParentDashboard(container) {
             <div class="u-flex u-col u-items-center u-justify-center u-text-center profile-section-card">
                 <div style="font-size:48px; margin-bottom:12px;">📜</div>
                 <h3 class="u-fs-lg u-fw-bold u-mb-8">Bulletins officiels</h3>
-                ${bulletins.length === 0 ? `
+                ${bulletins === null ? `
+                    <p class="u-fs-sm u-muted u-lh-snug">Les bulletins n'ont pas pu être chargés. Réessayez plus tard.</p>
+                ` : bulletins.length === 0 ? `
                     <p class="u-fs-sm u-muted u-lh-snug">
                         Aucun bulletin n'a encore été publié par l'établissement pour ${s.name}.
                     </p>
@@ -192,7 +196,7 @@ export async function renderParentDashboard(container) {
         const amount = parseFloat(document.getElementById('pay-amount-input').value);
 
         if (!phone || isNaN(amount) || amount <= 0) {
-            alert("Veuillez renseigner un numéro valide et un montant supérieur à 0.");
+            notifyError("Veuillez renseigner un numéro valide et un montant supérieur à 0.");
             return;
         }
 
@@ -222,7 +226,7 @@ export async function renderParentDashboard(container) {
             renderParentDashboard(container);
         } catch (err) {
             console.error(err);
-            alert("Erreur lors du paiement: " + err.message);
+            notifyError(err, "Le paiement n'a pas pu être lancé.");
         } finally {
             document.getElementById('confirm-pay-btn').textContent = "🚀 Valider le Paiement";
             document.getElementById('confirm-pay-btn').disabled = false;
@@ -232,7 +236,7 @@ export async function renderParentDashboard(container) {
     // Published bulletins: official PDF rebuilt from the archived snapshot
     container.querySelectorAll('.parent-bulletin-pdf').forEach(btn => {
         btn.addEventListener('click', () => {
-            openPdf(`/report-cards/${btn.dataset.id}/pdf`, `bulletin_${btn.dataset.term}.pdf`).catch(err => alert(err.message));
+            openPdf(`/report-cards/${btn.dataset.id}/pdf`, `bulletin_${btn.dataset.term}.pdf`).catch(err => notifyError(err));
         });
     });
 
@@ -259,7 +263,7 @@ export async function renderParentDashboard(container) {
             const text = document.getElementById('justif-textarea-field').value;
 
             if (!text.trim()) {
-                alert("Veuillez saisir un motif.");
+                notifyError("Veuillez saisir un motif.");
                 return;
             }
 
@@ -289,7 +293,7 @@ export async function renderParentDashboard(container) {
 }
 
 export async function renderParentPayment(container, onPaymentSuccess) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
 
@@ -305,7 +309,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         </div>`;
 
     const bindReceipts = () => container.querySelectorAll('.receipt-pdf-btn').forEach(btn => btn.addEventListener('click', () => {
-        openPdf(`/payments/${btn.dataset.id}/receipt.pdf`, `recu_${btn.dataset.receipt}.pdf`).catch(err => alert(err.message));
+        openPdf(`/payments/${btn.dataset.id}/receipt.pdf`, `recu_${btn.dataset.receipt}.pdf`).catch(err => notifyError(err));
     }));
 
     // 1. Nothing left to pay for the year
@@ -467,7 +471,6 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     const appTitle = document.getElementById('phone-app-title');
     const submitBtn = document.getElementById('phone-pay-trigger-btn');
     const phoneField = document.getElementById('parent-phone-field');
-    const amountText = document.getElementById('phone-app-amount-text');
 
     let activeMethod = 'Wave';
 
@@ -494,7 +497,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     submitBtn.addEventListener('click', async () => {
         const phone = phoneField.value;
         if (!phone) {
-            alert("Veuillez saisir votre numéro.");
+            notifyError("Veuillez saisir votre numéro.");
             return;
         }
 
@@ -532,7 +535,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
 
         } catch (e) {
             console.error(e);
-            alert("Erreur lors de la transaction.");
+            notifyError(e, "La transaction n'a pas abouti.");
             document.getElementById('phone-app-input-stage').style.display = 'flex';
             loadingStage.style.display = 'none';
         }
@@ -544,7 +547,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
 }
 
 export async function renderParentNotifications(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
 
     const s = await fetchStudentDetail(state.selectedParentStudentId);
     const [notifications, smsPref] = await Promise.all([
@@ -597,7 +600,7 @@ export async function renderParentNotifications(container) {
             await saveSmsPreference(!e.target.checked);
             window.showToast?.(e.target.checked ? 'Vous recevrez les messages importants par SMS.' : "Vous ne recevrez plus de SMS (les messages restent visibles ici).");
         } catch (err) {
-            alert(err.message);
+            notifyError(err);
             e.target.checked = !e.target.checked;
         }
     });

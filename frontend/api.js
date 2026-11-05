@@ -44,6 +44,42 @@ export function clearTokens() {
     localStorage.removeItem('educsn_refresh_token');
 }
 
+/**
+ * Error of an API call, with what the screen needs to react:
+ *   kind: offline | auth | readonly | forbidden | notfound | conflict | validation | ratelimit | server
+ *   message: the server's explanation when it gives one (in French), else a generic one.
+ */
+export class ApiError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.name = 'ApiError';
+        this.status = status;
+        this.kind = status === 0 ? 'offline'
+            : status === 401 ? 'auth'
+            : status === 402 ? 'readonly'
+            : status === 403 ? 'forbidden'
+            : status === 404 ? 'notfound'
+            : status === 409 ? 'conflict'
+            : status === 400 || status === 422 ? 'validation'
+            : status === 429 ? 'ratelimit'
+            : 'server';
+    }
+}
+
+export const OFFLINE_MESSAGE = "Impossible de joindre EducSN. Vérifiez votre connexion Internet puis réessayez.";
+
+/** Builds the ApiError of a failed response, using the server's "detail" when present. */
+export async function errorFromResponse(res, fallback) {
+    let message = fallback;
+    try {
+        const body = await res.clone().json();
+        if (typeof body.detail === 'string') message = body.detail;
+        else if (Array.isArray(body.detail) && body.detail[0]?.msg) message = body.detail[0].msg;
+    } catch (_) { /* non-JSON body */ }
+    if (res.status >= 500) message = fallback || 'Le service a rencontré un problème. Réessayez dans quelques instants.';
+    return new ApiError(res.status, message || 'La requête a échoué.');
+}
+
 // Endpoints whose 401 means "wrong credentials", not "session expired".
 const NO_REFRESH_PATHS = ['/v1/auth/login', '/v1/auth/activate', '/v1/auth/refresh', '/v1/auth/register-school'];
 let refreshInFlight = null;
@@ -81,7 +117,14 @@ async function refreshSession() {
  *  - returns a Response whose .json() yields HTML-escaped data (stored XSS protection).
  */
 export async function apiFetch(url, options = {}) {
-    const send = () => fetch(url, { ...options, headers: { ...(options.headers || {}), ...getAuthHeaders() } });
+    const send = async () => {
+        try {
+            return await fetch(url, { ...options, headers: { ...(options.headers || {}), ...getAuthHeaders() } });
+        } catch (_) {
+            // Network down, server unreachable, DNS...: fetch itself rejects
+            throw new ApiError(0, OFFLINE_MESSAGE);
+        }
+    };
     let res = await send();
 
     const isAuthCall = NO_REFRESH_PATHS.some(p => url.includes(p));
@@ -101,7 +144,7 @@ export async function apiFetch(url, options = {}) {
 
 async function getJson(path, errorMessage) {
     const res = await apiFetch(`${API_BASE_URL}${path}`);
-    if (!res.ok) throw new Error(errorMessage);
+    if (!res.ok) throw await errorFromResponse(res, errorMessage);
     return res.json();
 }
 
@@ -111,15 +154,7 @@ async function postJson(path, body, errorMessage) {
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body)
     });
-    if (!res.ok) {
-        let detail = errorMessage;
-        try {
-            const err = await res.json();
-            if (typeof err.detail === 'string') detail = err.detail;
-            else if (Array.isArray(err.detail) && err.detail[0]?.msg) detail = err.detail[0].msg;
-        } catch (_) { /* non-JSON error */ }
-        throw new Error(detail);
-    }
+    if (!res.ok) throw await errorFromResponse(res, errorMessage);
     return res.json();
 }
 
@@ -184,10 +219,13 @@ export const fetchStudentReportCards = (studentId) => getJson(`/students/${encod
  */
 export async function openPdf(path, filename = 'bulletin.pdf') {
     const tab = window.open('', '_blank');  // opened synchronously to avoid the pop-up blocker
-    const res = await apiFetch(`${API_BASE_URL}${path}`);
-    if (!res.ok) {
-        tab?.close();
-        throw new Error('Bulletin introuvable ou accès refusé.');
+    let res;
+    try {
+        res = await apiFetch(`${API_BASE_URL}${path}`);
+        if (!res.ok) throw await errorFromResponse(res, 'Document introuvable ou accès refusé.');
+    } catch (err) {
+        tab?.close(); // do not leave an empty tab behind
+        throw err;
     }
     const url = URL.createObjectURL(await res.blob());
     if (tab) {
@@ -211,7 +249,7 @@ export const payCash = (payload) => postJson('/payments/cash', payload, "Échec 
 /** Downloads a file served by the API (CSV exports) with the Bearer token. */
 export async function downloadFile(path, filename) {
     const res = await apiFetch(`${API_BASE_URL}${path}`);
-    if (!res.ok) throw new Error('Téléchargement impossible.');
+    if (!res.ok) throw await errorFromResponse(res, 'Téléchargement impossible.');
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
     a.href = url;

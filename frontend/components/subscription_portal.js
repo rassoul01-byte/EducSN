@@ -2,6 +2,7 @@
 // Prices, limits and durations come from GET /api/plans: never hard-code them here.
 
 import { fetchPlans, fetchSubscription, subscriptionCheckout, formatDateFr } from '../api.js';
+import { notifyError, loadingHtml } from '../ui_states.js';
 
 export const money = (n) => (n === null || n === undefined) ? 'Sur devis' : `${Number(n).toLocaleString('fr-FR')} FCFA`;
 
@@ -40,7 +41,7 @@ function nextDay(iso) {
 }
 
 export async function renderSubscriptionPortal(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
     const [cat, sub] = await Promise.all([fetchPlans(), fetchSubscription()]);
     const plans = cat.plans.filter(p => p.public);
     const payable = plans.filter(p => p.monthly_price);
@@ -165,7 +166,7 @@ export async function renderSubscriptionPortal(container) {
             </div>`;
             window.showToast?.('Demande de paiement enregistrée : elle apparaît dans l\'historique.');
         } catch (err) {
-            alert(err.message);
+            notifyError(err);
         } finally {
             btn.disabled = false;
         }

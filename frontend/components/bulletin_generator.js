@@ -1,4 +1,5 @@
 // Director "Bulletins" page: school information printed on the bulletins, class
+import { notifyError, loadingHtml } from '../ui_states.js';
 // overview for a period (averages, ranks, decisions), preview PDF and publication.
 // Every figure comes from the API (services/grading.py, services/report_cards.py).
 
@@ -18,7 +19,7 @@ function field(id, label, value, placeholder = '') {
 }
 
 export async function renderBulletinGenerator(container) {
-    container.innerHTML = `<div class="u-text-center u-p-40 loader-container"><div class="loader"></div></div>`;
+    container.innerHTML = loadingHtml();
     const [classes, school] = await Promise.all([fetchClasses(), fetchSchoolSettings()]);
     if (!pageState.classId || !classes.some(c => c.id === pageState.classId)) {
         pageState.classId = classes[0]?.id || null;
@@ -79,7 +80,7 @@ export async function renderBulletinGenerator(container) {
             });
             window.showToast?.("En-tête des bulletins enregistré.");
         } catch (err) {
-            alert(err.message);
+            notifyError(err);
         }
     });
 
@@ -119,10 +120,10 @@ export async function renderBulletinGenerator(container) {
             </table>`;
 
         tableEl.querySelectorAll('.bul-preview').forEach(btn => btn.addEventListener('click', () => {
-            openPdf(`/students/${btn.dataset.student}/report.pdf?term=${encodeURIComponent(pageState.term)}`).catch(err => alert(err.message));
+            openPdf(`/students/${btn.dataset.student}/report.pdf?term=${encodeURIComponent(pageState.term)}`).catch(err => notifyError(err));
         }));
         tableEl.querySelectorAll('.bul-official').forEach(btn => btn.addEventListener('click', () => {
-            openPdf(`/report-cards/${btn.dataset.card}/pdf`).catch(err => alert(err.message));
+            openPdf(`/report-cards/${btn.dataset.card}/pdf`).catch(err => notifyError(err));
         }));
     }
 
@@ -139,7 +140,7 @@ export async function renderBulletinGenerator(container) {
             window.showToast?.(res.message);
             await loadTable();
         } catch (err) {
-            alert(err.message);
+            notifyError(err);
         } finally {
             btn.disabled = false;
         }
