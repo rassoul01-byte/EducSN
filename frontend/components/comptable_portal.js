@@ -64,18 +64,18 @@ function accountModal(student, acc) {
                 ${acc.pending ? ` · ${fcfa(acc.pending)} en attente de confirmation` : ''}
             </p>
             <h3 style="font-size:14px; margin:14px 0 6px;">Échéancier</h3>
-            <table class="data-table"><thead><tr><th>Échéance</th><th>Date limite</th><th>Montant</th><th>Payé</th><th>Statut</th></tr></thead>
+            <div class="u-scroll-x"><table class="data-table"><thead><tr><th>Échéance</th><th>Date limite</th><th>Montant</th><th>Payé</th><th>Statut</th></tr></thead>
                 <tbody>${acc.schedule.map(i => `
                     <tr><td>${i.label}</td><td>${new Date(i.due_date).toLocaleDateString('fr-FR')}</td><td>${fcfa(i.amount)}</td><td>${fcfa(i.paid)}</td>
                         <td style="color:${i.status === 'Payé' ? 'var(--success-color)' : i.overdue ? 'var(--danger-color)' : 'var(--text-secondary)'};">${i.status === 'Payé' ? 'Payé' : i.overdue ? 'En retard' : i.status === 'Partiel' ? 'Partiel' : 'À venir'}</td></tr>`).join('')}
-                </tbody></table>
+                </tbody></table></div>
             <h3 style="font-size:14px; margin:18px 0 6px;">Paiements</h3>
-            <table class="data-table"><thead><tr><th>Date</th><th>Montant</th><th>Mode</th><th>Statut</th><th>Reçu</th></tr></thead>
+            <div class="u-scroll-x"><table class="data-table"><thead><tr><th>Date</th><th>Montant</th><th>Mode</th><th>Statut</th><th>Reçu</th></tr></thead>
                 <tbody>${acc.transactions.length === 0 ? '<tr><td colspan="5" class="u-text-center u-muted">Aucun paiement</td></tr>' :
                     acc.transactions.map(t => `
                     <tr><td>${t.date || ''}</td><td>${fcfa(t.amount)}</td><td>${t.method === 'Cash' ? 'Espèces' : (t.method || '')}</td><td>${t.status}</td>
                         <td>${t.receipt_number ? `<button class="table-action-btn receipt-btn" data-id="${t.id}" data-receipt="${t.receipt_number}"><i class="fa-solid fa-file-pdf"></i> ${t.receipt_number}</button>` : '-'}</td></tr>`).join('')}
-                </tbody></table>
+                </tbody></table></div>
         </div>`;
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
     document.body.append(modal);

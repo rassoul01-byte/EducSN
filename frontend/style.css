@@ -161,6 +161,9 @@
     box-sizing: border-box;
 }
 
+/* The hidden attribute always wins over a component's display rule */
+[hidden] { display: none !important; }
+
 /* ---- Accessibility -------------------------------------------------------------------- */
 /* Visible keyboard focus everywhere (several components remove the default outline) */
 :focus-visible {
@@ -2441,3 +2444,28 @@ body {
 .toast-alert.toast-error i { color: var(--danger-color); }
 .toast-alert.toast-warning { border-color: var(--warning-color); }
 .toast-alert.toast-warning i { color: var(--warning-color); }
+
+/* ---- Mobile ------------------------------------------------------------------------------ */
+/* Grid items default to min-width:auto, i.e. as wide as their widest content (a table):
+   on a phone the column then grew beyond the screen and the content was cut off.
+   min-width:0 lets them shrink, and wide tables scroll inside their own card. */
+.charts-grid > *,
+.student-profile-container > *,
+.parent-dashboard-grid > *,
+.summary-cards-grid > *,
+.profile-section-card,
+.chart-card {
+    min-width: 0;
+}
+/* Checkboxes and radios big enough to tap (WCAG 2.2: 24 px target) */
+input[type="checkbox"],
+input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent-color);
+    flex-shrink: 0;
+}
+/* Content clear of the notch / rounded corners when installed full screen */
+@supports (padding: env(safe-area-inset-bottom)) {
+    .mobile-bottom-nav { padding-bottom: env(safe-area-inset-bottom) !important; }
+}

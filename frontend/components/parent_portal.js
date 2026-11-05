@@ -350,7 +350,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         ${acc.overdue_amount ? row('Dont en retard :', fcfa(acc.overdue_amount), 'color:var(--danger-color);') : ''}
         <details style="margin:10px 0; font-size:13px;">
             <summary class="u-pointer u-accent">Voir l'échéancier</summary>
-            <table class="u-mt-8 data-table">
+            <div class="u-scroll-x"><table class="u-mt-8 data-table">
                 <thead><tr><th>Échéance</th><th>Date</th><th>Montant</th><th>Statut</th></tr></thead>
                 <tbody>${acc.schedule.map(i => `
                     <tr>
@@ -361,7 +361,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                             ${i.status === 'Payé' ? 'Payé' : i.overdue ? 'En retard' : i.status === 'Partiel' ? 'Partiel' : 'À venir'}</td>
                     </tr>`).join('')}
                 </tbody>
-            </table>
+            </table></div>
         </details>
         <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0;">
         <div class="u-flex u-justify-between u-fs-xl u-fw-heavy">

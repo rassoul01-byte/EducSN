@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EducSN">
+  <rect width="512" height="512" rx="112" fill="#15803d"/>
+  <!-- mortarboard -->
+  <polygon points="256,128 448,208 256,288 64,208" fill="#ffffff"/>
+  <path d="M152 248 v72 c0 36 48 64 104 64 s104 -28 104 -64 v-72 l-104 44 z" fill="#ffffff"/>
+  <path d="M416 222 v88" stroke="#fbbf24" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="416" cy="318" r="14" fill="#fbbf24"/>
+</svg>

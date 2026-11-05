@@ -893,10 +893,10 @@ export async function renderRiskAlerts(container) {
                 <p style="font-size:13px; color:var(--text-secondary); line-height:1.5; margin:8px 0;">
                     Chaque critère est noté de 0 à 100 puis pondéré ; le total est sur 100. Ce n'est pas de l'intelligence artificielle : une règle fixe, appliquée à tous les élèves, à partir des données saisies dans EducSN.
                 </p>
-                <table class="u-fs-md data-table">
+                <div class="u-scroll-x"><table class="u-fs-md data-table">
                     <thead><tr><th>Critère</th><th>Poids</th><th>Ce qui est mesuré</th></tr></thead>
                     <tbody>${method.criteria.map(c => `<tr><td><strong>${c.label}</strong></td><td>${c.weight} %</td><td>${c.rule}</td></tr>`).join('')}</tbody>
-                </table>
+                </table></div>
                 <p style="font-size:12px; color:var(--text-secondary); margin:8px 0 0;">Modéré à partir de ${method.alert_threshold}/100, élevé à partir de ${method.high_threshold}/100. Valider un justificatif d'absence fait baisser le score.</p>
             </details>
         </div>

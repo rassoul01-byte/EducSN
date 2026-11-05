@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "lint": "eslint frontend tools",
-    "check:styles": "node tools/check-inline-styles.js"
+    "check:styles": "node tools/check-inline-styles.js",
+    "test:sw": "node tools/test-service-worker.js"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

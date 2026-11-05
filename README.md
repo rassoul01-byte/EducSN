@@ -192,6 +192,15 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## 📱 Mobile et application installable
+
+* **Installable** sur l'écran d'accueil (Android, ordinateur ; iOS via « Ajouter à l'écran d'accueil ») : manifeste, icônes (dont icône adaptative), raccourcis Tableau de bord / Caisse / Faire l'appel, bouton « Installer l'application » quand le navigateur le propose.
+* **Hors ligne** : le service worker (`frontend/sw.js`) garde l'application elle-même, pour qu'elle s'ouvre même sans réseau ; **l'API n'est jamais mise en cache** (données des élèves et des paiements toujours à jour, rien ne reste sur le téléphone). Sans réseau, les écrans affichent « Pas de connexion ».
+* Code de l'application : réseau d'abord (une nouvelle version est prise dès qu'on est en ligne), copie locale seulement en cas de coupure. Règles vérifiées par `npm run test:sw` (CI).
+* **Petits écrans** (360 px) : plus aucun contenu coupé (fiche élève, graphiques), tableaux larges défilants, cases à cocher agrandies, barre du bas qui évite l'encoche.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

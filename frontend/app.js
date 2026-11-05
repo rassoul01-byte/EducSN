@@ -500,6 +500,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // Built from the current role's sidebar menu: first tabs directly, the rest plus
     // the account actions (password, logout) in a "Plus" sheet.
     const MOBILE_DIRECT_TABS = 4;
+    let installPrompt = null; // browser's install offer, kept for our own "Installer" button
+
+    async function installApp() {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        await installPrompt.userChoice;
+        installPrompt = null;
+        const btn = document.getElementById('install-app-btn');
+        if (btn) btn.hidden = true;
+    }
 
     function navEntries(role) {
         return [...(menus[role]?.querySelectorAll('.nav-item') || [])].map(a => ({
@@ -545,6 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return b;
         };
         extraEntries.forEach(entry => panel.append(button(entry.label, entry.icon, () => setView(entry.view))));
+        if (installPrompt) panel.append(button("Installer l'application", 'fa-solid fa-mobile-screen-button', installApp));
         panel.append(
             button('Changer mon mot de passe', 'fa-solid fa-key', () => document.getElementById('change-password-btn')?.click()),
             button('Se déconnecter', 'fa-solid fa-right-from-bracket', () => document.getElementById('header-logout-btn')?.click())
@@ -775,6 +786,24 @@ document.addEventListener('DOMContentLoaded', () => {
         document.title = `${TITLES.landing} · EducSN`;
         render();
     }
+
+    // ---- Installable application (PWA) -------------------------------------------------------
+    // Offline shell + home-screen install. The API is never cached (see sw.js).
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.warn('Service worker:', err));
+    }
+    const installBtn = document.getElementById('install-app-btn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault(); // offered from our own button (sidebar / "Plus" menu) instead
+        installPrompt = e;
+        if (installBtn) installBtn.hidden = false;
+    });
+    window.addEventListener('appinstalled', () => {
+        installPrompt = null;
+        if (installBtn) installBtn.hidden = true;
+        window.showToast?.("EducSN est installé : retrouvez-le sur votre écran d'accueil.");
+    });
+    installBtn?.addEventListener('click', installApp);
 
     // Refresh badges in the background (director only, see updateGlobalBadges)
     setInterval(updateGlobalBadges, 60000);
