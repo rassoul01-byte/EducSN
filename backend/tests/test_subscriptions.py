@@ -7,9 +7,19 @@ from config import settings
 from conftest import auth, register_school, PASSWORD
 from database import SessionLocal
 import models_educsn as models
+from services import subscriptions
 from services.subscriptions import add_months
 
-TODAY = datetime.date.today()
+# Frozen date: results must not depend on when the CI runs (a run crossing midnight broke
+# a version computing the date at collection time).
+TODAY = datetime.date(2026, 11, 20)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def frozen_today():
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(subscriptions, "today", lambda: TODAY)
+        yield
 
 
 def _superadmin(client):
