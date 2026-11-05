@@ -3,6 +3,7 @@ import { notifyError, loadingHtml } from '../ui_states.js';
 import { openStudentImportModal } from './import_students_modal.js';
 import { state } from '../app.js';
 
+const chartColor = (token) => getComputedStyle(document.body).getPropertyValue(token).trim();
 let attendanceChart = null;
 let paymentChart = null;
 
@@ -31,7 +32,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 <h1 class="view-title">Tableau de Bord Directeur</h1>
                 <div class="view-subtitle">Aperçu analytique de l'établissement en temps réel</div>
             </div>
-            <button id="director-import-students-btn" class="save-section-btn" style="background:var(--accent-color); color:white; font-weight:800; padding:10px 20px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
+            <button id="director-import-students-btn" class="save-section-btn" style="background:var(--accent-color); color:var(--on-accent); font-weight:800; padding:10px 20px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
                 <i class="fa-solid fa-file-excel"></i> Importer des Élèves (Excel/CSV)
             </button>
         </div>
@@ -339,12 +340,12 @@ function initCharts(summary) {
                     y: {
                         min: 80,
                         max: 100,
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                        ticks: { color: '#8c96cc', font: { family: 'Outfit' } }
+                        grid: { color: chartColor('--border-color') },
+                        ticks: { color: chartColor('--text-secondary'), font: { family: 'Outfit' } }
                     },
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#8c96cc', font: { family: 'Outfit' } }
+                        ticks: { color: chartColor('--text-secondary'), font: { family: 'Outfit' } }
                     }
                 }
             }

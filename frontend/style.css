@@ -21,6 +21,8 @@
     --danger-color: #b91c1c;
     --info-color: #0369a1;
     --on-accent: #ffffff;           /* text on an accent-coloured background */
+    --field-bg: #ffffff;
+    --field-border: #cbd5e1;
     --whatsapp-color: #0e7c66;      /* WhatsApp green dark enough for white text */
     --sidebar-width: 280px;
     --header-height: 80px;
@@ -62,9 +64,29 @@
     --shadow-color: rgba(0, 0, 0, 0.5);
     --success-color: #22c55e;
     --warning-color: #f59e0b;
-    --danger-color: #ef4444;
+    --danger-color: #f87171;
     --info-color: #38bdf8;
     --on-accent: #0a0d25;
+    --field-bg: #0b0f19;
+    --field-border: #475569;
+}
+
+/* The public home page is designed in light colours only, whatever the saved theme */
+.landing-page-wrapper {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent-color: #15803d;
+    --accent-hover: #166534;
+    --accent-light: rgba(21, 128, 61, 0.1);
+    --border-color: #e2e8f0;
+    --card-bg: #ffffff;
+    --card-hover: #f1f5f9;
+    --shadow-color: rgba(15, 23, 42, 0.08);
+    --on-accent: #ffffff;
 }
 
 /* ==========================================================================
@@ -293,7 +315,7 @@ body {
 }
 
 .badge-alert-count {
-    background-color: var(--danger-color);
+    background-color: #b91c1c; /* fixed: white text stays readable in both themes */
     color: white;
     font-size: 11px;
     font-weight: bold;
@@ -1408,8 +1430,8 @@ body {
 
 .phone-text-field {
     width: 100%;
-    background-color: #ffffff;
-    border: 1.5px solid var(--border-color);
+    background-color: var(--field-bg);
+    border: 1.5px solid var(--field-border);
     color: var(--text-primary);
     padding: 12px 16px;
     border-radius: 10px;
@@ -1424,7 +1446,7 @@ body {
 .phone-text-field:focus {
     border-color: var(--accent-color);
     box-shadow: 0 0 0 3px var(--accent-light);
-    background-color: #ffffff;
+    background-color: var(--field-bg);
 }
 
 .phone-text-field.input-error {

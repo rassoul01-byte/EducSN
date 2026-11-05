@@ -107,7 +107,7 @@ export const state = {
     selectedTeacherClassId: null,   // set from the school's real classes
     selectedParentStudentId: null,  // child of the parent / the logged-in student
     linkedStudents: [],
-    theme: 'light'
+    theme: document.body.classList.contains('dark-theme') ? 'dark' : 'light' // applied by theme_init.js
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -578,14 +578,27 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    /** The button shows what a click will do: the sun in dark mode, the moon in light mode. */
+    function showThemeButton() {
+        const dark = state.theme === 'dark';
+        const label = dark ? 'Passer en mode clair' : 'Passer en mode sombre';
+        const icon = document.querySelector('#theme-icon i');
+        if (icon) icon.className = `fa-solid ${dark ? 'fa-sun' : 'fa-moon'}`;
+        themeToggleBtn?.setAttribute('title', label);
+        themeToggleBtn?.setAttribute('aria-label', label);
+    }
+    showThemeButton();
+
     if (themeToggleBtn) {
         themeToggleBtn.addEventListener('click', () => {
-            const themeIcon = document.getElementById('theme-icon');
             const dark = state.theme === 'light';
-            document.body.classList.toggle('dark-theme', dark);
-            if (themeIcon) themeIcon.textContent = dark ? '🌙' : '☀️';
             state.theme = dark ? 'dark' : 'light';
-            if (window.showToast) window.showToast(dark ? "Mode Sombre activé 🌙" : "Mode Clair activé ☀️");
+            document.body.classList.toggle('dark-theme', dark);
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b0f19' : '#15803d');
+            try { localStorage.setItem('educsn_theme', state.theme); } catch (_) { /* not remembered, still applied */ }
+            showThemeButton();
+            if (state.view === 'director-dashboard') render(); // the charts take their colours when drawn
+            window.showToast?.(dark ? 'Mode sombre activé.' : 'Mode clair activé.');
         });
     }
 

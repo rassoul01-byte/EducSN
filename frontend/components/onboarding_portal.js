@@ -29,7 +29,7 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
         const active = selectedPlan === p.code;
         return `
             <div class="plan-card ${active ? 'active' : ''}" data-plan="${p.code}" role="button" tabindex="0" aria-pressed="${active}" style="border: 2px solid ${active ? 'var(--accent-color)' : 'var(--border-color)'}; background-color: var(--bg-primary); border-radius:14px; padding:16px; cursor:pointer; position:relative;">
-                ${p.recommended ? '<div style="position:absolute; top:-10px; right:10px; background-color:var(--accent-color); color:white; font-size:9px; font-weight:700; padding:2px 8px; border-radius:10px;">RECOMMANDÉ</div>' : ''}
+                ${p.recommended ? '<div style="position:absolute; top:-10px; right:10px; background-color:var(--accent-color); color:var(--on-accent); font-size:9px; font-weight:700; padding:2px 8px; border-radius:10px;">RECOMMANDÉ</div>' : ''}
                 <div class="u-fs-md u-fw-bold u-accent u-uppercase">${p.name}</div>
                 <div style="font-size:20px; font-weight:800; color:var(--text-primary); margin:6px 0;">${Number(p.monthly_price).toLocaleString('fr-FR')} FCFA <span class="u-fs-xs u-fw-normal">/mois</span></div>
                 <ul style="font-size:11px; color:var(--text-secondary); padding-left:14px; line-height:1.6;">${p.features.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -55,17 +55,17 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                 <!-- Step Indicators -->
                 <div style="display:flex; justify-content:center; align-items:center; gap:12px; margin-bottom: 36px; flex-wrap:wrap;">
                     <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 1 ? '1' : '0.65'};">
-                        <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 1 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">1</div>
+                        <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 1 ? 'var(--accent-color)' : 'var(--border-color)'}; color:${currentStep >= 1 ? 'var(--on-accent)' : 'var(--text-secondary)'}; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">1</div>
                         <span class="u-fs-sm u-fw-semibold u-text">Établissement</span>
                     </div>
                     <div style="width:24px; height:2px; background-color:var(--border-color);"></div>
                     <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 2 ? '1' : '0.65'};">
-                        <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 2 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">2</div>
+                        <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 2 ? 'var(--accent-color)' : 'var(--border-color)'}; color:${currentStep >= 2 ? 'var(--on-accent)' : 'var(--text-secondary)'}; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">2</div>
                         <span class="u-fs-sm u-fw-semibold u-text">Directeur</span>
                     </div>
                     <div style="width:24px; height:2px; background-color:var(--border-color);"></div>
                     <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 3 ? '1' : '0.65'};">
-                        <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 3 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">3</div>
+                        <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 3 ? 'var(--accent-color)' : 'var(--border-color)'}; color:${currentStep >= 3 ? 'var(--on-accent)' : 'var(--text-secondary)'}; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">3</div>
                         <span class="u-fs-sm u-fw-semibold u-text">Forfait</span>
                     </div>
                 </div>

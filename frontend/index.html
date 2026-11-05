@@ -23,7 +23,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https:; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 http://*:8000; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>EDUCSN - Toute la gestion scolaire, un clic à la fois</title>
-    <link rel="stylesheet" href="style.css?v=19.5.0">
+    <link rel="stylesheet" href="style.css?v=19.6.0">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,6 +38,7 @@
           crossorigin="anonymous">
 </head>
 <body>
+    <script src="theme_init.js"></script>
     <a href="#/" id="skip-to-content" class="skip-link">Aller au contenu</a>
     <!-- Seeding / Reset Database Loading Overlay -->
     <div id="sync-overlay" class="sync-overlay" style="display: none;">
@@ -225,7 +226,7 @@
                     </div>
 
                     <!-- Theme toggle -->
-                    <button class="header-icon-btn" id="theme-toggle-btn" title="Changer de thème">
+                    <button class="header-icon-btn" id="theme-toggle-btn" title="Passer en mode sombre" aria-label="Passer en mode sombre">
                         <span id="theme-icon"><i class="fa-solid fa-moon"></i></span>
                     </button>
 

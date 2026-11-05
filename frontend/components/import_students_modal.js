@@ -39,7 +39,7 @@ export function openStudentImportModal(onImportSuccess) {
                 <div class="u-fs-md u-accent u-fw-semibold">
                     <i class="fa-solid fa-circle-info"></i> Téléchargez le modèle CSV pré-formaté avec les colonnes : <code>Prénom, Nom, Classe, Sexe, DateNaissance, NomParent, TelephoneParent</code>
                 </div>
-                <button id="download-template-csv-btn" class="table-action-btn" style="background:var(--accent-color); color:white; border:none; font-weight:800; padding:8px 16px; border-radius:8px; font-size:12px;">
+                <button id="download-template-csv-btn" class="table-action-btn" style="background:var(--accent-color); color:var(--on-accent); border:none; font-weight:800; padding:8px 16px; border-radius:8px; font-size:12px;">
                     <i class="fa-solid fa-download"></i> Télécharger Modèle Excel/CSV
                 </button>
             </div>
@@ -90,7 +90,7 @@ export function openStudentImportModal(onImportSuccess) {
             <!-- Modal Footer Buttons -->
             <div class="u-flex u-justify-end u-gap-12">
                 <button id="cancel-import-btn" class="table-action-btn" style="padding:10px 18px;">Annuler</button>
-                <button id="execute-import-btn" class="save-section-btn" style="background:var(--accent-color); color:white; font-weight:800; padding:12px 24px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
+                <button id="execute-import-btn" class="save-section-btn" style="background:var(--accent-color); color:var(--on-accent); font-weight:800; padding:12px 24px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
                     <i class="fa-solid fa-check-double"></i> Importer <span id="btn-import-count">0</span> Élèves Maintenant
                 </button>
             </div>
