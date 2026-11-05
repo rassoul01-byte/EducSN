@@ -1,6 +1,7 @@
 import { renderDirectorDashboard, renderStudentsList, renderRiskAlerts, renderStudentProfile } from './components/director_dashboard.js';
 import { renderSubscriptionPortal, subscriptionBannerHtml } from './components/subscription_portal.js';
-import { renderTeacherClasses, renderTeacherAttendance, renderTeacherGrades } from './components/teacher_portal.js';
+import { renderTeacherClasses, renderTeacherAttendance, renderTeacherGrades, syncAttendanceQueue } from './components/teacher_portal.js';
+import { attendanceStore } from './attendance_queue.js';
 import { renderParentDashboard, renderParentPayment, renderParentNotifications, updateParentSmsBadge } from './components/parent_portal.js';
 import { renderComptablePortal } from './components/comptable_portal.js';
 import { renderStudentPortal } from './components/student_portal.js';
@@ -198,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setView(wanted ? wanted.view : (VIEWS_BY_ROLE[role]?.[0] || 'landing'), wanted?.id, { replace: true });
         updateGlobalBadges();
         refreshSubscriptionBanner();
+        syncAttendanceQueue();
     }
 
     // Trial ending, expired or read-only school: one banner above every screen of the staff.
@@ -443,6 +445,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('offline', () => window.showToast?.('Connexion Internet perdue : les données affichées peuvent ne plus être à jour.', 'warning'));
     window.addEventListener('online', () => {
         window.showToast?.('Connexion rétablie.');
+        syncAttendanceQueue();
         if (state.lastRenderFailed) render();
     });
 
@@ -642,6 +645,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         updateHeaderSchoolInfo();
         // Back to the page that was asked for before logging in (e.g. a shared link)
+        attendanceStore.forgetRosterExcept(authData.user.id);
         const route = state.pendingRoute;
         state.pendingRoute = null;
         setRole(ROLE_MAP[authData.user.role] || 'director', route);
@@ -681,7 +685,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (headerLogoutBtn) {
-        headerLogoutBtn.addEventListener('click', () => logout("Vous avez été déconnecté."));
+        headerLogoutBtn.addEventListener('click', async () => {
+            // Explicit logout only (not an expired session): nothing of the account stays on the phone
+            await syncAttendanceQueue();
+            const waiting = attendanceStore.pending(state.user?.id).length;
+            if (waiting && !confirm(`${waiting} appel(s) n'ont pas encore été envoyés et seront perdus. Se déconnecter quand même ?`)) return;
+            attendanceStore.clear(state.user?.id);
+            logout("Vous avez été déconnecté.");
+        });
     }
 
     // Change own password (any role)
@@ -790,4 +801,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Refresh badges in the background (director only, see updateGlobalBadges)
     setInterval(updateGlobalBadges, 60000);
+    // The browser's "online" event is unreliable on phones: also try regularly
+    setInterval(syncAttendanceQueue, 60000);
 });

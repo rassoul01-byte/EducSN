@@ -14,7 +14,7 @@ const CLICKABLE = '.student-profile-link, .plan-card, #brand-logo-btn, .logo-con
 const SCROLLERS = '.u-scroll-x, .data-table-card, #bul-table';
 const FIELDS = 'input:not([type=hidden]), select, textarea';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const DIALOGS = '[role="dialog"], .modal-backdrop, #parent-pay-modal';
+const DIALOGS = '[role="dialog"], .modal-backdrop';
 
 let uid = 0;
 let liveRegion = null;

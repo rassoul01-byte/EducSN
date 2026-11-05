@@ -1,10 +1,39 @@
-import { fetchStudents, fetchClasses, fetchAssignments, addAttendance, addGrade, escapeHtml, TERMS } from '../api.js';
+import { fetchStudents, fetchClasses, fetchAssignments, saveAttendanceSheet, addGrade, escapeHtml, TERMS } from '../api.js';
+import { attendanceStore as store, localDate } from '../attendance_queue.js';
 import { notifyError, loadingHtml, emptyHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
+const LIST_TIMEOUT_MS = 8000; // weak network: fall back on the lists kept on the phone
+let rosterRefreshed = false;
+let usingSavedLists = false;
+const userId = () => state.user?.id;
+
+/** Keeps every class list on the phone (once per visit), so the sheet also opens without network. */
+async function refreshRoster(classes) {
+    if (rosterRefreshed) return;
+    rosterRefreshed = true;
+    try {
+        for (const c of classes) {
+            store.rememberStudents(userId(), c.id, await fetchStudents({ class_id: c.id }, LIST_TIMEOUT_MS));
+        }
+    } catch (_) {
+        rosterRefreshed = false; // network lost meanwhile: try again next time
+    }
+}
+
 /** Classes assigned to the teacher; keeps a valid selected class in the state. */
 async function teacherClasses() {
-    const classes = await fetchClasses(); // the API returns only the teacher's assigned classes
+    let classes;
+    try {
+        classes = await fetchClasses(LIST_TIMEOUT_MS); // the API returns only the teacher's assigned classes
+        usingSavedLists = false;
+        store.rememberClasses(userId(), classes);
+        refreshRoster(classes);
+    } catch (err) {
+        classes = err?.kind === 'offline' ? store.rosterClasses(userId()) : null;
+        if (!classes) throw err;
+        usingSavedLists = true;
+    }
     if (classes.length && !classes.some(c => c.id === state.selectedTeacherClassId)) {
         state.selectedTeacherClassId = classes[0].id;
     }
@@ -32,6 +61,61 @@ function onClassSwitch(container, rerender) {
     });
 }
 
+/** Students of the sheet: from the server, else the list kept on the phone when there is no network. */
+async function sheetStudents(classId) {
+    // The class request just timed out: do not make the teacher wait a second time
+    if (usingSavedLists && store.rosterStudents(userId(), classId)) return store.rosterStudents(userId(), classId);
+    try {
+        const students = await fetchStudents({ class_id: classId }, LIST_TIMEOUT_MS);
+        store.rememberStudents(userId(), classId, students);
+        return students;
+    } catch (err) {
+        const saved = err?.kind === 'offline' ? store.rosterStudents(userId(), classId) : null;
+        if (!saved) throw err;
+        usingSavedLists = true;
+        return saved;
+    }
+}
+
+const dayFr = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR');
+
+/** Banner listing the sheets still on this phone (empty when there is none). */
+function queueBannerInner() {
+    const sheets = store.pending(userId());
+    if (sheets.length === 0) return '';
+    const waiting = sheets.filter(s => !s.error);
+    const refused = sheets.filter(s => s.error);
+    return `
+        <div class="subscription-banner ${refused.length ? 'danger' : 'warning'} u-mb-16" role="status">
+            ${waiting.length ? `<div><strong>${waiting.length} appel(s) gardé(s) sur ce téléphone</strong>, envoyé(s) dès le retour du réseau :
+                ${waiting.map(s => `${escapeHtml(s.className)} (${dayFr(s.date)})`).join(', ')}.</div>` : ''}
+            ${refused.map(s => `<div class="u-mt-6"><strong>Appel refusé : ${escapeHtml(s.className)} (${dayFr(s.date)}).</strong> ${escapeHtml(s.error)}
+                <button type="button" class="table-action-btn queue-remove" data-id="${escapeHtml(s.id)}">Supprimer cet appel</button></div>`).join('')}
+            <button type="button" class="table-action-btn u-mt-8" id="queue-retry">Réessayer maintenant</button>
+        </div>`;
+}
+
+function refreshQueueBanner() {
+    const el = document.getElementById('attendance-queue-banner');
+    if (!el) return;
+    el.innerHTML = queueBannerInner();
+    el.querySelector('#queue-retry')?.addEventListener('click', () => syncAttendanceQueue({ retryRejected: true, announceWaiting: true }));
+    el.querySelectorAll('.queue-remove').forEach(btn => btn.addEventListener('click', () => {
+        store.remove(btn.dataset.id);
+        refreshQueueBanner();
+    }));
+}
+
+/** Sends what is waiting on this phone; called at startup, when the network returns and regularly. */
+export async function syncAttendanceQueue({ retryRejected = false, announceWaiting = false } = {}) {
+    if (!userId() || store.pending(userId()).length === 0) return;
+    const r = await store.flush(userId(), saveAttendanceSheet, { retryRejected });
+    refreshQueueBanner();
+    if (r.sent) window.showToast?.(`${r.sent} appel(s) envoyé(s) à l'établissement.`);
+    r.rejected.forEach(s => notifyError(`Appel refusé (${s.className}) : ${s.error}`));
+    if (announceWaiting && r.remaining) window.showToast?.('Toujours pas de connexion : les appels restent gardés sur ce téléphone.', 'warning');
+}
+
 /** "Mes classes": the teacher's classes, each opening the attendance sheet or the grades. */
 export async function renderTeacherClasses(container, goTo) {
     container.innerHTML = loadingHtml();
@@ -40,7 +124,9 @@ export async function renderTeacherClasses(container, goTo) {
         <div class="view-title-container">
             <div>
                 <h1 class="view-title">Mes classes</h1>
-                <div class="view-subtitle">Choisissez une classe pour faire l'appel ou saisir des notes.</div>
+                <div class="view-subtitle">${usingSavedLists
+                    ? "Hors connexion : l'appel reste possible, la saisie des notes demande le réseau."
+                    : "Choisissez une classe pour faire l'appel ou saisir des notes."}</div>
             </div>
         </div>
         ${classes.length === 0 ? NO_CLASS() : `
@@ -69,25 +155,30 @@ export async function renderTeacherAttendance(container) {
     if (classes.length === 0) { container.innerHTML = NO_CLASS(); return; }
     const currentClass = classes.find(c => c.id === state.selectedTeacherClassId);
 
-    // Fetch students of the selected class
-    const students = await fetchStudents({ class_id: state.selectedTeacherClassId });
+    const classId = state.selectedTeacherClassId;
+    const students = await sheetStudents(classId);
     const className = escapeHtml(currentClass?.name || '');
 
-    // Store attendance state locally
+    // Attendance state; a sheet of today still waiting on this phone is shown as it was taken
+    const waitingSheet = store.sheetFor(userId(), classId, localDate());
     const attendanceState = {}; // studentId -> { status: 'Présent', reason: '' }
     students.forEach(s => {
-        attendanceState[s.id] = { status: 'Présent', reason: '' };
+        const entry = waitingSheet?.entries.find(e => e.student_id === s.id);
+        attendanceState[s.id] = { status: entry?.status || 'Présent', reason: entry?.reason || '' };
     });
 
     container.innerHTML = `
         <div class="view-title-container">
             <div>
                 <h1 class="view-title">Feuille d'appel</h1>
-                <div class="view-subtitle">Prise de présence pour la classe : <strong>${className}</strong></div>
+                <div class="view-subtitle">Prise de présence pour la classe : <strong>${className}</strong>
+                    ${usingSavedLists ? "<br>Hors connexion : l'appel sera gardé sur ce téléphone puis envoyé au retour du réseau." : ''}</div>
                 <div class="u-mt-8">${classSwitcher(classes)}</div>
             </div>
             <button id="save-attendance-btn" class="save-section-btn">💾 Enregistrer l'Appel</button>
         </div>
+
+        <div id="attendance-queue-banner"></div>
 
         <div class="data-table-card">
             <table class="data-table">
@@ -107,12 +198,12 @@ export async function renderTeacherAttendance(container) {
                             </td>
                             <td>
                                 <div class="attendance-btn-group" data-id="${s.id}">
-                                    <button class="attendance-btn present active" data-status="Présent">Présent</button>
-                                    <button class="attendance-btn absent" data-status="Absent">Absent</button>
+                                    <button class="attendance-btn present ${attendanceState[s.id].status === 'Présent' ? 'active' : ''}" data-status="Présent">Présent</button>
+                                    <button class="attendance-btn absent ${attendanceState[s.id].status === 'Absent' ? 'active' : ''}" data-status="Absent">Absent</button>
                                 </div>
                             </td>
                             <td>
-                                <input type="text" id="reason-input-${s.id}" class="grade-comment-field" placeholder="Justification (maladie, retard...)" style="display:none;">
+                                <input type="text" id="reason-input-${s.id}" class="grade-comment-field" placeholder="Justification (maladie, retard...)" value="${escapeHtml(attendanceState[s.id].reason)}" ${attendanceState[s.id].status === 'Absent' ? '' : 'hidden'}>
                             </td>
                         </tr>
                     `).join('')}
@@ -135,16 +226,18 @@ export async function renderTeacherAttendance(container) {
             // Show/hide reason input based on status
             const reasonInput = document.getElementById(`reason-input-${studentId}`);
             if (status === 'Absent') {
-                reasonInput.style.display = 'block';
+                reasonInput.hidden = false;
                 attendanceState[studentId].status = 'Absent';
             } else {
-                reasonInput.style.display = 'none';
+                reasonInput.hidden = true;
                 attendanceState[studentId].status = 'Présent';
             }
         });
     });
 
     onClassSwitch(container, renderTeacherAttendance);
+    refreshQueueBanner();
+    syncAttendanceQueue();
 
     // Save attendance callback
     document.getElementById('save-attendance-btn').addEventListener('click', async (e) => {
@@ -153,23 +246,32 @@ export async function renderTeacherAttendance(container) {
         btn.innerHTML = '💾 Enregistrement...';
 
         try {
-            // Send requests sequentially
-            for (const studentId of Object.keys(attendanceState)) {
-                const sId = parseInt(studentId);
-                const status = attendanceState[sId].status;
-                const reason = document.getElementById(`reason-input-${sId}`).value;
-
-                await addAttendance({
-                    student_id: sId,
-                    status: status,
-                    reason: status === 'Absent' ? (reason || 'Non justifié') : null,
-                    term: 'Trimestre 1'
-                });
+            const date = localDate();
+            const entries = Object.keys(attendanceState).map(id => {
+                const studentId = parseInt(id, 10);
+                const { status } = attendanceState[studentId];
+                const reason = document.getElementById(`reason-input-${studentId}`).value;
+                return { student_id: studentId, status, reason: status === 'Absent' ? (reason || 'Non justifié') : null };
+            });
+            if (entries.length === 0) {
+                notifyError("Cette classe n'a pas encore d'élèves.");
+                btn.disabled = false;
+                btn.innerHTML = '💾 Enregistrer l\'Appel';
+                return;
             }
 
-            if (window.showToast) {
-                window.showToast("Feuille d'appel enregistrée ! Notifications parent envoyées.");
+            // Kept on the phone first: nothing is lost if the network fails during the sending
+            const saved = store.save(userId(), { classId, className: currentClass?.name || '', date, entries });
+            const r = await store.flush(userId(), saveAttendanceSheet);
+            const stillHere = store.pending(userId()).find(s => s.id === saved.id);
+            if (!stillHere) {
+                window.showToast?.("Feuille d'appel enregistrée.");
+            } else if (stillHere.error) {
+                notifyError(`Appel refusé : ${stillHere.error}`);
+            } else {
+                window.showToast?.("Pas de connexion : l'appel est gardé sur ce téléphone et sera envoyé au retour du réseau.", 'warning');
             }
+            r.rejected.filter(s => s.id !== saved.id).forEach(s => notifyError(`Appel refusé (${s.className}) : ${s.error}`));
 
             // Reload view
             renderTeacherAttendance(container);

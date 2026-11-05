@@ -7,13 +7,14 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from deps import require_roles, get_accessible_student, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER
+from config import settings
 import models_educsn as models
 from services.accounts import format_senegal_phone
 
 router = APIRouter(prefix="/api/v1/whatsapp", tags=["WhatsApp School Notifications"])
 
 STAFF = (ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER)
-PARENT_PORTAL_URL = "https://educsn.sn/parent"
+PARENT_PORTAL_URL = settings.public_app_url
 
 
 class WhatsAppNotificationRequest(BaseModel):

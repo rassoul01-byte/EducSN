@@ -12,10 +12,50 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT
 from services import audit
+from services.accounts import normalize_phone
 from services.payments import plan_for, schedule, student_account
 from services.school_year import school_year
 
 router = APIRouter(tags=["Finances"])
+
+
+class PaymentAccountsRequest(BaseModel):
+    wave_phone: Optional[str] = Field(default=None, max_length=20)
+    orange_money_phone: Optional[str] = Field(default=None, max_length=20)
+
+
+def _accounts_out(school: models.School) -> dict:
+    return {"wave_phone": school.payment_wave_phone, "orange_money_phone": school.payment_om_phone}
+
+
+def _account_number(value: Optional[str], label: str) -> Optional[str]:
+    if not (value or "").strip():
+        return None
+    number = normalize_phone(value)
+    if not number:
+        raise HTTPException(status_code=422, detail=f"Numéro {label} invalide.")
+    return number
+
+
+@router.get("/api/finance/payment-accounts")
+def get_payment_accounts(db: Session = Depends(get_db),
+                         user: models.User = Depends(require_roles(ROLE_DIRECTOR, ROLE_ACCOUNTANT))):
+    """Numbers on which the school receives Mobile Money (shown to the parents)."""
+    return _accounts_out(db.get(models.School, school_id_of(user)))
+
+
+@router.post("/api/finance/payment-accounts")
+def save_payment_accounts(payload: PaymentAccountsRequest, db: Session = Depends(get_db),
+                          user: models.User = Depends(require_roles(ROLE_DIRECTOR))):
+    """Director only, and audited: changing these numbers changes where parents send money."""
+    school = db.get(models.School, school_id_of(user))
+    before = _accounts_out(school)
+    school.payment_wave_phone = _account_number(payload.wave_phone, "Wave")
+    school.payment_om_phone = _account_number(payload.orange_money_phone, "Orange Money")
+    audit.log(db, "school.payment_accounts", user, target_type="school", target_id=school.id,
+              details={"before": before, "after": _accounts_out(school)})
+    db.commit()
+    return _accounts_out(school)
 
 
 class FeePlanRequest(BaseModel):

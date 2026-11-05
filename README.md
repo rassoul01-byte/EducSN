@@ -116,6 +116,10 @@ Pour arrêter proprement l'ensemble des serveurs :
 
 ---
 
+## 📴 Appel sans connexion
+
+L'enseignant peut faire l'appel sans réseau : la liste de ses classes est gardée sur le téléphone (noms et matricules uniquement), et chaque feuille est d'abord enregistrée sur place, puis envoyée d'un seul bloc dès que le réseau revient (`POST /api/attendance/sheet`). Un renvoi ne crée ni doublon ni seconde alerte au parent. La déconnexion volontaire efface ces données du téléphone, après avertissement s'il reste des appels non envoyés. Une feuille est acceptée jusqu'à 30 jours après la date de l'appel.
+
 ## 📲 Paiement en ligne (PayDunya)
 
 Les parents paient la scolarité via **PayDunya** (Wave, Orange Money, Free Money, carte), sur la page de paiement sécurisée de PayDunya.
@@ -129,7 +133,7 @@ Les parents paient la scolarité via **PayDunya** (Wave, Orange Money, Free Mone
 3. Fonctionnement : le paiement est créé « en attente », le parent est redirigé vers PayDunya ; à la notification (`/api/v1/payments/webhooks/paydunya`) **et** à son retour sur le site, EducSN **revérifie le statut et le montant auprès de l'API PayDunya** avant de valider et d'émettre le reçu. Une notification rejouée n'est jamais comptée deux fois ; un montant différent reste « à vérifier ».
 4. Filet de sécurité : bouton « Vérifier auprès de l'opérateur » dans *Caisse & Frais*, et vérification quotidienne (Vercel Cron).
 
-Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements à la main. En développement, `PAYMENT_PROVIDER=simulator` remplace PayDunya par une page de paiement simulée.
+Sans `PAYMENT_PROVIDER` (valeur `manual`), le directeur indique les numéros Wave et Orange Money de l'école dans *Caisse & Frais* ; les parents y envoient l'argent, enregistrent leur demande, et le comptable la confirme à réception des fonds. Sans numéro, les parents sont invités à régler au secrétariat. `PUBLIC_APP_URL` reste à renseigner dans tous les cas : c'est le lien envoyé aux parents par WhatsApp. En développement, `PAYMENT_PROVIDER=simulator` remplace PayDunya par une page de paiement simulée.
 
 ---
 

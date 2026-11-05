@@ -4,6 +4,8 @@
 // Rules:
 //   * NEVER cache the API (/api/...): grades, payments, children's data stay on the server and
 //     are always fresh; offline, the screens show "Pas de connexion" (frontend/ui_states.js).
+//     Only exception, outside this file: the teacher's class lists for the attendance sheet
+//     (frontend/attendance_queue.js), removed at logout.
 //   * Application files (HTML, JS, CSS, icons): network first, so a new version is used as
 //     soon as it is online; the cached copy is only used when the network fails.
 //   * Pinned CDN files (fonts, icons, Chart.js — fixed versions): cache first.
@@ -16,6 +18,7 @@ const SHELL_FILES = [
     '/style.css',
     '/app.js',
     '/api.js',
+    '/attendance_queue.js',
     '/a11y.js',
     '/ui_states.js',
     '/manifest.webmanifest',

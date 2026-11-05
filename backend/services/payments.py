@@ -94,6 +94,16 @@ def _tx_out(p: models.Payment) -> dict:
             "reference": p.reference, "receipt_number": p.receipt_number, "note": p.note}
 
 
+def _payment_options(school: Optional[models.School]) -> dict:
+    """How a parent can pay: online through the gateway, else on the school's own numbers."""
+    return {
+        "online": settings.payment_provider != "manual",
+        "wave_phone": school.payment_wave_phone if school else None,
+        "orange_money_phone": school.payment_om_phone if school else None,
+        "school_phone": school.phone if school else None,
+    }
+
+
 def student_account(db: Session, student: models.Student, today: Optional[datetime.date] = None) -> dict:
     today = today or datetime.date.today()
     year = school_year(today)
@@ -137,6 +147,7 @@ def student_account(db: Session, student: models.Student, today: Optional[dateti
                      "due_date": next_item["due_date"]} if next_item else None,
         "schedule": items,
         "transactions": [_tx_out(p) for p in reversed(txs)],
+        "payment_options": _payment_options(student.school),
         # Last payment (kept for the screens that show it)
         "date": last.date if last else None,
         "method": last.method if last else None,

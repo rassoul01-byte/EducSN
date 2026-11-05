@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const MAX = 383;
+const MAX = 370;
 
 const root = fileURLToPath(new URL('../frontend/', import.meta.url));
 const files = ['index.html', 'app.js', ...readdirSync(join(root, 'components')).filter(f => f.endsWith('.js')).map(f => `components/${f}`)];

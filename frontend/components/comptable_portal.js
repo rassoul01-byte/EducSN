@@ -3,7 +3,8 @@
 
 import {
     fetchSummary, fetchStudents, fetchPendingPayments, confirmPayment, triggerAlert,
-    fetchFeePlans, saveFeePlan, resetFeePlan, fetchStudentAccount, payCash, openPdf, downloadFile, reconcilePayments
+    fetchFeePlans, saveFeePlan, resetFeePlan, fetchStudentAccount, payCash, openPdf, downloadFile, reconcilePayments,
+    fetchPaymentAccounts, savePaymentAccounts, escapeHtml
 } from '../api.js';
 import { state } from '../app.js';
 import { notifyError, loadingHtml } from '../ui_states.js';
@@ -91,6 +92,8 @@ export async function renderComptablePortal(container) {
     const [summary, students, pending, plans] = await Promise.all([fetchSummary(), fetchStudents(), fetchPendingPayments(), fetchFeePlans()]);
     const debtors = students.filter(s => s.balance > 0).sort((a, b) => b.overdue_amount - a.overdue_amount || b.balance - a.balance);
 
+    const accounts = canEditPlans ? await fetchPaymentAccounts() : null;
+
     container.innerHTML = `
         <div class="view-title-container">
             <div>
@@ -108,6 +111,19 @@ export async function renderComptablePortal(container) {
             ${statCard('Taux de recouvrement', summary.recovery_rate === null ? '—' : `${summary.recovery_rate}%`, `Exigible à date : ${fcfa(summary.due_to_date)}`, 'var(--success-color)', 'fa-chart-line')}
             ${statCard('En retard', fcfa(summary.total_overdue), `${summary.students_overdue} élève(s) concerné(s)`, 'var(--danger-color)', 'fa-triangle-exclamation')}
         </div>
+
+        ${accounts ? `
+        <form id="payment-accounts-form" class="u-mb-28 profile-section-card">
+            <h3 class="u-fs-base-plus u-fw-bold u-mb-8"><i class="u-accent fa-solid fa-mobile-screen-button"></i> Numéros de réception des paiements</h3>
+            <p class="u-fs-sm u-muted u-mb-12">Les parents voient ces numéros pour envoyer la scolarité. Vérifiez-les bien : l'argent part sur ces comptes. Sans paiement en ligne ni numéro, les parents sont invités à régler au secrétariat.</p>
+            <div class="u-flex u-wrap u-gap-12 u-mb-12">
+                <div class="u-flex-1"><label class="form-label u-mb-6" for="account-wave">Wave</label>
+                    <input id="account-wave" type="tel" class="u-w-full phone-text-field" value="${escapeHtml(accounts.wave_phone || '')}" placeholder="77 000 00 00"></div>
+                <div class="u-flex-1"><label class="form-label u-mb-6" for="account-om">Orange Money</label>
+                    <input id="account-om" type="tel" class="u-w-full phone-text-field" value="${escapeHtml(accounts.orange_money_phone || '')}" placeholder="77 000 00 00"></div>
+            </div>
+            <button type="submit" class="save-section-btn">Enregistrer les numéros</button>
+        </form>` : ''}
 
         <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-hourglass-half"></i> Paiements Mobile Money à confirmer (${pending.length})</span>
@@ -188,6 +204,25 @@ export async function renderComptablePortal(container) {
     `;
 
     const refresh = () => renderComptablePortal(container);
+
+    container.querySelector('#payment-accounts-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = e.currentTarget.querySelector('button[type=submit]');
+        btn.disabled = true;
+        try {
+            const saved = await savePaymentAccounts({
+                wave_phone: container.querySelector('#account-wave').value,
+                orange_money_phone: container.querySelector('#account-om').value,
+            });
+            container.querySelector('#account-wave').value = saved.wave_phone || '';
+            container.querySelector('#account-om').value = saved.orange_money_phone || '';
+            window.showToast?.('Numéros de paiement enregistrés.');
+        } catch (err) {
+            notifyError(err);
+        } finally {
+            btn.disabled = false;
+        }
+    });
 
     container.querySelector('#export-balances').addEventListener('click', () =>
         downloadFile('/finance/export/balances.csv', `soldes_scolarite_${plans.school_year.replace(/\s/g, '')}.csv`).catch(err => notifyError(err)));

@@ -1,4 +1,4 @@
-import { escapeHtml, fetchStudentDetail, processPayment, initiateMobileMoneyPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference } from '../api.js';
+import { escapeHtml, fetchStudentDetail, processPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference } from '../api.js';
 import { notifyError, loadingHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
@@ -124,113 +124,8 @@ export async function renderParentDashboard(container) {
 
     `;
 
-    // Mobile Money Payment Modal Controls
-    const payModal = document.createElement('div');
-    payModal.id = 'parent-pay-modal';
-    payModal.className = 'sync-overlay';
-    payModal.style.display = 'none';
-    payModal.innerHTML = `
-        <div class="modal-card" style="background-color:var(--card-bg); border:1px solid var(--border-color); border-radius:20px; padding:24px; width:100%; max-width:440px; box-shadow:0 10px 40px var(--shadow-color);">
-            <div class="u-flex u-justify-between u-items-center u-mb-16">
-                <h3 style="font-size:17px; font-weight:800; color:var(--text-primary); margin:0;">
-                    <i class="u-accent fa-solid fa-wallet"></i> Paiement Mobile Money
-                </h3>
-                <button id="close-pay-modal-btn" style="background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">✕</button>
-            </div>
-
-            <div class="u-mb-14">
-                <label class="u-fs-sm u-muted u-block u-mb-6">Sélectionnez votre réseau :</label>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                    <button type="button" class="mm-btn active" data-method="Wave" style="padding:10px 8px; border:2px solid var(--accent-color); border-radius:10px; background:rgba(0,210,196,0.15); color:var(--text-primary); font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
-                        <img src="assets/wave_logo.png" alt="Wave" style="height:22px; border-radius:50%; object-fit:contain;">
-                        <span>Wave</span>
-                    </button>
-                    <button type="button" class="mm-btn" data-method="Orange Money" style="padding:10px 8px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-primary); color:var(--text-secondary); font-weight:bold; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
-                        <img src="assets/orange_money.png" alt="Orange Money" style="height:20px; border-radius:3px; object-fit:contain;">
-                        <span>Orange Money</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="u-mb-14">
-                <label class="u-fs-sm u-muted u-block u-mb-6">Numéro de Téléphone (Senegal)</label>
-                <input type="tel" id="pay-phone-input" value="${escapeHtml(s.parent.phone || '')}" placeholder="Ex: 77 123 45 67" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-size:14px; font-weight:600;">
-            </div>
-
-            <div style="margin-bottom:18px;">
-                <label class="u-fs-sm u-muted u-block u-mb-6">Montant à régler (FCFA)</label>
-                <input type="number" id="pay-amount-input" value="${Math.max(s.payment.overdue_amount, s.payment.next_due ? s.payment.next_due.amount : 0) || ''}" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--accent-color); font-size:18px; font-weight:bold;">
-            </div>
-
-            <button id="confirm-pay-btn" style="width:100%; background-color:var(--accent-color); color:var(--on-accent); padding:14px; font-size:14px; font-weight:bold; border-radius:12px; border:none; cursor:pointer;">
-                <i class="fa-solid fa-paper-plane"></i> Valider le Paiement
-            </button>
-        </div>
-    `;
-    container.appendChild(payModal);
-
-    let selectedMethod = 'Wave';
-    payModal.querySelectorAll('.mm-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            payModal.querySelectorAll('.mm-btn').forEach(b => {
-                b.style.border = '1px solid var(--border-color)';
-                b.style.background = 'var(--bg-primary)';
-                b.style.color = 'var(--text-secondary)';
-            });
-            btn.style.border = '2px solid var(--accent-color)';
-            btn.style.background = 'rgba(0,210,196,0.15)';
-            btn.style.color = 'var(--text-primary)';
-            selectedMethod = btn.dataset.method;
-        });
-    });
-
     document.getElementById('open-pay-modal-btn').addEventListener('click', () => {
-        payModal.style.display = 'flex';
-    });
-    document.getElementById('close-pay-modal-btn').addEventListener('click', () => {
-        payModal.style.display = 'none';
-    });
-
-    document.getElementById('confirm-pay-btn').addEventListener('click', async () => {
-        const phone = document.getElementById('pay-phone-input').value;
-        const amount = parseFloat(document.getElementById('pay-amount-input').value);
-
-        if (!phone || isNaN(amount) || amount <= 0) {
-            notifyError("Veuillez renseigner un numéro valide et un montant supérieur à 0.");
-            return;
-        }
-
-        try {
-            document.getElementById('confirm-pay-btn').textContent = "Traitement en cours...";
-            document.getElementById('confirm-pay-btn').disabled = true;
-
-            const res = await initiateMobileMoneyPayment({
-                payment_type: 'tuition',
-                student_id: s.id,
-                amount: amount,
-                method: selectedMethod,
-                phone_number: phone
-            });
-            // A payment gateway is configured: continue on its secure page (Wave, Orange Money, card...)
-            if (res.checkout_url) {
-                window.location.href = res.checkout_url;
-                return;
-            }
-
-            payModal.style.display = 'none';
-            if (window.showToast) {
-                window.showToast(`Demande de ${amount.toLocaleString()} FCFA envoyée via ${selectedMethod} (Réf: ${res.transaction_reference}). En attente de confirmation par l'école.`);
-            } else {
-                alert(res.message);
-            }
-            renderParentDashboard(container);
-        } catch (err) {
-            console.error(err);
-            notifyError(err, "Le paiement n'a pas pu être lancé.");
-        } finally {
-            document.getElementById('confirm-pay-btn').textContent = "Valider le paiement";
-            document.getElementById('confirm-pay-btn').disabled = false;
-        }
+        window.location.hash = '#/scolarite';
     });
 
     // Published bulletins: official PDF rebuilt from the archived snapshot
@@ -336,8 +231,17 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         return;
     }
 
-    // 2. Amount to pay now: arrears if any, otherwise the next instalment of the schedule
-    const trancheAmount = Math.max(acc.overdue_amount, acc.next_due ? acc.next_due.amount : 0) || acc.balance;
+    // 2. Amount to pay now: arrears if any, otherwise the next instalment of the schedule.
+    // Without a gateway, money already announced to the school is not asked twice.
+    const options = acc.payment_options || {};
+    const online = !!options.online;
+    const pendingTx = acc.transactions.filter(t => t.status === 'En attente');
+    const instalment = Math.max(acc.overdue_amount, acc.next_due ? acc.next_due.amount : 0) || acc.balance;
+    const payable = online ? acc.balance : Math.max(0, acc.balance - acc.pending);
+    const remainingInstalment = online ? instalment : instalment - acc.pending;
+    const trancheAmount = Math.min(remainingInstalment > 0 ? remainingInstalment : payable, payable);
+    const numberOf = (method) => (method === 'Wave' ? options.wave_phone : options.orange_money_phone);
+    const methods = ['Wave', 'Orange Money'].filter(m => online || numberOf(m));
     const row = (label, value, style = '') => `
         <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px; ${style}">
             <span class="u-muted">${label}</span><strong>${value}</strong>
@@ -366,11 +270,50 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0;">
         <div class="u-flex u-justify-between u-fs-xl u-fw-heavy">
             <span class="u-accent">À payer maintenant :</span>
-            <span class="u-accent">${fcfa(trancheAmount)}</span>
+            <span class="u-accent" id="pay-now-amount">${fcfa(trancheAmount)}</span>
         </div>
         ${receiptsHtml}`;
-    const payLabel = `${acc.overdue_amount ? 'Arriéré' : (acc.next_due ? acc.next_due.label : 'Scolarité')} - ${s.name}`;
+    const pendingHtml = online || pendingTx.length === 0 ? '' : `
+        <div class="subscription-banner warning u-mb-16" role="status">
+            <strong>En attente de confirmation par l'établissement :</strong>
+            ${pendingTx.map(t => `<div class="u-mt-6">${fcfa(t.amount)} via ${t.method} · Réf : ${t.reference}${numberOf(t.method) ? ` · à envoyer au ${numberOf(t.method)}` : ''}</div>`).join('')}
+        </div>`;
     const schoolName = state.school?.name;
+    const noNumberHtml = `
+        <h3 class="u-fs-lg u-fw-bold u-mb-8">Régler au secrétariat</h3>
+        <p class="u-fs-sm u-muted">Votre établissement n'a pas encore indiqué de numéro Wave ou Orange Money. Réglez la scolarité directement auprès du secrétariat${options.school_phone ? ` (${options.school_phone})` : ''}.</p>`;
+    const formHtml = `
+        <div id="pay-form-stage">
+            <h3 class="u-fs-lg u-fw-bold u-mb-8">Payer la scolarité de ${s.name}</h3>
+            ${schoolName ? `<p class="u-fs-sm u-muted">Bénéficiaire : ${escapeHtml(schoolName)}</p>` : ''}
+
+            <div class="payment-options-grid">
+                ${methods.map((m, i) => `
+                    <div class="payment-brand-btn ${m === 'Wave' ? 'wave' : 'om'} ${i === 0 ? 'active' : ''}" data-method="${m}">
+                        <img class="payment-brand-logo" src="assets/${m === 'Wave' ? 'wave_logo' : 'orange_money'}.png" alt="">
+                        <span class="payment-brand-name">${m}</span>
+                    </div>`).join('')}
+            </div>
+
+            <label class="form-label u-mb-6" for="pay-amount">Montant (FCFA)</label>
+            <input type="number" id="pay-amount" class="u-w-full u-mb-12 phone-text-field" min="1" max="${payable}" step="1" value="${trancheAmount}">
+
+            <label class="form-label u-mb-6" for="parent-phone-field">Votre numéro Mobile Money</label>
+            <input type="tel" id="parent-phone-field" class="u-w-full phone-text-field" value="${escapeHtml(s.parent.phone || '')}" placeholder="77 000 00 00">
+
+            <p class="u-fs-sm u-mt-12" id="pay-instructions"></p>
+            <button type="button" id="pay-submit-btn" class="save-section-btn u-w-full u-mt-12"></button>
+        </div>
+
+        <div id="pay-done-stage" class="u-text-center" hidden>
+            <h3 class="u-fs-lg u-fw-bold u-mb-8">Demande enregistrée</h3>
+            <p class="u-fs-sm u-muted u-mb-16" id="pay-done-text"></p>
+            <button type="button" id="pay-done-btn" class="save-section-btn u-w-full">Retour au suivi</button>
+        </div>`;
+    const rightHtml = !online && methods.length === 0 ? noNumberHtml
+        : payable <= 0 ? `<h3 class="u-fs-lg u-fw-bold u-mb-8">Rien de plus à régler</h3>
+            <p class="u-fs-sm u-muted">Vos demandes couvrent le reste de l'année. Votre reçu arrivera dès que l'établissement aura confirmé les fonds.</p>`
+        : formHtml;
 
     container.innerHTML = `
         <div class="view-title-container">
@@ -380,58 +323,55 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             </div>
         </div>
 
+        ${pendingHtml}
+
         <div class="parent-dashboard-grid">
             <div class="mobile-money-card">
                 <h3 class="u-fs-lg u-fw-bold u-mb-12">Facture courante</h3>
                 ${invoiceHtml}
             </div>
 
-            <div class="mobile-money-card">
-                <div id="pay-form-stage">
-                    <h3 class="u-fs-lg u-fw-bold u-mb-8">Payer ${fcfa(trancheAmount)}</h3>
-                    <p class="u-fs-sm u-muted u-mb-4">${payLabel}</p>
-                    ${schoolName ? `<p class="u-fs-sm u-muted">Bénéficiaire : ${escapeHtml(schoolName)}</p>` : ''}
-
-                    <div class="payment-options-grid">
-                        <div class="payment-brand-btn wave active" data-method="Wave">
-                            <img class="payment-brand-logo" src="assets/wave_logo.png" alt="">
-                            <span class="payment-brand-name">Wave</span>
-                        </div>
-                        <div class="payment-brand-btn om" data-method="Orange Money">
-                            <img class="payment-brand-logo" src="assets/orange_money.png" alt="">
-                            <span class="payment-brand-name">Orange Money</span>
-                        </div>
-                    </div>
-
-                    <label class="form-label u-mb-6" for="parent-phone-field">Numéro Mobile Money</label>
-                    <input type="tel" id="parent-phone-field" class="u-w-full phone-text-field" value="${escapeHtml(s.parent.phone || '')}" placeholder="77 000 00 00">
-
-                    <button type="button" id="pay-submit-btn" class="save-section-btn u-w-full u-mt-16">Payer ${fcfa(trancheAmount)}</button>
-                    <p class="u-fs-sm u-muted u-mt-12">Si votre établissement a activé le paiement en ligne, vous continuerez sur une page sécurisée. Sinon, il confirmera votre paiement à réception des fonds.</p>
-                </div>
-
-                <div id="pay-done-stage" class="u-text-center" hidden>
-                    <h3 class="u-fs-lg u-fw-bold u-mb-8">Demande enregistrée</h3>
-                    <p class="u-fs-sm u-muted u-mb-16" id="pay-done-text"></p>
-                    <button type="button" id="pay-done-btn" class="save-section-btn u-w-full">Retour au suivi</button>
-                </div>
-            </div>
+            <div class="mobile-money-card">${rightHtml}</div>
         </div>
     `;
 
     bindReceipts();
     const submitBtn = document.getElementById('pay-submit-btn');
+    if (!submitBtn) return;
     const phoneField = document.getElementById('parent-phone-field');
+    const amountField = document.getElementById('pay-amount');
+    const instructions = document.getElementById('pay-instructions');
     const methodBtns = container.querySelectorAll('.payment-brand-btn');
-    let activeMethod = 'Wave';
+    let activeMethod = methods[0];
+
+    const updateTexts = () => {
+        const amount = Math.round(Number(amountField.value)) || 0;
+        document.getElementById('pay-now-amount').textContent = fcfa(amount);
+        if (online) {
+            instructions.textContent = 'Vous continuerez sur une page de paiement sécurisée.';
+            submitBtn.textContent = `Payer ${fcfa(amount)}`;
+        } else {
+            instructions.innerHTML = `Envoyez <strong>${fcfa(amount)}</strong> au <strong>${numberOf(activeMethod)}</strong> par ${activeMethod}, puis enregistrez votre demande. L'établissement la confirme à réception des fonds et vous recevez votre reçu.`;
+            submitBtn.textContent = 'Enregistrer ma demande';
+        }
+    };
+    updateTexts();
+    amountField.addEventListener('input', updateTexts);
 
     methodBtns.forEach(btn => btn.addEventListener('click', () => {
         methodBtns.forEach(b => b.classList.toggle('active', b === btn));
         activeMethod = btn.dataset.method;
+        updateTexts();
     }));
 
     submitBtn.addEventListener('click', async () => {
         const phone = phoneField.value.trim();
+        const amount = Math.round(Number(amountField.value));
+        if (!(amount >= 1 && amount <= payable)) {
+            notifyError(`Indiquez un montant entre 1 et ${fcfa(payable)}.`);
+            amountField.focus();
+            return;
+        }
         if (!phone) {
             notifyError("Veuillez saisir votre numéro.");
             phoneField.focus();
@@ -442,7 +382,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Envoi en cours…';
         try {
-            const res = await processPayment(s.id, { amount: trancheAmount, method: activeMethod, phone });
+            const res = await processPayment(s.id, { amount, method: activeMethod, phone });
             // A payment gateway is configured: continue on its secure page (Wave, Orange Money, card...)
             if (res.checkout_url) {
                 window.location.href = res.checkout_url;
@@ -450,8 +390,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             }
             document.getElementById('pay-form-stage').hidden = true;
             document.getElementById('pay-done-stage').hidden = false;
-            document.getElementById('pay-done-text').textContent =
-                `${fcfa(trancheAmount)} via ${activeMethod}, en attente de confirmation par l'école. Référence : ${res.reference}. Vous recevrez un reçu dès la validation.`;
+            document.getElementById('pay-done-text').textContent = res.message;
         } catch (e) {
             notifyError(e, "La demande de paiement n'a pas abouti.");
             submitBtn.disabled = false;

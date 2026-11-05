@@ -31,6 +31,9 @@ class School(Base):
     motto = Column(String, nullable=True)
     # SMS cost money (Orange credit): sending is enabled school by school
     sms_enabled = Column(Boolean, nullable=False, default=False, server_default="0")
+    # Numbers on which the school receives tuition without a payment gateway (shown to parents)
+    payment_wave_phone = Column(String, nullable=True)
+    payment_om_phone = Column(String, nullable=True)
 
     # Relationships
     users = relationship("User", back_populates="school", cascade="all, delete-orphan")
@@ -100,7 +103,7 @@ class Parent(Base):
     school_id = Column(String, ForeignKey("schools.id"), index=True, nullable=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=True)
     name = Column(String, index=True)
-    phone = Column(String, index=True) # Used for Wave and Orange Money payment simulation
+    phone = Column(String, index=True) # Main contact number; login identifier of the parent account
     email = Column(String, nullable=True)
     # Consent: the parent can refuse SMS (the in-app inbox keeps every message)
     sms_opt_out = Column(Boolean, nullable=False, default=False, server_default="0")

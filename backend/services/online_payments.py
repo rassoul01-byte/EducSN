@@ -96,23 +96,40 @@ def create_tuition_request(db: Session, student: models.Student, amount: float, 
     """
     Records a tuition payment request (always 'En attente') and, when a gateway is
     configured, opens the provider checkout the parent is redirected to. Caller commits.
+
+    Idempotent: the same amount already awaiting confirmation for this student (double
+    click, parent coming back) returns that request instead of creating a second one.
     """
+    gateway = get_gateway()  # GatewayError if the configured provider is incomplete
+    existing = db.query(models.Payment).filter(
+        models.Payment.student_id == student.id, models.Payment.status == TX_PENDING,
+        models.Payment.amount == round(amount), models.Payment.provider == (gateway.name if gateway else None),
+    ).order_by(models.Payment.id.desc()).first()
+    if existing:
+        existing.method = method
+        return _request_result(existing, student)
+
     tx = models.Payment(
         school_id=student.school_id, student_id=student.id, amount=round(amount),
         date=datetime.date.today().isoformat(), status=TX_PENDING, method=method,
         reference=new_reference(method), recorded_by=user.id,
     )
     db.add(tx)
-    gateway = get_gateway()  # GatewayError if the configured provider is incomplete
-    checkout_url = None
     if gateway is not None:
         db.flush()
-        checkout_url = start_online_payment(db, gateway, tx, student)
+        start_online_payment(db, gateway, tx, student)
     audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
               details={"amount": tx.amount, "method": method, "reference": tx.reference, "provider": tx.provider})
-    if checkout_url:
+    return _request_result(tx, student)
+
+
+def _request_result(tx: models.Payment, student: models.Student) -> dict:
+    if tx.checkout_url:
         message = f"Vous allez être redirigé vers la page de paiement sécurisée pour régler {fcfa(tx.amount)}."
     else:
-        message = (f"Demande de paiement de {fcfa(tx.amount)} via {method} enregistrée (Réf: {tx.reference}). "
-                   f"Elle sera validée par l'établissement après réception des fonds.")
-    return {"reference": tx.reference, "checkout_url": checkout_url, "message": message, "transaction": tx}
+        school = student.school
+        number = school.payment_wave_phone if tx.method == "Wave" else school.payment_om_phone
+        send = f"Envoyez {fcfa(tx.amount)} au {number} ({tx.method}). " if number else ""
+        message = (f"Demande de paiement de {fcfa(tx.amount)} via {tx.method} enregistrée (Réf: {tx.reference}). "
+                   f"{send}La demande sera validée par l'établissement après réception des fonds.")
+    return {"reference": tx.reference, "checkout_url": tx.checkout_url, "message": message, "transaction": tx}

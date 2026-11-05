@@ -142,14 +142,18 @@ export async function apiFetch(url, options = {}) {
     return res;
 }
 
-async function getJson(path, errorMessage) {
-    const res = await apiFetch(`${API_BASE_URL}${path}`);
+/** timeoutMs: on a weak network, give up instead of waiting for ever (seen as "offline"). */
+const withTimeout = (timeoutMs) => (timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {});
+
+async function getJson(path, errorMessage, timeoutMs) {
+    const res = await apiFetch(`${API_BASE_URL}${path}`, withTimeout(timeoutMs));
     if (!res.ok) throw await errorFromResponse(res, errorMessage);
     return res.json();
 }
 
-async function postJson(path, body, errorMessage) {
+async function postJson(path, body, errorMessage, timeoutMs) {
     const res = await apiFetch(`${API_BASE_URL}${path}`, {
+        ...withTimeout(timeoutMs),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body)
@@ -159,13 +163,13 @@ async function postJson(path, body, errorMessage) {
 }
 
 export const fetchSummary = () => getJson('/summary', 'Failed to fetch summary');
-export const fetchClasses = () => getJson('/classes', 'Failed to fetch classes');
+export const fetchClasses = (timeoutMs) => getJson('/classes', 'Failed to fetch classes', timeoutMs);
 
-export function fetchStudents(filters = {}) {
+export function fetchStudents(filters = {}, timeoutMs) {
     const params = new URLSearchParams();
     if (filters.query) params.append('query', filters.query);
     if (filters.class_id) params.append('class_id', filters.class_id);
-    return getJson(`/students?${params.toString()}`, 'Failed to fetch students');
+    return getJson(`/students?${params.toString()}`, 'Failed to fetch students', timeoutMs);
 }
 
 export const fetchStudentDetail = (id) => getJson(`/students/${encodeURIComponent(id)}`, 'Failed to fetch student details');
@@ -180,6 +184,9 @@ export const fetchNotifications = (phone) => getJson(`/notifications/${encodeURI
 export const fetchMyNotifications = () => getJson('/notifications/me', 'Failed to fetch notifications');
 export const clearNotifications = (phone) => postJson(`/notifications/${encodeURIComponent(phone)}/clear`, undefined, 'Failed to clear notifications');
 export const initiateMobileMoneyPayment = (paymentData) => postJson('/v1/payments/initiate', paymentData, 'Paiement Mobile Money échoué');
+export const saveAttendanceSheet = (sheet) => postJson('/attendance/sheet', sheet, "La feuille d'appel n'a pas pu être enregistrée.", 20000);
+export const fetchPaymentAccounts = () => getJson('/finance/payment-accounts', 'Impossible de charger les numéros de paiement');
+export const savePaymentAccounts = (accounts) => postJson('/finance/payment-accounts', accounts, 'Enregistrement impossible');
 export const fetchPendingPayments = () => getJson('/v1/payments/pending', 'Failed to fetch pending payments');
 // SMS
 export const fetchSmsOverview = () => getJson('/sms/overview', 'Impossible de charger le suivi des SMS');

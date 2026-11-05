@@ -73,6 +73,30 @@ class AttendanceCreate(BaseModel):
         return v
 
 
+class AttendanceEntry(BaseModel):
+    student_id: int
+    status: str
+    reason: Optional[str] = Field(default=None, max_length=300)
+
+    @field_validator("status")
+    @classmethod
+    def valid_status(cls, v: str) -> str:
+        if v not in {"Présent", "Absent", "Retard"}:
+            raise ValueError("Statut invalide.")
+        return v
+
+
+class AttendanceSheet(BaseModel):
+    """A whole class's attendance for one day, possibly taken offline and sent later."""
+    date: str
+    entries: List[AttendanceEntry] = Field(min_length=1, max_length=300)
+
+    @field_validator("date")
+    @classmethod
+    def valid_date(cls, v: str) -> str:
+        return _validate_iso_date(v)
+
+
 class PaymentRequest(BaseModel):
     amount: float = Field(gt=0, le=10_000_000)
     method: str = Field(max_length=30)
