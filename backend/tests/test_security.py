@@ -21,7 +21,7 @@ import models_educsn as models
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize("path", [
     "/api/summary", "/api/students", "/api/students/1", "/api/saas/schools",
-    "/api/ai/dropout-risk", "/api/notifications/782373942", "/api/director/justifications",
+    "/api/risk/students", "/api/risk/method", "/api/notifications/782373942", "/api/director/justifications",
     "/api/v1/payments/pending",
 ])
 def test_anonymous_access_is_refused(client, path):

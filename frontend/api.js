@@ -138,8 +138,9 @@ export const fetchMyStudents = () => getJson('/me/students', 'Failed to fetch li
 export const addGrade = (gradeData) => postJson('/grades', gradeData, "Échec de l'enregistrement de la note");
 export const addAttendance = (attendanceData) => postJson('/attendance', attendanceData, "Échec de l'enregistrement de la présence");
 export const processPayment = (studentId, paymentData) => postJson(`/payments/${encodeURIComponent(studentId)}/pay`, paymentData, 'Échec de la demande de paiement');
-export const fetchDropoutRisk = () => getJson('/ai/dropout-risk', 'Failed to fetch dropout risk');
-export const triggerAlert = (alertData) => postJson('/ai/trigger-alert', alertData, "Échec de l'envoi de l'alerte");
+export const fetchDropoutRisk = () => getJson('/risk/students', 'Impossible de charger les élèves à risque.');
+export const fetchRiskMethod = () => getJson('/risk/method', 'Impossible de charger le mode de calcul.');
+export const triggerAlert = (alertData) => postJson('/risk/alert', alertData, "Échec de l'envoi de l'alerte");
 export const fetchNotifications = (phone) => getJson(`/notifications/${encodeURIComponent(phone)}`, 'Failed to fetch notifications');
 export const fetchMyNotifications = () => getJson('/notifications/me', 'Failed to fetch notifications');
 export const clearNotifications = (phone) => postJson(`/notifications/${encodeURIComponent(phone)}/clear`, undefined, 'Failed to clear notifications');

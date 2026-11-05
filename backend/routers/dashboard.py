@@ -16,7 +16,7 @@ from deps import (
 from schemas.school import AlertRequest
 from services.notifications import add_notification, send_after_action
 from services.payments import TX_CONFIRMED, student_account
-from services.risk import student_metrics
+from services.risk import ALERT_THRESHOLD, CRITERIA, method as risk_method, student_metrics
 from services.grading import TERMS, class_ranking
 
 router = APIRouter(tags=["Tableau de bord"])
@@ -142,27 +142,40 @@ def get_classes(
     return results
 
 
-@router.get("/api/ai/dropout-risk")
+@router.get("/api/risk/method")
+def get_risk_method(user: models.User = Depends(require_roles(*STAFF_ROLES))):
+    """Criteria, weights and thresholds of the dropout-risk indicator (shown next to the scores)."""
+    return risk_method()
+
+
+@router.get("/api/risk/students")
 def get_dropout_risk(
     db: Session = Depends(get_db),
     user: models.User = Depends(require_roles(ROLE_DIRECTOR)),
 ):
+    """Students whose risk indicator reaches the alert threshold, highest first, with the reasons."""
     risk_list = []
     for s in db.query(models.Student).filter(models.Student.school_id == school_id_of(user)).all():
         m = student_metrics(db, s)
-        if m["risk_score"] < 40.0:
+        if m["risk_score"] < ALERT_THRESHOLD:
             continue
+        # Reasons use exactly the data that fed the score
         factors = []
+        if m["unjustified"] > 0:
+            factors.append(f"{m['unjustified']} absence(s) non justifiée(s)")
         if m["avg"] is not None and m["avg"] < 10.0:
             factors.append(f"Moyenne faible ({m['avg']}/20)")
-        if m["unjustified"] > 0:
-            factors.append(f"Absentéisme non justifié ({m['unjustified']} cours)")
-        if m["payment_status"] == "Impayé":
-            factors.append("Retard de paiement de scolarité")
-        elif m["payment_status"] == "Partiel":
-            factors.append("Scolarité partiellement impayée")
+        if s.previous_term_avg is not None and m["avg"] is not None and s.previous_term_avg - m["avg"] > 3.0:
+            factors.append(f"Moyenne en baisse ({s.previous_term_avg} → {m['avg']})")
+        if m["risk_payment"] == "Impayé":
+            factors.append("Frais échus non réglés")
+        elif m["risk_payment"] == "Partiel":
+            factors.append("Frais échus partiellement réglés")
         if s.has_disciplinary_history:
             factors.append("Antécédent disciplinaire")
+        if not factors:  # name the criterion that weighs the most
+            top = max(m["breakdown"], key=m["breakdown"].get)
+            factors.append(CRITERIA[top][0])
         risk_list.append({
             "student_id": s.id,
             "name": f"{s.first_name} {s.last_name}",
@@ -173,14 +186,15 @@ def get_dropout_risk(
             "attendance_rate": m["att_rate"],
             "risk_score": m["risk_score"],
             "risk_level": m["risk_level"],
-            "factors": ", ".join(factors) if factors else "Facteurs multiples",
+            "factors": ", ".join(factors),
+            "breakdown": m["breakdown"],
             "parent_phone": s.parent.phone if s.parent else None,
         })
     risk_list.sort(key=lambda x: x["risk_score"], reverse=True)
     return risk_list
 
 
-@router.post("/api/ai/trigger-alert")
+@router.post("/api/risk/alert")
 def trigger_alert(
     payload: AlertRequest,
     db: Session = Depends(get_db),

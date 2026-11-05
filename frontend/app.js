@@ -1,4 +1,4 @@
-import { renderDirectorDashboard, renderStudentsList, renderDetailedAiAlerts, renderStudentProfile } from './components/director_dashboard.js';
+import { renderDirectorDashboard, renderStudentsList, renderRiskAlerts, renderStudentProfile } from './components/director_dashboard.js';
 import { renderSubscriptionPortal, subscriptionBannerHtml } from './components/subscription_portal.js';
 import { renderTeacherQrCode, renderTeacherAttendance, renderTeacherGrades } from './components/teacher_portal.js';
 import { renderParentDashboard, renderParentPayment, renderParentNotifications, updateParentSmsBadge } from './components/parent_portal.js';
@@ -36,7 +36,7 @@ const ROLE_LABELS = {
 // Views each space may open. Every API call is also authorized server-side;
 // this only keeps the UI from showing screens the user cannot use.
 const VIEWS_BY_ROLE = {
-    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'director-timetable', 'comptable-portal', 'director-sms', 'director-ai', 'director-pricing', 'bulletin-generator'],
+    director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'director-timetable', 'comptable-portal', 'director-sms', 'director-risk', 'director-pricing', 'bulletin-generator'],
     comptable: ['comptable-portal'],
     teacher: ['teacher-schedule', 'teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
     parent: ['parent-dashboard', 'parent-schedule', 'parent-payment', 'parent-notifications'],
@@ -274,8 +274,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'parent-schedule':
                     await renderStudentPortal(mainContainer);
                     break;
-                case 'director-ai':
-                    await renderDetailedAiAlerts(mainContainer);
+                case 'director-risk':
+                    await renderRiskAlerts(mainContainer);
                     break;
                 case 'director-pricing':
                     await renderSubscriptionPortal(mainContainer);
@@ -337,18 +337,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function updateGlobalBadges() {
-        const aiBadge = document.getElementById('ai-alert-badge');
-        if (state.role === 'director' && aiBadge) {
+        const riskBadge = document.getElementById('risk-alert-badge');
+        if (state.role === 'director' && riskBadge) {
             try {
                 const risks = await fetchDropoutRisk();
                 const highRisks = risks.filter(r => r.risk_score >= 70).length;
-                aiBadge.textContent = highRisks;
-                aiBadge.style.display = highRisks > 0 ? 'inline-block' : 'none';
+                riskBadge.textContent = highRisks;
+                riskBadge.style.display = highRisks > 0 ? 'inline-block' : 'none';
             } catch (e) {
                 console.error("Badge update error:", e);
             }
-        } else if (aiBadge) {
-            aiBadge.style.display = 'none';
+        } else if (riskBadge) {
+            riskBadge.style.display = 'none';
         }
 
         if (state.role === 'parent' && state.selectedParentStudentId) {

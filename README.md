@@ -2,7 +2,7 @@
 
 **EDUCSN** est une application web moderne, multi-tenant et entièrement intégrée dédiée à la gestion des établissements scolaires au Sénégal et en Afrique de l'Ouest. 
 
-Elle offre une solution globale allant de l'inscription d'un établissement jusqu'à la génération officielle des bulletins scolaires au format A4, le suivi de la scolarité par Mobile Money (Wave, Orange Money), et la détection précoce du risque de décrochage scolaire grâce à un algorithme d'IA prédictive.
+Elle offre une solution globale allant de l'inscription d'un établissement jusqu'à la génération officielle des bulletins scolaires au format A4, le suivi de la scolarité par Mobile Money (Wave, Orange Money), et un indicateur transparent du risque de décrochage scolaire.
 
 ---
 
@@ -18,8 +18,8 @@ Elle offre une solution globale allant de l'inscription d'un établissement jusq
 * **Impression parfaite A4 (`window.print()`)** : Optimisée par des règles CSS `@media print` strictes (tenant exactement sur **1 seule page A4 portrait**, masquant intégralement la navigation et les boutons applicatifs).
 * **Calculs 100% automatiques** : Calcul dynamique des moyennes par matière, de la moyenne générale, du classement et des appréciations.
 
-### 🤖 3. IA Prédictive & Détection du Décrochage
-* **Score de risque intelligent (0-100%)** : Combine les notes faibles, les absences répétées non justifiées et le retard de paiement de la scolarité.
+### 📈 3. Indicateur de risque de décrochage
+* **Score sur 100, règle fixe et transparente** (pas d'intelligence artificielle) : absences non justifiées 40 %, moyenne de la période 35 %, frais échus impayés 15 %, antécédent disciplinaire 10 %. Les poids et seuils sont dans `backend/services/risk.py` et affichés à l'écran (« Comment le score est calculé »).
 * **Alertes en temps réel** : Permet au Directeur de déclencher un SMS d'alerte immédiat à l'attention des parents.
 
 ### 💳 4. Encaissement Mobile Money & Comptabilité Caisse

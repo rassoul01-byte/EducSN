@@ -20,7 +20,7 @@
     --danger-color: #dc2626;
     --sidebar-width: 280px;
     --header-height: 80px;
-    
+
     /* Payment Brands */
     --wave-bg: #00d2c4;
     --om-bg: #ff7900;
@@ -557,8 +557,8 @@ body {
     width: 100%;
 }
 
-/* AI Alerts Section on Dashboard */
-.ai-risk-dashboard-card {
+/* Dropout-risk panel on the dashboard */
+.risk-panel-card {
     background: linear-gradient(135deg, rgba(20, 26, 71, 0.9), rgba(28, 36, 92, 0.9));
     border: 1px solid rgba(0, 210, 196, 0.3);
     border-radius: 18px;
@@ -567,14 +567,14 @@ body {
     box-shadow: 0 8px 30px rgba(0, 210, 196, 0.08);
 }
 
-.ai-header {
+.risk-panel-header {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-bottom: 20px;
 }
 
-.ai-badge {
+.risk-panel-badge {
     background-color: rgba(0, 210, 196, 0.15);
     color: var(--accent-color);
     font-size: 11px;
@@ -585,12 +585,12 @@ body {
     letter-spacing: 0.5px;
 }
 
-.ai-risk-table {
+.risk-table {
     width: 100%;
     border-collapse: collapse;
 }
 
-.ai-risk-table th {
+.risk-table th {
     text-align: left;
     padding: 12px 16px;
     font-size: 12px;
@@ -599,14 +599,14 @@ body {
     border-bottom: 1px solid var(--border-color);
 }
 
-.ai-risk-table td {
+.risk-table td {
     padding: 16px;
     font-size: 14px;
     color: var(--text-primary);
     border-bottom: 1px solid var(--border-color);
 }
 
-.ai-risk-table tr:last-child td {
+.risk-table tr:last-child td {
     border-bottom: none;
 }
 

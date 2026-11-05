@@ -37,7 +37,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
 
                     <nav style="display:none; align-items:center; gap:24px;" class="desktop-nav-links">
                         <a href="#fonctionnalites" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;">Fonctionnalités</a>
-                        <a href="#ia-decrochage" style="font-size:14px; font-weight:600; color:var(--accent-color); text-decoration:none; transition:color 0.2s;"><i class="fa-solid fa-brain" style="color:var(--accent-color);"></i> Moteur IA</a>
+                        <a href="#suivi-decrochage" style="font-size:14px; font-weight:600; color:var(--accent-color); text-decoration:none; transition:color 0.2s;"><i class="fa-solid fa-chart-line" style="color:var(--accent-color);"></i> Suivi des élèves</a>
                         <a href="#senegal-bulletin" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;"><i class="fa-solid fa-scroll" style="color:#15803d;"></i> Bulletin Sénégal</a>
                         <a href="#tarifs" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;">Tarifs SaaS</a>
                     </nav>
@@ -57,7 +57,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
             <section style="position:relative; overflow:hidden; padding:70px 20px; background:radial-gradient(circle at 50% 0%, #f0fdf4 0%, #f8fafc 80%); border-bottom:1px solid var(--border-color);">
                 <div style="max-width:1100px; margin:0 auto; text-align:center;">
                     <span style="display:inline-flex; align-items:center; gap:8px; padding:6px 16px; border-radius:20px; background-color:#dcfce7; color:#15803d; font-size:13px; font-weight:700; margin-bottom:20px; border:1px solid #bbf7d0;">
-                        <i class="fa-solid fa-shield-halved" style="color:#15803d;"></i> Plateforme Scolaire Multi-Établissements & IA Prédictive
+                        <i class="fa-solid fa-shield-halved" style="color:#15803d;"></i> Plateforme de gestion scolaire pour le Sénégal
                     </span>
                     
                     <h1 style="font-size: clamp(32px, 5vw, 56px); font-weight:900; color:#0f172a; line-height:1.15; letter-spacing:-1px; margin-bottom:18px;">
@@ -111,19 +111,19 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                     </div>
 
                     <!-- Feature 2: Official Bulletin -->
-                    <div style="background:white; border:2px solid #15803d; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(21,128,61,0.08); position:relative;">
+                    <div id="senegal-bulletin" style="scroll-margin-top:90px; background:white; border:2px solid #15803d; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(21,128,61,0.08); position:relative;">
                         <span style="position:absolute; top:-12px; right:16px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">CONFORME MINISTÈRE</span>
                         <div style="font-size:32px; color:#15803d; margin-bottom:14px;"><i class="fa-solid fa-scroll"></i></div>
                         <h3 style="font-size:18px; font-weight:800; color:#15803d; margin-bottom:8px;">Bulletin Officiel du Sénégal</h3>
                         <p style="font-size:13px; color:#64748b; line-height:1.5;">Bulletins trimestriels IA/IEF, coefficients, devoirs 1 & 2, compositions, rang et appréciation du conseil.</p>
                     </div>
 
-                    <!-- Feature 3: AI Dropout Engine -->
-                    <div style="background:white; border:2px solid #3b82f6; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(59,130,246,0.08); position:relative;">
-                        <span style="position:absolute; top:-12px; right:16px; background:#3b82f6; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">INNOVATION EXCLUSIVE</span>
-                        <div style="font-size:32px; color:#3b82f6; margin-bottom:14px;"><i class="fa-solid fa-brain"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#1e40af; margin-bottom:8px;">Moteur IA Anti-Décrochage</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Calcul du score de risque en temps réel (81% primaire ➔ 30% lycée) et alertes d'urgence aux familles.</p>
+                    <!-- Feature 3: dropout-risk indicator -->
+                    <div id="suivi-decrochage" style="scroll-margin-top:90px; background:white; border:2px solid #3b82f6; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(59,130,246,0.08); position:relative;">
+                        <span style="position:absolute; top:-12px; right:16px; background:#3b82f6; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">SUIVI DES ÉLÈVES</span>
+                        <div style="font-size:32px; color:#3b82f6; margin-bottom:14px;"><i class="fa-solid fa-chart-line"></i></div>
+                        <h3 style="font-size:18px; font-weight:800; color:#1e40af; margin-bottom:8px;">Indicateur de risque de décrochage</h3>
+                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Un score sur 100 (absences, résultats, frais échus, discipline) signale les élèves à suivre ; la direction prévient la famille en un clic.</p>
                     </div>
 
                     <!-- Feature 4: WhatsApp Notifications -->
@@ -161,7 +161,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
                             <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-landmark"></i></div>
                             <h3 style="font-size:16px; font-weight:800; color:#15803d;">Direction</h3>
-                            <p style="font-size:12px; color:#64748b; margin-top:6px;">Tableaux de bord, pilotage financier, IA anti-décrochage et validation des bulletins.</p>
+                            <p style="font-size:12px; color:#64748b; margin-top:6px;">Tableaux de bord, pilotage financier, suivi du risque de décrochage et validation des bulletins.</p>
                         </div>
 
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">

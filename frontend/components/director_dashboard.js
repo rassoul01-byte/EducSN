@@ -1,4 +1,4 @@
-import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, triggerAlert, API_BASE_URL, apiFetch } from '../api.js';
+import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch } from '../api.js';
 import { openStudentImportModal } from './import_students_modal.js';
 import { state } from '../app.js';
 
@@ -7,17 +7,17 @@ let paymentChart = null;
 
 export async function renderDirectorDashboard(container, onViewProfile) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     const summary = await fetchSummary();
     const risks = await fetchDropoutRisk();
-    
+
     // Fetch pending justifications under CCTF v2
     const justifRes = await apiFetch(`${API_BASE_URL}/director/justifications`);
     const justifications = justifRes.ok ? await justifRes.json() : [];
-    
+
     // Top 3 highest risk students
     const topRisks = risks.slice(0, 3);
-    
+
     container.innerHTML = `
         <div class="view-title-container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
@@ -28,7 +28,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 <i class="fa-solid fa-file-excel"></i> Importer des Élèves (Excel/CSV)
             </button>
         </div>
-        
+
         <!-- Summary Cards Grid -->
         <div class="summary-cards-grid">
             <div class="summary-card">
@@ -37,21 +37,21 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 <div class="card-trend neutral"><i class="fa-solid fa-location-dot"></i> ${summary.school_name || 'Mon Établissement'}</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-school"></i></div>
             </div>
-            
+
             <div class="summary-card">
                 <div class="card-title">Moyenne Générale</div>
                 <div class="card-value">${summary.general_average}/20</div>
                 <div class="card-trend up"><i class="fa-solid fa-arrow-up"></i> +0.4 ce trimestre</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-chart-line"></i></div>
             </div>
-            
+
             <div class="summary-card">
                 <div class="card-title">Taux de Présence</div>
                 <div class="card-value">${summary.attendance_rate}%</div>
                 <div class="card-trend up"><i class="fa-solid fa-arrow-up"></i> +1.2% ce mois</div>
                 <div class="card-icon-bg"><i class="fa-solid fa-calendar-days"></i></div>
             </div>
-            
+
             <div class="summary-card">
                 <div class="card-title">Recouvrement Frais</div>
                 <div class="card-value">${summary.recovery_rate}%</div>
@@ -59,7 +59,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 <div class="card-icon-bg"><i class="fa-solid fa-credit-card"></i></div>
             </div>
         </div>
-        
+
         <!-- Financial Card & Total Collected -->
         <div class="summary-card" style="margin-bottom:32px; background: var(--card-bg); border: 1.5px solid var(--border-color);">
             <div class="card-title" style="color:var(--accent-color)">Fonds Scolaires Récoltés</div>
@@ -74,7 +74,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 </div>
             </div>
         </div>
-        
+
         <!-- Charts Grid -->
         <div class="charts-grid">
             <div class="chart-card">
@@ -85,7 +85,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                     <canvas id="attendance-history-canvas"></canvas>
                 </div>
             </div>
-            
+
             <div class="chart-card">
                 <div class="chart-header">
                     <h3 class="chart-title">Paiements Mobile Money</h3>
@@ -95,21 +95,20 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 </div>
             </div>
         </div>
-        
-        <!-- AI Predictive Risk Dashboard Section -->
-        <div class="ai-risk-dashboard-card">
-            <div class="ai-header">
-                <span class="ai-badge">IA Prédictive</span>
-                <h3 class="chart-title" style="margin: 0;">Détection Précoce du Décrochage Scolaire</h3>
-                <span style="font-size:12px; color:var(--text-secondary); margin-left:auto;">Algorithme : Assiduité + Notes</span>
+
+        <!-- Dropout-risk indicator -->
+        <div class="risk-panel-card">
+            <div class="risk-panel-header">
+                <span class="risk-panel-badge">Indicateur</span>
+                <h3 class="chart-title" style="margin: 0;">Élèves à risque de décrochage</h3>
             </div>
-            
+
             <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px; line-height:1.4;">
-                Notre modèle analyse en temps réel la corrélation entre les absences répétées et la baisse des notes moyennes pour identifier les élèves à risque de décrochage.
+                Score sur 100 calculé à partir des absences non justifiées, de la moyenne, des frais échus impayés et des antécédents disciplinaires. C'est un signal pour engager le dialogue avec la famille, pas un diagnostic.
             </p>
-            
+
             <div style="overflow-x: auto;">
-                <table class="ai-risk-table">
+                <table class="risk-table">
                     <thead>
                         <tr>
                             <th>Élève</th>
@@ -117,8 +116,8 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                             <th>Moyenne</th>
                             <th>Absences</th>
                             <th>Niveau de Risque</th>
-                            <th>Facteur Principal</th>
-                            <th style="text-align:right;">Actions Démo</th>
+                            <th>Raisons</th>
+                            <th style="text-align:right;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -137,7 +136,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                                         <div class="risk-bar-bg">
                                             <div class="risk-bar-fill" style="width: ${r.risk_score}%; background-color: ${barColor};"></div>
                                         </div>
-                                        <span class="risk-percentage" style="color: ${barColor};">${r.risk_score}%</span>
+                                        <span class="risk-percentage" style="color: ${barColor};">${r.risk_score}/100</span>
                                     </div>
                                 </td>
                                 <td style="font-size:12px; color:var(--text-secondary); max-width:240px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;" title="${r.factors}">
@@ -165,7 +164,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 Absences signalées par les enseignants pour lesquelles les parents ont déposé un motif de justification. Les approuver changera l'état de l'absence en "Justifiée" et diminuera le score de risque de décrochage.
             </p>
             <div style="overflow-x: auto;">
-                <table class="ai-risk-table">
+                <table class="risk-table">
                     <thead>
                         <tr>
                             <th>Élève</th>
@@ -195,8 +194,8 @@ export async function renderDirectorDashboard(container, onViewProfile) {
             </div>
         </div>
     `;
-    
-    // Attach click events to student profile links in AI list
+
+    // Attach click events to student profile links in the risk list
     const importBtn = document.getElementById('director-import-students-btn');
     if (importBtn) {
         importBtn.addEventListener('click', () => {
@@ -256,14 +255,14 @@ export async function renderDirectorDashboard(container, onViewProfile) {
         btn.addEventListener('click', async () => {
             const studentId = parseInt(btn.dataset.id);
             const studentName = btn.dataset.name;
-            
+
             btn.disabled = true;
             btn.innerHTML = '⚡ Envoi...';
-            
+
             try {
                 const message = `Alerte de l'établissement: Nous constatons des absences répétées et une baisse des notes pour votre enfant ${studentName}. Merci de contacter le professeur principal au plus vite.`;
                 const res = await triggerAlert({ student_id: studentId, message });
-                
+
                 btn.className = 'send-alert-btn sent';
                 btn.innerHTML = '✓ Envoyé';
                 if (window.showToast) {
@@ -287,10 +286,10 @@ function initCharts(summary) {
     const attCtx = document.getElementById('attendance-history-canvas');
     if (attCtx) {
         if (attendanceChart) attendanceChart.destroy();
-        
+
         const labels = summary.attendance_history.map(h => h.date);
         const data = summary.attendance_history.map(h => h.rate);
-        
+
         attendanceChart = new Chart(attCtx, {
             type: 'line',
             data: {
@@ -332,10 +331,10 @@ function initCharts(summary) {
     const payCtx = document.getElementById('payments-breakdown-canvas');
     if (payCtx) {
         if (paymentChart) paymentChart.destroy();
-        
+
         const methods = Object.keys(summary.payments_by_method);
         const counts = Object.values(summary.payments_by_method);
-        
+
         paymentChart = new Chart(payCtx, {
             type: 'doughnut',
             data: {
@@ -363,10 +362,10 @@ function initCharts(summary) {
 
 export async function renderStudentsList(container, onViewProfile) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     const classes = await fetchClasses();
     const students = await fetchStudents();
-    
+
     container.innerHTML = `
         <div class="view-title-container">
             <div>
@@ -374,7 +373,7 @@ export async function renderStudentsList(container, onViewProfile) {
                 <div class="view-subtitle">Gestion administrative, moyenne générale et assiduité par classe</div>
             </div>
         </div>
-        
+
         <!-- Classes Overview Cards Grid -->
         <h3 style="margin-bottom:16px; font-size:16px; font-weight:700;">Synthèse des Classes</h3>
         <div class="summary-cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom:32px;">
@@ -399,20 +398,20 @@ export async function renderStudentsList(container, onViewProfile) {
                 </div>
             `).join('')}
         </div>
-        
+
         <!-- Filter bar -->
         <div class="filter-bar">
             <div class="search-input-wrapper">
                 <span class="search-field-icon">🔍</span>
                 <input type="text" id="students-search" class="search-field" placeholder="Rechercher un élève par nom ou matricule...">
             </div>
-            
+
             <select id="class-filter-dropdown" class="filter-dropdown">
                 <option value="">Toutes les classes</option>
                 ${classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
             </select>
         </div>
-        
+
         <!-- Students list table -->
         <div class="data-table-card">
             <table class="data-table" id="students-table-el">
@@ -424,7 +423,7 @@ export async function renderStudentsList(container, onViewProfile) {
                         <th>Moyenne</th>
                         <th>Présence</th>
                         <th>Scolarité</th>
-                        <th>Risque IA</th>
+                        <th>Risque</th>
                         <th style="text-align:right;">Action</th>
                     </tr>
                 </thead>
@@ -434,18 +433,18 @@ export async function renderStudentsList(container, onViewProfile) {
             </table>
         </div>
     `;
-    
+
     const searchEl = document.getElementById('students-search');
     const filterEl = document.getElementById('class-filter-dropdown');
-    
+
     // Initial load of students list
     filterStudents(students, '', null, onViewProfile);
-    
+
     // Add real-time event listeners
     searchEl.addEventListener('input', (e) => {
         filterStudents(students, e.target.value, filterEl.value, onViewProfile);
     });
-    
+
     filterEl.addEventListener('change', (e) => {
         filterStudents(students, searchEl.value, e.target.value, onViewProfile);
     });
@@ -454,23 +453,23 @@ export async function renderStudentsList(container, onViewProfile) {
 function filterStudents(students, query, classId, onViewProfile) {
     const tableBody = document.getElementById('students-table-body');
     if (!tableBody) return;
-    
+
     const filtered = students.filter(s => {
-        const matchesQuery = s.name.toLowerCase().includes(query.toLowerCase()) || 
+        const matchesQuery = s.name.toLowerCase().includes(query.toLowerCase()) ||
                              s.student_number.toLowerCase().includes(query.toLowerCase());
         const matchesClass = !classId || s.class_id == classId;
         return matchesQuery && matchesClass;
     });
-    
+
     if (filtered.length === 0) {
         tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; color:var(--text-secondary);">Aucun élève trouvé</td></tr>`;
         return;
     }
-    
+
     tableBody.innerHTML = filtered.map(s => {
         const payClass = s.payment_status === 'Payé' ? 'paid' : 'unpaid';
         const riskColor = s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)';
-        
+
         return `
             <tr>
                 <td>
@@ -489,7 +488,7 @@ function filterStudents(students, query, classId, onViewProfile) {
                 <td>${s.attendance_rate}% <span style="font-size:11px; color:var(--text-muted);">(${s.absences} abs)</span></td>
                 <td><span class="status-badge ${payClass}">${s.payment_status}</span></td>
                 <td>
-                    <span style="color: ${riskColor}; font-weight:700;">${s.risk_score}%</span>
+                    <span style="color: ${riskColor}; font-weight:700;">${s.risk_score}/100</span>
                 </td>
                 <td style="text-align:right; display:flex; gap:6px; justify-content:flex-end;">
                     <button class="table-action-btn view-profile-btn" data-id="${s.id}">
@@ -502,7 +501,7 @@ function filterStudents(students, query, classId, onViewProfile) {
             </tr>
         `;
     }).join('');
-    
+
     // Add click events to profile button
     tableBody.querySelectorAll('.view-profile-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -527,9 +526,9 @@ function filterStudents(students, query, classId, onViewProfile) {
 
 export async function renderStudentProfile(container, studentId, onBack) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
+
     const s = await fetchStudentDetail(studentId);
-    
+
     container.innerHTML = `
         <div class="view-title-container" style="margin-bottom: 20px;">
             <div>
@@ -537,7 +536,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 <h1 class="view-title">Dossier de l'Élève</h1>
             </div>
         </div>
-        
+
         <div class="student-profile-container">
             <!-- Left Card: Profile Overview -->
             <div class="profile-sidebar-card">
@@ -546,7 +545,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 </div>
                 <h2 class="profile-name">${s.name}</h2>
                 <div class="profile-number">Matricule: ${s.student_number}</div>
-                
+
                 <div class="profile-stats-grid">
                     <div class="profile-stat-box">
                         <div class="profile-stat-val">${s.average !== null ? s.average : "N/A"}</div>
@@ -557,7 +556,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         <div class="profile-stat-lbl">Assiduité</div>
                     </div>
                 </div>
-                
+
                 <div class="profile-details-list">
                     <div class="profile-detail-item">
                         <div class="profile-detail-lbl">Classe & Salle</div>
@@ -581,19 +580,19 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 </div>
 
                 <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border-color);">
-                    <div style="font-size:13px; font-weight:800; color:var(--text-primary); margin-bottom:12px; letter-spacing:0.5px;">📈 DIAGNOSTIC IA ANTI-DÉCROCHAGE</div>
-                    
+                    <div style="font-size:13px; font-weight:800; color:var(--text-primary); margin-bottom:12px; letter-spacing:0.5px;">📈 INDICATEUR DE RISQUE DE DÉCROCHAGE</div>
+
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:12px;">
-                        <span style="color:var(--text-secondary);">Score Global :</span>
-                        <strong style="color:${s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)'}; font-size:14px;">${s.risk_score}%</strong>
+                        <span style="color:var(--text-secondary);">Score :</span>
+                        <strong style="color:${s.risk_score >= 70 ? 'var(--danger-color)' : s.risk_score >= 40 ? 'var(--warning-color)' : 'var(--success-color)'}; font-size:14px;">${s.risk_score}/100</strong>
                     </div>
 
                     <!-- Breakdown bars -->
                     <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
                         <div>
                             <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
-                                <span>Assiduité (40%)</span>
-                                <span>${s.risk_breakdown.assiduite}% / 40%</span>
+                                <span>Assiduité (40 %)</span>
+                                <span>${s.risk_breakdown.assiduite} / 40 pts</span>
                             </div>
                             <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
                                 <div style="height:100%; width:${(s.risk_breakdown.assiduite / 40) * 100}%; background-color:var(--accent-color);"></div>
@@ -602,8 +601,8 @@ export async function renderStudentProfile(container, studentId, onBack) {
 
                         <div>
                             <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
-                                <span>Performance (35%)</span>
-                                <span>${s.risk_breakdown.performance}% / 35%</span>
+                                <span>Résultats (35 %)</span>
+                                <span>${s.risk_breakdown.performance} / 35 pts</span>
                             </div>
                             <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
                                 <div style="height:100%; width:${(s.risk_breakdown.performance / 35) * 100}%; background-color:#ffb300;"></div>
@@ -612,8 +611,8 @@ export async function renderStudentProfile(container, studentId, onBack) {
 
                         <div>
                             <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
-                                <span>Financier (15%)</span>
-                                <span>${s.risk_breakdown.financier}% / 15%</span>
+                                <span>Scolarité (15 %)</span>
+                                <span>${s.risk_breakdown.financier} / 15 pts</span>
                             </div>
                             <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
                                 <div style="height:100%; width:${(s.risk_breakdown.financier / 15) * 100}%; background-color:#f44336;"></div>
@@ -622,8 +621,8 @@ export async function renderStudentProfile(container, studentId, onBack) {
 
                         <div>
                             <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:2px;">
-                                <span>Historique (10%)</span>
-                                <span>${s.risk_breakdown.historique}% / 10%</span>
+                                <span>Discipline (10 %)</span>
+                                <span>${s.risk_breakdown.historique} / 10 pts</span>
                             </div>
                             <div style="height:6px; background-color:var(--bg-primary); border-radius:3px; overflow:hidden;">
                                 <div style="height:100%; width:${(s.risk_breakdown.historique / 10) * 100}%; background-color:#00e676;"></div>
@@ -632,7 +631,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                     </div>
                 </div>
             </div>
-            
+
             <!-- Right Content: Grades, Bulletin and Attendances -->
             <div class="profile-tabs-content">
                 <!-- Academic Grades Card -->
@@ -643,7 +642,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                             📜 Bulletin de Notes Officiel
                         </button>
                     </div>
-                    
+
                     <div style="overflow-x: auto;">
                         <table class="data-table">
                             <thead>
@@ -671,7 +670,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         </table>
                     </div>
                 </div>
-                
+
                 <!-- Attendance History Card -->
                 <div class="profile-section-card">
                     <div class="section-card-title">Historique des Absences (${s.absences_count} signalées)</div>
@@ -709,7 +708,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 <button id="close-bulletin-btn" class="table-action-btn" style="position:absolute; top:-40px; right:0; background:white; color:black; border:none; padding:8px 16px; font-weight:bold;">
                     Fermer le Bulletin ✕
                 </button>
-                
+
                 <!-- Print Paper container -->
                 <div class="bulletin-paper" id="bulletin-print-container">
                     <!-- Header Official Senegal Government & School -->
@@ -825,7 +824,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
     `;
 
     document.getElementById('profile-back-btn').addEventListener('click', onBack);
-    
+
     // WhatsApp Parent Notification Handler
     const waBtn = document.getElementById('send-parent-whatsapp-btn');
     if (waBtn) {
@@ -848,29 +847,36 @@ export async function renderStudentProfile(container, studentId, onBack) {
     });
 }
 
-export async function renderDetailedAiAlerts(container) {
+export async function renderRiskAlerts(container) {
     container.innerHTML = `<div class="loader-container" style="text-align:center; padding:40px;"><div class="loader"></div></div>`;
-    
-    const risks = await fetchDropoutRisk();
-    
+
+    const [risks, method] = await Promise.all([fetchDropoutRisk(), fetchRiskMethod()]);
+
     container.innerHTML = `
         <div class="view-title-container">
             <div>
-                <h1 class="view-title">⚠️ IA Détection de Décrochage</h1>
-                <div class="view-subtitle">Alertes prédictives générées par l'analyse croisée des notes et des présences</div>
+                <h1 class="view-title">Risque de décrochage</h1>
+                <div class="view-subtitle">Élèves dont l'indicateur atteint ${method.alert_threshold}/100, du plus exposé au moins exposé</div>
             </div>
         </div>
-        
-        <div class="ai-risk-dashboard-card" style="border-color:var(--danger-color); background: rgba(255, 61, 0, 0.02); margin-bottom: 24px;">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-                <span class="status-badge unpaid" style="font-size:12px;">Système d'Alerte Actif</span>
-                <strong style="color:var(--text-primary);">Total alertes prioritaires détectées : ${risks.filter(r => r.risk_score >= 40).length} élèves</strong>
+
+        <div class="risk-panel-card" style="margin-bottom: 24px;">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+                <strong style="color:var(--text-primary);">${risks.length} élève(s) à suivre, dont ${risks.filter(r => r.risk_score >= method.high_threshold).length} à risque élevé (≥ ${method.high_threshold}/100)</strong>
             </div>
-            <p style="font-size:13px; color:var(--text-secondary); line-height:1.4;">
-                Les dossiers ci-dessous présentent des scores de risque élevés (supérieurs à 40%). L'algorithme combine la baisse moyenne pondérée aux coefficients et le taux d'absences injustifiées. Cliquez sur <strong>⚡ Envoyer SMS urgent</strong> pour alerter immédiatement la famille.
-            </p>
+            <details>
+                <summary style="cursor:pointer; font-size:13px; font-weight:600;">Comment le score est calculé</summary>
+                <p style="font-size:13px; color:var(--text-secondary); line-height:1.5; margin:8px 0;">
+                    Chaque critère est noté de 0 à 100 puis pondéré ; le total est sur 100. Ce n'est pas de l'intelligence artificielle : une règle fixe, appliquée à tous les élèves, à partir des données saisies dans EducSN.
+                </p>
+                <table class="data-table" style="font-size:13px;">
+                    <thead><tr><th>Critère</th><th>Poids</th><th>Ce qui est mesuré</th></tr></thead>
+                    <tbody>${method.criteria.map(c => `<tr><td><strong>${c.label}</strong></td><td>${c.weight} %</td><td>${c.rule}</td></tr>`).join('')}</tbody>
+                </table>
+                <p style="font-size:12px; color:var(--text-secondary); margin:8px 0 0;">Modéré à partir de ${method.alert_threshold}/100, élevé à partir de ${method.high_threshold}/100. Valider un justificatif d'absence fait baisser le score.</p>
+            </details>
         </div>
-        
+
         <div class="data-table-card">
             <table class="data-table">
                 <thead>
@@ -880,7 +886,7 @@ export async function renderDetailedAiAlerts(container) {
                         <th>Moyenne</th>
                         <th>Assiduité</th>
                         <th>Score Risque</th>
-                        <th>Facteurs Déterminants</th>
+                        <th>Raisons</th>
                         <th style="text-align:right;">Actions Directes</th>
                     </tr>
                 </thead>
@@ -905,7 +911,7 @@ export async function renderDetailedAiAlerts(container) {
                                         <div class="risk-bar-bg">
                                             <div class="risk-bar-fill" style="width: ${r.risk_score}%; background-color: ${barColor};"></div>
                                         </div>
-                                        <span class="risk-percentage" style="color: ${barColor}; font-weight:bold;">${r.risk_score}%</span>
+                                        <span class="risk-percentage" style="color: ${barColor}; font-weight:bold;">${r.risk_score}/100</span>
                                     </div>
                                 </td>
                                 <td style="font-size:12px; color:var(--text-secondary);">${r.factors}</td>
@@ -927,16 +933,16 @@ export async function renderDetailedAiAlerts(container) {
         btn.addEventListener('click', async () => {
             const studentId = parseInt(btn.dataset.id);
             const studentName = btn.dataset.name;
-            
+
             btn.disabled = true;
             btn.innerHTML = '⚡ Envoi...';
-            
+
             try {
                 const message = `Alerte urgente EDUCSN: Le Directeur constate des absences importantes et une baisse du niveau pour ${studentName}. Merci de vous connecter à l'espace parent ou d'appeler l'école.`;
                 await triggerAlert({ student_id: studentId, message });
-                
+
                 btn.className = 'send-alert-btn sent';
-                btn.innerHTML = '✓ SMS Envoyé';
+                btn.innerHTML = '✓ Parent prévenu';
                 if (window.showToast) {
                     window.showToast(`Notification de décrochage envoyée au parent de ${studentName} !`);
                 }

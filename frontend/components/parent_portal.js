@@ -60,10 +60,10 @@ export async function renderParentDashboard(container) {
             </div>
 
             <div class="summary-card" style="border-color:${riskColor}">
-                <div class="card-title">Risque de Décrochage (IA)</div>
-                <div class="card-value" style="color:${riskColor};">${s.risk_score}%</div>
+                <div class="card-title">Indicateur de suivi</div>
+                <div class="card-value" style="color:${riskColor};">${s.risk_score}/100</div>
                 <div class="card-trend neutral">Niveau : ${s.risk_level}</div>
-                <div class="card-icon-bg"><i class="fa-solid fa-brain"></i></div>
+                <div class="card-icon-bg"><i class="fa-solid fa-chart-line"></i></div>
             </div>
         </div>
 
