@@ -23,7 +23,7 @@ Elle offre une solution globale allant de l'inscription d'un établissement jusq
 * **Alertes en temps réel** : Permet au Directeur de déclencher un SMS d'alerte immédiat à l'attention des parents.
 
 ### 💳 4. Encaissement Mobile Money & Comptabilité Caisse
-* **Paiements distants** : Intégration simulée des paiements Mobile Money (Wave & Orange Money).
+* **Paiements distants** : Paiement de la scolarité par Mobile Money (Wave & Orange Money), en ligne via PayDunya ou confirmé par le comptable.
 * **Gestion au guichet** : Portail Caissier/Comptable pour l'enregistrement des paiements en espèces (Cash) et la gestion des reliquats.
 
 ### 📱 5. Espaces Dédiés par Rôle
@@ -291,7 +291,7 @@ EducSN/
 │   │   ├── pedagogy.py          #   notes, présences, justificatifs, emploi du temps
 │   │   ├── payments.py          #   scolarité (demandes, tranches, espèces)
 │   │   ├── mobile_money.py      #   Wave / Orange Money (demandes, confirmation)
-│   │   ├── notifications.py     #   boîtes SMS simulées
+│   │   ├── notifications.py     #   messages aux parents
 │   │   ├── saas.py              #   console super-admin
 │   │   └── whatsapp.py          #   liens WhatsApp
 │   ├── schemas/                 # Formats des requêtes / réponses (Pydantic)

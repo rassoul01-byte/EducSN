@@ -1,6 +1,6 @@
 import { renderDirectorDashboard, renderStudentsList, renderRiskAlerts, renderStudentProfile } from './components/director_dashboard.js';
 import { renderSubscriptionPortal, subscriptionBannerHtml } from './components/subscription_portal.js';
-import { renderTeacherQrCode, renderTeacherAttendance, renderTeacherGrades } from './components/teacher_portal.js';
+import { renderTeacherClasses, renderTeacherAttendance, renderTeacherGrades } from './components/teacher_portal.js';
 import { renderParentDashboard, renderParentPayment, renderParentNotifications, updateParentSmsBadge } from './components/parent_portal.js';
 import { renderComptablePortal } from './components/comptable_portal.js';
 import { renderStudentPortal } from './components/student_portal.js';
@@ -40,7 +40,7 @@ const ROLE_LABELS = {
 const VIEWS_BY_ROLE = {
     director: ['director-dashboard', 'director-students', 'director-student-detail', 'director-team', 'director-timetable', 'comptable-portal', 'director-sms', 'director-risk', 'director-pricing', 'bulletin-generator'],
     comptable: ['comptable-portal'],
-    teacher: ['teacher-schedule', 'teacher-qrcode', 'teacher-attendance', 'teacher-grades'],
+    teacher: ['teacher-schedule', 'teacher-classes', 'teacher-attendance', 'teacher-grades'],
     parent: ['parent-dashboard', 'parent-schedule', 'parent-payment', 'parent-notifications'],
     student: ['student-portal'],
     superadmin: ['super-admin-portal']
@@ -57,7 +57,7 @@ const ROUTES = {
     'director-dashboard': 'tableau-de-bord', 'director-students': 'eleves', 'director-student-detail': 'eleves/:id',
     'director-team': 'equipe', 'director-timetable': 'emploi-du-temps', 'comptable-portal': 'caisse',
     'director-sms': 'sms', 'director-risk': 'risque', 'director-pricing': 'abonnement', 'bulletin-generator': 'bulletins',
-    'teacher-schedule': 'ma-semaine', 'teacher-qrcode': 'classe', 'teacher-attendance': 'appel', 'teacher-grades': 'notes',
+    'teacher-schedule': 'ma-semaine', 'teacher-classes': 'classe', 'teacher-attendance': 'appel', 'teacher-grades': 'notes',
     'parent-dashboard': 'suivi', 'parent-schedule': 'devoirs', 'parent-payment': 'scolarite',
     'parent-notifications': 'messages', 'student-portal': 'mon-espace', 'super-admin-portal': 'console',
 };
@@ -66,7 +66,7 @@ const TITLES = {
     'director-dashboard': 'Tableau de bord', 'director-students': 'Classes & élèves', 'director-student-detail': 'Fiche élève',
     'director-team': 'Équipe & comptes', 'director-timetable': 'Emploi du temps', 'comptable-portal': 'Caisse & frais',
     'director-sms': 'SMS & notifications', 'director-risk': 'Risque de décrochage', 'director-pricing': 'Mon abonnement',
-    'bulletin-generator': 'Bulletins', 'teacher-schedule': 'Ma semaine', 'teacher-qrcode': 'Ma classe',
+    'bulletin-generator': 'Bulletins', 'teacher-schedule': 'Ma semaine', 'teacher-classes': 'Mes classes',
     'teacher-attendance': "Feuille d'appel", 'teacher-grades': 'Saisie des notes', 'parent-dashboard': "Suivi de l'enfant",
     'parent-schedule': 'Emploi du temps & devoirs', 'parent-payment': 'Scolarité', 'parent-notifications': 'Messages',
     'student-portal': 'Mon espace', 'super-admin-portal': 'Console EducSN',
@@ -106,7 +106,6 @@ export const state = {
     selectedTeacherClassId: null,   // set from the school's real classes
     selectedParentStudentId: null,  // child of the parent / the logged-in student
     linkedStudents: [],
-    isClassQrScanned: false,
     theme: 'light'
 };
 
@@ -138,20 +137,6 @@ document.addEventListener('DOMContentLoaded', () => {
         name: document.getElementById('user-name-display'),
         role: document.getElementById('user-role-display'),
         avatar: document.getElementById('user-avatar')
-    };
-
-    const helpCard = {
-        text: document.getElementById('help-text'),
-        step: document.querySelector('.help-step-badge')
-    };
-
-    const HELP_TEXTS = {
-        director: "Directeur : suivez les effectifs, l'assiduité, le recouvrement et les alertes de décrochage.",
-        comptable: "Comptable : confirmez les paiements Mobile Money reçus, enregistrez les espèces et relancez les impayés.",
-        teacher: "Enseignant : sélectionnez votre classe, faites l'appel et saisissez les notes.",
-        parent: "Parent : suivez les notes et absences de votre enfant et réglez la scolarité.",
-        student: "Élève : consultez votre emploi du temps, vos devoirs et vos résultats.",
-        superadmin: "Super Admin : activez les établissements après vérification de leur paiement."
     };
 
     function isViewAllowed(view) {
@@ -204,8 +189,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (headerChildSelector) {
             headerChildSelector.style.display = role === 'parent' ? 'block' : 'none';
         }
-        if (helpCard.text) helpCard.text.textContent = HELP_TEXTS[role] || '';
-        if (helpCard.step) helpCard.step.textContent = ROLE_LABELS[role] || '';
         updateUserHeader();
 
         await loadLinkedStudents();
@@ -395,8 +378,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'comptable-portal':
                     await renderComptablePortal(mainContainer);
                     break;
-                case 'teacher-qrcode':
-                    await renderTeacherQrCode(mainContainer, () => setView('teacher-attendance'));
+                case 'teacher-classes':
+                    await renderTeacherClasses(mainContainer, (view) => setView(view));
                     break;
                 case 'teacher-attendance':
                     await renderTeacherAttendance(mainContainer);
@@ -425,8 +408,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'landing':
                     renderLandingPortal(mainContainer,
                         () => setView('login'),
-                        (plan) => { state.registerPlan = typeof plan === 'string' ? plan : null; setView('register'); },
-                        () => setView('login')
+                        (plan) => { state.registerPlan = typeof plan === 'string' ? plan : null; setView('register'); }
                     );
                     break;
                 case 'register':
@@ -514,7 +496,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function navEntries(role) {
         return [...(menus[role]?.querySelectorAll('.nav-item') || [])].map(a => ({
             view: a.dataset.view,
-            label: a.textContent.trim().replace(/\s+/g, ' '),
+            // Text nodes only: the (often hidden) unread badge is not part of the label
+            label: [...a.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join(' ').trim().replace(/\s+/g, ' '),
             icon: a.querySelector('.nav-icon i')?.className || 'fa-solid fa-circle'
         }));
     }

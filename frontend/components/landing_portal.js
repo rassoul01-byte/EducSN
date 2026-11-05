@@ -18,7 +18,7 @@ function landingPlanCard(p) {
         </div>`;
 }
 
-export function renderLandingPortal(container, onNavigateLogin, onNavigateRegister, onNavigateDemo) {
+export function renderLandingPortal(container, onNavigateLogin, onNavigateRegister) {
     container.innerHTML = `
         <div class="landing-page-wrapper" style="background-color:var(--bg-primary); color:var(--text-primary); font-family:'Outfit', sans-serif;">
             
@@ -31,7 +31,6 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                         </div>
                         <div>
                             <span style="font-size:22px; font-weight:800; color:#15803d; letter-spacing:-0.5px;">EducSN</span>
-                            <span style="font-size:10px; font-weight:700; background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:6px; margin-left:4px;">SaaS v2.0</span>
                         </div>
                     </div>
 
@@ -72,16 +71,13 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                         <button id="hero-register-btn" style="background-color:#15803d; color:white; font-size:16px; font-weight:800; padding:16px 32px; border-radius:14px; border:none; cursor:pointer; box-shadow:0 10px 25px rgba(21,128,61,0.3); transition:all 0.2s;">
                             <i class="fa-solid fa-rocket"></i> Inscrire mon école (Essai Gratuit)
                         </button>
-                        <button id="hero-demo-btn" style="background-color:#ffffff; color:#15803d; border:2px solid #15803d; font-size:16px; font-weight:800; padding:16px 28px; border-radius:14px; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.05);">
-                            <i class="fa-solid fa-key"></i> Tester avec les Comptes Démo
-                        </button>
                     </div>
 
                     <!-- Trust Badge -->
                     <div style="display:inline-flex; align-items:center; gap:16px; padding:12px 24px; background:white; border-radius:50px; border:1px solid #e2e8f0; box-shadow:0 4px 20px rgba(0,0,0,0.04); font-size:13px; color:#64748b;">
                         <div class="u-flex u-items-center u-gap-6">
                             <img src="assets/wave_logo.png" alt="Wave" style="height:18px; border-radius:50%;">
-                            <span style="font-weight:700; color:#0f172a;">Wave Direct</span>
+                            <span style="font-weight:700; color:#0f172a;">Wave</span>
                         </div>
                         <span>•</span>
                         <div class="u-flex u-items-center u-gap-6">
@@ -89,7 +85,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                             <span style="font-weight:700; color:#0f172a;">Orange Money</span>
                         </div>
                         <span>•</span>
-                        <span style="font-weight:700; color:#15803d;"><i class="fa-brands fa-whatsapp"></i> Notifications WhatsApp</span>
+                        <span style="font-weight:700; color:#15803d;"><i class="fa-brands fa-whatsapp"></i> Messages WhatsApp</span>
                     </div>
                 </div>
             </section>
@@ -112,9 +108,9 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
 
                     <!-- Feature 2: Official Bulletin -->
                     <div id="senegal-bulletin" style="scroll-margin-top:90px; background:white; border:2px solid #15803d; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(21,128,61,0.08); position:relative;">
-                        <span style="position:absolute; top:-12px; right:16px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">CONFORME MINISTÈRE</span>
+                        <span style="position:absolute; top:-12px; right:16px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">MODÈLE SÉNÉGALAIS</span>
                         <div style="font-size:32px; color:#15803d; margin-bottom:14px;"><i class="fa-solid fa-scroll"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#15803d; margin-bottom:8px;">Bulletin Officiel du Sénégal</h3>
+                        <h3 style="font-size:18px; font-weight:800; color:#15803d; margin-bottom:8px;">Bulletin scolaire sénégalais</h3>
                         <p style="font-size:13px; color:#64748b; line-height:1.5;">Bulletins trimestriels IA/IEF, coefficients, devoirs 1 & 2, compositions, rang et appréciation du conseil.</p>
                     </div>
 
@@ -129,22 +125,22 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                     <!-- Feature 4: WhatsApp Notifications -->
                     <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03);">
                         <div style="font-size:32px; color:#25d366; margin-bottom:14px;"><i class="fa-brands fa-whatsapp"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Notifications WhatsApp 1-Clic</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Alertes d'absences, bulletins et relances de scolarité envoyées directement sur le WhatsApp du parent.</p>
+                        <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Messages WhatsApp en 1 clic</h3>
+                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Préparez en un clic un message WhatsApp pour le parent ; absences, paiements et bulletins peuvent aussi partir par SMS.</p>
                     </div>
 
                     <!-- Feature 5: Wave & OM Payment -->
                     <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03);">
                         <div style="font-size:32px; color:#00d2c4; margin-bottom:14px;"><i class="fa-solid fa-credit-card"></i></div>
                         <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Mobile Money Wave & Orange</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Virement direct des frais de scolarité et des abonnements SaaS sur le compte marchand 78 237 39 42.</p>
+                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Les parents règlent la scolarité par Wave ou Orange Money depuis leur espace, et l'école suit chaque paiement.</p>
                     </div>
 
                     <!-- Feature 6: Accountant Cash Register -->
                     <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03);">
                         <div style="font-size:32px; color:#15803d; margin-bottom:14px;"><i class="fa-solid fa-vault"></i></div>
                         <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Module Caisse & Reliquats</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Suivi des encaissements en espèces, gestion des paiements partiels et reçus sécurisés avec QR Code.</p>
+                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Suivi des encaissements en espèces, gestion des paiements partiels et reçus numérotés en PDF.</p>
                     </div>
                 </div>
             </section>
@@ -167,7 +163,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
                             <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-cash-register"></i></div>
                             <h3 style="font-size:16px; font-weight:800; color:#15803d;">Comptabilité</h3>
-                            <p style="font-size:12px; color:#475569; margin-top:6px;">Gestion de caisse, reçu QR code et suivi du taux de recouvrement des scolarités.</p>
+                            <p style="font-size:12px; color:#475569; margin-top:6px;">Gestion de caisse, reçus en PDF et suivi du taux de recouvrement des scolarités.</p>
                         </div>
 
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
@@ -227,7 +223,6 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
     document.getElementById('landing-register-btn')?.addEventListener('click', onNavigateRegister);
     document.getElementById('hero-register-btn')?.addEventListener('click', onNavigateRegister);
     document.getElementById('cta-bottom-register-btn')?.addEventListener('click', onNavigateRegister);
-    document.getElementById('hero-demo-btn')?.addEventListener('click', onNavigateDemo);
 
     fetchPlans().then(cat => {
         const grid = container.querySelector('#landing-plans');

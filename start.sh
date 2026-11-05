@@ -3,7 +3,7 @@
 # Exit immediately if a command exits with a non-zero status
 set -e
 
-echo "=== EDUCSN Hackathon Starter Script ==="
+echo "=== Démarrage EDUCSN ==="
 
 cd backend
 mkdir -p data

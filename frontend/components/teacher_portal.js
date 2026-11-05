@@ -1,107 +1,77 @@
 import { fetchStudents, fetchClasses, fetchAssignments, addAttendance, addGrade, escapeHtml, TERMS } from '../api.js';
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, loadingHtml, emptyHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
-export async function renderTeacherQrCode(container, onScanSuccess) {
-    const classes = await fetchClasses();
+/** Classes assigned to the teacher; keeps a valid selected class in the state. */
+async function teacherClasses() {
+    const classes = await fetchClasses(); // the API returns only the teacher's assigned classes
     if (classes.length && !classes.some(c => c.id === state.selectedTeacherClassId)) {
         state.selectedTeacherClassId = classes[0].id;
     }
+    return classes;
+}
+
+const NO_CLASS = () => emptyHtml({
+    icon: 'fa-chalkboard',
+    title: 'Aucune classe affectée',
+    text: "La direction ne vous a pas encore attribué de classe. Dès que c'est fait, elle apparaît ici.",
+});
+
+/** Class selector shown at the top of the attendance and grades screens. */
+function classSwitcher(classes) {
+    return `<label class="form-label u-mb-4" for="teacher-class-switch">CLASSE</label>
+        <select id="teacher-class-switch" class="filter-dropdown">
+            ${classes.map(c => `<option value="${c.id}" ${c.id === state.selectedTeacherClassId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+        </select>`;
+}
+
+function onClassSwitch(container, rerender) {
+    container.querySelector('#teacher-class-switch')?.addEventListener('change', (e) => {
+        state.selectedTeacherClassId = parseInt(e.target.value, 10);
+        rerender(container);
+    });
+}
+
+/** "Mes classes": the teacher's classes, each opening the attendance sheet or the grades. */
+export async function renderTeacherClasses(container, goTo) {
+    container.innerHTML = loadingHtml();
+    const classes = await teacherClasses();
     container.innerHTML = `
         <div class="view-title-container">
             <div>
-                <h1 class="view-title">Scanner QR Code de Classe</h1>
-                <div class="view-subtitle">Identification rapide de l'enseignant et de sa classe de cours</div>
+                <h1 class="view-title">Mes classes</h1>
+                <div class="view-subtitle">Choisissez une classe pour faire l'appel ou saisir des notes.</div>
             </div>
         </div>
-
-        <div class="qr-scanner-card">
-            <h3 class="u-fs-xl u-fw-bold u-mb-12">Établissement : Mon Établissement</h3>
-            <p class="qr-scanner-instructions">
-                Pour des raisons de sécurité et de traçabilité, veuillez scanner le QR code affiché dans la salle de classe ou sur la fiche de cours pour charger la liste d'appel.
-            </p>
-
-            <div class="u-mb-20">
-                <label class="u-fs-md u-fw-semibold u-muted u-block u-mb-8">CLASSE À DÉVERROUILLER</label>
-                <select id="teacher-class-select" class="filter-dropdown" style="width:200px; text-align:center;">
-                    ${classes.length === 0 ? '<option value="">Aucune classe</option>' : classes.map(c => `
-                        <option value="${c.id}" ${state.selectedTeacherClassId === c.id ? 'selected' : ''}>${c.name}${c.room ? ` (${c.room})` : ''}</option>
-                    `).join('')}
-                </select>
-            </div>
-
-            <div class="qr-code-holder" id="qr-scan-simulator-area">
-                <div class="qr-pulse-ring"></div>
-                <!-- Simulated QR code SVG -->
-                <svg class="qr-placeholder-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                    <rect width="100" height="100" fill="white" />
-                    <!-- Outer corners -->
-                    <rect x="5" y="5" width="25" height="25" fill="black" />
-                    <rect x="8" y="8" width="19" height="19" fill="white" />
-                    <rect x="12" y="12" width="11" height="11" fill="black" />
-
-                    <rect x="70" y="5" width="25" height="25" fill="black" />
-                    <rect x="73" y="8" width="19" height="19" fill="white" />
-                    <rect x="77" y="12" width="11" height="11" fill="black" />
-
-                    <rect x="5" y="70" width="25" height="25" fill="black" />
-                    <rect x="8" y="73" width="19" height="19" fill="white" />
-                    <rect x="12" y="77" width="11" height="11" fill="black" />
-
-                    <!-- Random QR bits -->
-                    <rect x="40" y="10" width="8" height="8" fill="black" />
-                    <rect x="55" y="15" width="6" height="6" fill="black" />
-                    <rect x="45" y="30" width="10" height="5" fill="black" />
-                    <rect x="10" y="45" width="15" height="8" fill="black" />
-                    <rect x="35" y="45" width="12" height="12" fill="black" />
-                    <rect x="55" y="40" width="20" height="10" fill="black" />
-                    <rect x="80" y="40" width="10" height="15" fill="black" />
-                    <rect x="75" y="70" width="12" height="8" fill="black" />
-                    <rect x="45" y="75" width="15" height="15" fill="black" />
-                    <rect x="30" y="80" width="8" height="8" fill="black" />
-                </svg>
-            </div>
-
-            <button id="qr-scan-btn" class="simulate-scan-btn">
-                📷 Simuler le Scan du QR Code
-            </button>
-        </div>
+        ${classes.length === 0 ? NO_CLASS() : `
+        <div class="summary-cards-grid">
+            ${classes.map(c => `
+                <div class="summary-card">
+                    <div class="card-title">${escapeHtml(c.room || 'Classe')}</div>
+                    <div class="card-value">${escapeHtml(c.name)}</div>
+                    <div class="card-trend neutral">${c.headcount} élève(s)</div>
+                    <div class="u-flex u-wrap u-gap-8 u-mt-12">
+                        <button type="button" class="save-section-btn class-open" data-id="${c.id}" data-go="teacher-attendance">Faire l'appel</button>
+                        <button type="button" class="table-action-btn class-open" data-id="${c.id}" data-go="teacher-grades">Saisir les notes</button>
+                    </div>
+                </div>`).join('')}
+        </div>`}
     `;
-
-    const classSelect = document.getElementById('teacher-class-select');
-    classSelect.addEventListener('change', (e) => {
-        state.selectedTeacherClassId = parseInt(e.target.value);
-    });
-
-    const scanBtn = document.getElementById('qr-scan-btn');
-    const qrArea = document.getElementById('qr-scan-simulator-area');
-
-    const triggerScan = () => {
-        state.isClassQrScanned = true;
-        qrArea.style.borderColor = 'var(--success-color)';
-        if (window.showToast) {
-            window.showToast("QR Code scanné ! Classe déverrouillée.");
-        }
-        setTimeout(() => {
-            onScanSuccess();
-        }, 1000);
-    };
-
-    scanBtn.addEventListener('click', triggerScan);
-    qrArea.addEventListener('click', triggerScan);
+    container.querySelectorAll('.class-open').forEach(btn => btn.addEventListener('click', () => {
+        state.selectedTeacherClassId = parseInt(btn.dataset.id, 10);
+        goTo(btn.dataset.go);
+    }));
 }
 
 export async function renderTeacherAttendance(container) {
-    if (!state.isClassQrScanned) {
-        renderLockScreen(container, "Feuille d'Appel Numérique");
-        return;
-    }
-
     container.innerHTML = loadingHtml();
+    const classes = await teacherClasses();
+    if (classes.length === 0) { container.innerHTML = NO_CLASS(); return; }
+    const currentClass = classes.find(c => c.id === state.selectedTeacherClassId);
 
     // Fetch students of the selected class
     const students = await fetchStudents({ class_id: state.selectedTeacherClassId });
-    const className = students.length > 0 ? students[0].class_name : "Classe";
+    const className = escapeHtml(currentClass?.name || '');
 
     // Store attendance state locally
     const attendanceState = {}; // studentId -> { status: 'Présent', reason: '' }
@@ -112,8 +82,9 @@ export async function renderTeacherAttendance(container) {
     container.innerHTML = `
         <div class="view-title-container">
             <div>
-                <h1 class="view-title">Feuille d'Appel Numérique</h1>
-                <div class="view-subtitle">Prise de présence en temps réel pour la classe : <strong>${className}</strong></div>
+                <h1 class="view-title">Feuille d'appel</h1>
+                <div class="view-subtitle">Prise de présence pour la classe : <strong>${className}</strong></div>
+                <div class="u-mt-8">${classSwitcher(classes)}</div>
             </div>
             <button id="save-attendance-btn" class="save-section-btn">💾 Enregistrer l'Appel</button>
         </div>
@@ -173,6 +144,8 @@ export async function renderTeacherAttendance(container) {
         });
     });
 
+    onClassSwitch(container, renderTeacherAttendance);
+
     // Save attendance callback
     document.getElementById('save-attendance-btn').addEventListener('click', async (e) => {
         const btn = e.target;
@@ -210,26 +183,25 @@ export async function renderTeacherAttendance(container) {
 }
 
 export async function renderTeacherGrades(container) {
-    if (!state.isClassQrScanned) {
-        renderLockScreen(container, "Saisie des Notes");
-        return;
-    }
-
     container.innerHTML = loadingHtml();
+    const classes = await teacherClasses();
+    if (classes.length === 0) { container.innerHTML = NO_CLASS(); return; }
+    const currentClass = classes.find(c => c.id === state.selectedTeacherClassId);
 
     const [students, mine] = await Promise.all([
         fetchStudents({ class_id: state.selectedTeacherClassId }),
         fetchAssignments()
     ]);
-    const className = students.length > 0 ? students[0].class_name : "Classe";
+    const className = escapeHtml(currentClass?.name || '');
     // A teacher only grades the subjects the direction assigned them in this class
     const subjects = mine.assignments.filter(a => a.class_id === state.selectedTeacherClassId).map(a => a.subject);
 
     container.innerHTML = `
         <div class="view-title-container">
             <div>
-                <h1 class="view-title">Saisie des Notes Hebdomadaires</h1>
+                <h1 class="view-title">Saisie des notes</h1>
                 <div class="view-subtitle">Entrée des notes pour la classe : <strong>${className}</strong></div>
+                <div class="u-mt-8">${classSwitcher(classes)}</div>
             </div>
             <button id="save-grades-btn" class="save-section-btn">💾 Valider les Notes</button>
         </div>
@@ -295,6 +267,8 @@ export async function renderTeacherGrades(container) {
         </div>
     `;
 
+    onClassSwitch(container, renderTeacherGrades);
+
     document.getElementById('save-grades-btn').addEventListener('click', async (e) => {
         const btn = e.target;
         let count = 0;
@@ -351,35 +325,6 @@ export async function renderTeacherGrades(container) {
             btn.disabled = false;
             btn.innerHTML = '💾 Valider les Notes';
             notifyError(err, "Les notes n'ont pas pu être enregistrées.");
-        }
-    });
-}
-
-function renderLockScreen(container, title) {
-    container.innerHTML = `
-        <div class="view-title-container">
-            <div>
-                <h1 class="view-title">${title}</h1>
-            </div>
-        </div>
-
-        <div class="qr-scanner-card" style="padding:80px 24px;">
-            <div style="font-size:60px; margin-bottom:20px;">🔒</div>
-            <h3 class="u-fs-2xl u-fw-bold u-mb-12">Accès Verrouillé</h3>
-            <p class="qr-scanner-instructions" style="max-width:320px;">
-                Vous devez d'abord scanner le QR Code de la classe pour déverrouiller la feuille d'appel numérique et la grille des notes.
-            </p>
-            <button id="lock-screen-scan-btn" class="u-mt-20 simulate-scan-btn">
-                🔑 Scanner QR Code
-            </button>
-        </div>
-    `;
-
-    document.getElementById('lock-screen-scan-btn').addEventListener('click', () => {
-        // Switch view to QR Code
-        const navItem = document.querySelector(`.nav-item[data-view="teacher-qrcode"]`);
-        if (navItem) {
-            navItem.click();
         }
     });
 }

@@ -21,6 +21,6 @@
   "shortcuts": [
     { "name": "Tableau de bord", "url": "/#/tableau-de-bord", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Caisse", "url": "/#/caisse", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Faire l'appel", "url": "/#/classe", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Faire l'appel", "url": "/#/appel", "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

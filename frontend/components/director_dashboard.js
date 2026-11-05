@@ -518,7 +518,7 @@ function filterStudents(students, query, classId, onViewProfile) {
                     <button class="table-action-btn view-profile-btn" data-id="${s.id}">
                         📂 Profil
                     </button>
-                    <button class="table-action-btn send-wa-btn" data-phone="${s.parent_phone || '771234567'}" data-name="${s.name}" data-class="${s.class_name}" style="background-color:var(--whatsapp-color); color:#ffffff; border:none; font-weight:bold;">
+                    <button class="table-action-btn send-wa-btn" data-phone="${s.parent_phone || ''}" data-name="${s.name}" data-class="${s.class_name}" style="background-color:var(--whatsapp-color); color:#ffffff; border:none; font-weight:bold;">
                         <i class="fa-brands fa-whatsapp"></i> WhatsApp
                     </button>
                 </td>
@@ -537,11 +537,12 @@ function filterStudents(students, query, classId, onViewProfile) {
     tableBody.querySelectorAll('.send-wa-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const rawPhone = btn.dataset.phone.replace(/[^0-9]/g, '');
+            if (!rawPhone) { notifyError("Aucun téléphone de parent n'est renseigné pour cet élève."); return; }
             const cleanPhone = rawPhone.length === 9 ? '221' + rawPhone : rawPhone;
             const studentName = btn.dataset.name;
             const className = btn.dataset.class;
 
-            const text = `🏫 *NOTIFICATIONS SCOLAIRE EDUCSN*\n----------------------------------------\n👋 Bonjour,\nMessage de l'école concernant *${studentName}* (Classe : ${className}).\n\n📲 Retrouvez les notes, le bulletin et les présences de votre enfant sur l'Espace Parent : https://educsn.sn/parent`;
+            const text = `🏫 *NOTIFICATIONS SCOLAIRE EDUCSN*\n----------------------------------------\n👋 Bonjour,\nMessage de l'école concernant *${studentName}* (Classe : ${className}).\n\n📲 Retrouvez les notes, le bulletin et les présences de votre enfant sur l'Espace Parent : ${window.location.origin}`;
             const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
             window.open(waUrl, '_blank');
         });
@@ -853,9 +854,10 @@ export async function renderStudentProfile(container, studentId, onBack) {
     const waBtn = document.getElementById('send-parent-whatsapp-btn');
     if (waBtn) {
         waBtn.addEventListener('click', () => {
-            const rawPhone = (s.parent.phone || '771234567').replace(/[^0-9]/g, '');
+            const rawPhone = (s.parent.phone || '').replace(/[^0-9]/g, '');
+            if (!rawPhone) { notifyError("Aucun téléphone de parent n'est renseigné pour cet élève."); return; }
             const cleanPhone = rawPhone.length === 9 ? '221' + rawPhone : rawPhone;
-            const text = `🏫 *NOTIFICATIONS SCOLAIRE EDUCSN*\n----------------------------------------\n👋 Bonjour ${s.parent.name},\nMessage de la direction concernant votre enfant *${s.name}* (Classe : ${s.class_name}).\n\n📊 Moyenne Générale : ${s.average !== null ? s.average + '/20' : 'Non renseignée'}\n📅 Taux de Présence : ${s.attendance_rate}%\n💳 Statut Scolarité : ${s.payment.status}\n\n📲 Accédez au dossier complet sur l'Espace Parent : https://educsn.sn/parent`;
+            const text = `🏫 *NOTIFICATIONS SCOLAIRE EDUCSN*\n----------------------------------------\n👋 Bonjour ${s.parent.name},\nMessage de la direction concernant votre enfant *${s.name}* (Classe : ${s.class_name}).\n\n📊 Moyenne Générale : ${s.average !== null ? s.average + '/20' : 'Non renseignée'}\n📅 Taux de Présence : ${s.attendance_rate}%\n💳 Statut Scolarité : ${s.payment.status}\n\n📲 Accédez au dossier complet sur l'Espace Parent : ${window.location.origin}`;
             const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
             window.open(waUrl, '_blank');
         });

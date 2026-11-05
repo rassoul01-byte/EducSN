@@ -303,81 +303,9 @@ body {
     animation: pulse 1.5s infinite;
 }
 
-/* Pitch Assist Card */
-.sidebar-help-card {
-    background: linear-gradient(135deg, rgba(25, 31, 84, 0.4), rgba(30, 38, 92, 0.4));
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 16px;
-    margin-bottom: 20px;
-    position: relative;
-    overflow: hidden;
-}
-
-.sidebar-help-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 100%;
-    background-color: var(--accent-color);
-}
-
-.help-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--accent-color);
-    margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.sidebar-help-card p {
-    font-size: 12px;
-    color: var(--text-secondary);
-    line-height: 1.4;
-    margin-bottom: 10px;
-}
-
-.help-step-badge {
-    display: inline-block;
-    background-color: rgba(0, 210, 196, 0.15);
-    color: var(--accent-color);
-    font-size: 10px;
-    font-weight: 700;
-    padding: 3px 8px;
-    border-radius: 20px;
-    text-transform: uppercase;
-}
-
 .sidebar-footer {
     padding-top: 15px;
     border-top: 1px solid var(--border-color);
-}
-
-.sync-action-btn {
-    width: 100%;
-    background-color: rgba(25, 31, 84, 0.8);
-    border: 1px dashed var(--accent-color);
-    color: var(--accent-color);
-    padding: 12px;
-    border-radius: 10px;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    transition: all 0.2s ease;
-}
-
-.sync-action-btn:hover {
-    background-color: var(--accent-color);
-    color: var(--on-accent);
-    border-style: solid;
-    transform: scale(1.02);
 }
 
 /* Main Layout */
@@ -1299,75 +1227,6 @@ body {
     font-size: 12px;
 }
 
-/* Teacher Portal views */
-.qr-scanner-card {
-    background-color: var(--card-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 18px;
-    padding: 40px 24px;
-    text-align: center;
-    box-shadow: 0 4px 20px var(--shadow-color);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.qr-code-holder {
-    background-color: white;
-    padding: 20px;
-    border-radius: 16px;
-    margin: 20px 0;
-    cursor: pointer;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
-    position: relative;
-    overflow: hidden;
-}
-
-.qr-pulse-ring {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    border: 3px solid var(--accent-color);
-    border-radius: 16px;
-    animation: qr-pulse 2s infinite;
-}
-
-.qr-placeholder-svg {
-    width: 160px;
-    height: 160px;
-}
-
-.qr-scanner-instructions {
-    max-width: 400px;
-    margin-bottom: 20px;
-    color: var(--text-secondary);
-    font-size: 14px;
-}
-
-.simulate-scan-btn {
-    background-color: var(--accent-color);
-    color: var(--on-accent);
-    border: none;
-    padding: 14px 28px;
-    border-radius: 30px;
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    box-shadow: 0 4px 15px rgba(0, 210, 196, 0.3);
-    transition: all 0.2s ease;
-}
-
-.simulate-scan-btn:hover {
-    transform: scale(1.05);
-    box-shadow: 0 6px 20px rgba(0, 210, 196, 0.4);
-}
-
 /* Saisie des Notes & Appel styling */
 .class-header-bar {
     display: flex;
@@ -1467,7 +1326,7 @@ body {
     border-color: var(--danger-color);
 }
 
-/* Parent Space - Wave & OM Simulation Modal Widget */
+/* Parent space: payment screen */
 .parent-dashboard-grid {
     display: grid;
     grid-template-columns: 2fr 1fr;
@@ -1527,66 +1386,15 @@ body {
 }
 
 .payment-brand-logo {
-    font-size: 32px;
+    height: 32px;
+    width: auto;
+    object-fit: contain;
     display: block;
 }
 
 .payment-brand-name {
     font-size: 14px;
     font-weight: 700;
-}
-
-/* Phone App Simulation Container */
-.phone-simulation-wrapper {
-    background-color: #1a1e36;
-    border: 8px solid #2d3356;
-    border-radius: 36px;
-    width: 100%;
-    max-width: 320px;
-    margin: 0 auto;
-    overflow: hidden;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-    aspect-ratio: 9/19;
-    display: flex;
-    flex-direction: column;
-}
-
-.phone-screen-header {
-    background-color: #2d3356;
-    padding: 10px 16px;
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
-    color: #e2e8f0; /* light text on the dark phone frame (fixed colour, both themes) */
-}
-
-.phone-app-content {
-    flex-grow: 1;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: background 0.3s ease;
-}
-
-.phone-app-content.wave-theme {
-    background-color: #0066b3; /* Wave blue darkened for 4.5:1 text contrast */
-    color: white;
-}
-
-.phone-app-content.om-theme {
-    background-color: #ff6600;
-    color: white;
-}
-
-.phone-logo {
-    text-align: center;
-    font-size: 36px;
-    margin-bottom: 20px;
-}
-
-.phone-input-group {
-    margin-bottom: 16px;
 }
 
 .phone-input-lbl {
@@ -1624,48 +1432,7 @@ body {
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
 }
 
-.phone-submit-btn {
-    width: 100%;
-    border: none;
-    background-color: white;
-    color: #1a1e36;
-    padding: 12px;
-    border-radius: 24px;
-    font-weight: bold;
-    font-size: 14px;
-    cursor: pointer;
-    transition: transform 0.2s ease;
-}
-
-.phone-submit-btn:hover {
-    transform: scale(1.02);
-}
-
-.phone-app-content.wave-theme .phone-submit-btn {
-    color: #0066b3;
-}
-
-.phone-app-content.om-theme .phone-submit-btn {
-    color: #ff6600;
-}
-
-.phone-status-overlay {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 20px;
-}
-
-.phone-status-icon {
-    font-size: 50px;
-    margin-bottom: 16px;
-    animation: bounce 1s infinite alternate;
-}
-
-/* SMS Simulation list */
+/* Parent messages */
 .sms-inbox-container {
     background-color: var(--card-bg);
     border: 1px solid var(--border-color);
@@ -1715,84 +1482,7 @@ body {
     line-height: 1.4;
 }
 
-/* Pricing and Roadmap view */
-.pricing-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 20px;
-    margin-bottom: 32px;
-}
-
-.pricing-card {
-    background-color: var(--card-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 24px;
-    position: relative;
-    overflow: hidden;
-    transition: all 0.3s ease;
-}
-
-.pricing-card.premium-pick {
-    border-color: var(--accent-color);
-    background: linear-gradient(135deg, var(--card-bg), rgba(0, 210, 196, 0.05));
-    box-shadow: 0 8px 30px rgba(0, 210, 196, 0.08);
-}
-
-.pricing-badge {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    background-color: var(--accent-color);
-    color: var(--on-accent);
-    font-size: 9px;
-    font-weight: bold;
-    padding: 2px 8px;
-    border-radius: 10px;
-    text-transform: uppercase;
-}
-
-.pricing-name {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 12px;
-}
-
-.pricing-cost {
-    font-size: 26px;
-    font-weight: 800;
-    color: var(--text-primary);
-    margin-bottom: 20px;
-}
-
-.pricing-cost span {
-    font-size: 12px;
-    color: var(--text-secondary);
-    font-weight: 400;
-}
-
-.pricing-features-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--text-secondary);
-}
-
-.pricing-features-list li::before {
-    content: "✓ ";
-    color: var(--accent-color);
-    font-weight: bold;
-}
-
 /* Animations */
-@keyframes qr-pulse {
-    0% { transform: scale(1); opacity: 0.3; }
-    50% { transform: scale(1.05); opacity: 0.8; }
-    100% { transform: scale(1); opacity: 0.3; }
-}
-
 @keyframes pulse {
     0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 23, 68, 0.7); }
     70% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(255, 23, 68, 0); }
@@ -1802,11 +1492,6 @@ body {
 @keyframes slide-in {
     from { transform: translateY(10px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
-}
-
-@keyframes bounce {
-    from { transform: translateY(0); }
-    to { transform: translateY(-8px); }
 }
 
 /* Seeding Reset Overlay */
@@ -2193,7 +1878,6 @@ body {
     #go-to-landing-btn,
     #theme-toggle-btn,
     .header-user-profile,
-    .sidebar-help-card,
     .sidebar-footer,
     .sync-overlay,
     .no-print,
