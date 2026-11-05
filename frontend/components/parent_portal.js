@@ -158,7 +158,7 @@ export async function renderParentDashboard(container) {
                 <input type="number" id="pay-amount-input" value="${Math.max(s.payment.overdue_amount, s.payment.next_due ? s.payment.next_due.amount : 0) || ''}" style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--accent-color); font-size:18px; font-weight:bold;">
             </div>
 
-            <button id="confirm-pay-btn" style="width:100%; background-color:var(--accent-color); color:#0a0d25; padding:14px; font-size:14px; font-weight:bold; border-radius:12px; border:none; cursor:pointer;">
+            <button id="confirm-pay-btn" style="width:100%; background-color:var(--accent-color); color:var(--on-accent); padding:14px; font-size:14px; font-weight:bold; border-radius:12px; border:none; cursor:pointer;">
                 <i class="fa-solid fa-paper-plane"></i> Valider le Paiement
             </button>
         </div>
@@ -322,7 +322,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
                 <h2 class="u-fs-3xl u-fw-heavy u-mb-8 u-success">Scolarité de l'année réglée</h2>
                 <p class="u-fs-base u-muted">Total payé : ${fcfa(acc.paid)}</p>
                 ${receiptsHtml}
-                <button id="parent-receipt-done-btn" class="table-action-btn" style="margin-top:16px; background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color);">
+                <button id="parent-receipt-done-btn" class="table-action-btn" style="margin-top:16px; background-color:var(--accent-color); color:var(--on-accent); border-color:var(--accent-color);">
                     Retour au Tableau de Bord
                 </button>
             </div>
@@ -401,7 +401,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             <!-- Right: Simulated Mobile App Screen -->
             <div>
                 <div class="phone-simulation-wrapper">
-                    <div class="phone-screen-header">
+                    <div class="phone-screen-header" aria-hidden="true">
                         <span>Orange / Wave SN</span>
                         <span>10:45 AM</span>
                         <span>🔋 94%</span>

@@ -12,6 +12,7 @@ import { renderTeamPortal } from './components/team_portal.js';
 import { renderSmsPortal } from './components/sms_portal.js';
 import { renderDirectorTimetable, renderTeacherSchedule } from './components/timetable_portal.js';
 import { renderLandingPortal } from './components/landing_portal.js';
+import { initA11y, announce } from './a11y.js';
 import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment, fetchSubscription } from './api.js';
 
 // Backend role -> frontend space
@@ -109,6 +110,7 @@ export const state = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    initA11y();
     if (!state.token) {
         localStorage.removeItem('educsn_school');
         localStorage.removeItem('educsn_user');
@@ -240,8 +242,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return routeFor(state.view, { id: state.selectedStudentId, child });
     }
 
-    /** Opens a screen and records it in the browser history (replace: no new history entry). */
-    function setView(view, extraId = null, { replace = false } = {}) {
+    /** Opens a screen and records it in the browser history (replace: no new history entry).
+     *  focus: after a navigation by the user, the keyboard / screen-reader focus moves to the
+     *  new screen's title (otherwise it stays on the menu link of the previous screen). */
+    function setView(view, extraId = null, { replace = false, focus = !replace } = {}) {
         if (!isViewAllowed(view)) {
             view = state.role ? VIEWS_BY_ROLE[state.role][0] : 'landing';
         }
@@ -257,10 +261,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         document.title = `${TITLES[view] || 'EducSN'} · EducSN`;
 
-        navItems.forEach(item => item.classList.toggle('active', item.dataset.view === view));
+        navItems.forEach(item => {
+            item.classList.toggle('active', item.dataset.view === view);
+            if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
+            else item.removeAttribute('aria-current');
+        });
         updateMobileActiveTab(view);
-        render();
+        render().then(() => { if (focus) focusScreenTitle(); });
     }
+
+    function focusScreenTitle() {
+        const title = mainContainer.querySelector('h1, h2') || mainContainer;
+        if (!title.hasAttribute('tabindex')) title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+    }
+
+    // "Aller au contenu" link: first stop of the keyboard, skips the menu
+    document.getElementById('skip-to-content')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        focusScreenTitle();
+    });
 
     /** Back / forward buttons, or an address typed by hand. */
     function onLocationChange() {
@@ -284,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
             && window.location.hash === currentRoute()) {
             return; // already displayed
         }
-        setView(route.view, route.id, { replace: true });
+        setView(route.view, route.id, { replace: true, focus: true });
     }
     window.addEventListener('popstate', onLocationChange);
 
@@ -520,7 +540,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateMobileActiveTab(viewName) {
-        document.querySelectorAll('.mobile-nav-item').forEach(item => item.classList.toggle('active', !!viewName && item.dataset.view === viewName));
+        document.querySelectorAll('.mobile-nav-item').forEach(item => {
+            const current = !!viewName && item.dataset.view === viewName;
+            item.classList.toggle('active', current);
+            if (current) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
+        });
     }
 
     if (childSelectDropdown) {
@@ -549,10 +573,12 @@ document.addEventListener('DOMContentLoaded', () => {
         toast.className = 'toast-alert';
         const icon = document.createElement('span');
         icon.innerHTML = '<i class="fa-solid fa-bell"></i>';
+        icon.setAttribute('aria-hidden', 'true');
         const body = document.createElement('div');
         body.textContent = String(message ?? '');
         toast.append(icon, ' ', body);
         document.body.appendChild(toast);
+        announce(message); // screen readers hear it too
 
         setTimeout(() => {
             toast.style.opacity = '0';

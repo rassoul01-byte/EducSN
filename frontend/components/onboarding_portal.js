@@ -53,17 +53,17 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
 
                 <!-- Step Indicators -->
                 <div style="display:flex; justify-content:center; align-items:center; gap:12px; margin-bottom: 36px; flex-wrap:wrap;">
-                    <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 1 ? '1' : '0.4'};">
+                    <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 1 ? '1' : '0.65'};">
                         <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 1 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">1</div>
                         <span class="u-fs-sm u-fw-semibold u-text">Établissement</span>
                     </div>
                     <div style="width:24px; height:2px; background-color:var(--border-color);"></div>
-                    <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 2 ? '1' : '0.4'};">
+                    <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 2 ? '1' : '0.65'};">
                         <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 2 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">2</div>
                         <span class="u-fs-sm u-fw-semibold u-text">Directeur</span>
                     </div>
                     <div style="width:24px; height:2px; background-color:var(--border-color);"></div>
-                    <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 3 ? '1' : '0.4'};">
+                    <div style="display:flex; align-items:center; gap:6px; opacity: ${currentStep >= 3 ? '1' : '0.65'};">
                         <div style="width:28px; height:28px; border-radius:50%; background-color:${currentStep >= 3 ? 'var(--accent-color)' : 'var(--border-color)'}; color:white; font-weight:700; font-size:12px; display:flex; align-items:center; justify-content:center;">3</div>
                         <span class="u-fs-sm u-fw-semibold u-text">Forfait</span>
                     </div>

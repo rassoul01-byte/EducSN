@@ -49,7 +49,7 @@ function showCredentials(data) {
         <textarea id="team-message" class="phone-text-field" rows="6" readonly style="width:100%; margin-top:6px; resize:vertical;"></textarea>
         <div class="u-flex u-wrap u-gap-10 u-mt-16 u-justify-end">
             <button class="table-action-btn" id="team-copy-btn"><i class="fa-solid fa-copy"></i> Copier le message</button>
-            ${waUrl ? `<a class="table-action-btn" id="team-wa-btn" href="${waUrl}" target="_blank" rel="noopener" style="background:#25d366; color:#fff; border:none; text-decoration:none;"><i class="fa-brands fa-whatsapp"></i> Envoyer par WhatsApp</a>` : ''}
+            ${waUrl ? `<a class="table-action-btn" id="team-wa-btn" href="${waUrl}" target="_blank" rel="noopener" style="background:var(--whatsapp-color); color:#fff; border:none; text-decoration:none;"><i class="fa-brands fa-whatsapp"></i> Envoyer par WhatsApp</a>` : ''}
             <button class="save-section-btn" id="team-close-btn">J'ai transmis le code</button>
         </div>`);
     modal.querySelector('#team-message').value = data.message;

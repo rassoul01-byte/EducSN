@@ -170,6 +170,17 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## ♿ Accessibilité
+
+* Audit [axe-core](https://github.com/dequelabs/axe-core) (WCAG 2.1 A et AA) : aucune violation sur les écrans publics, directeur, parent, enseignant et console, en largeur ordinateur et mobile.
+* **Contrastes** : couleurs de texte d'au moins 4,5:1 (gris, vert, orange, rouge, bleu d'information), texte sur fond accentué via `--on-accent` (blanc en clair, foncé en sombre).
+* **Clavier** : lien « Aller au contenu », focus visible partout, focus placé sur le titre de l'écran après chaque navigation, éléments cliquables utilisables avec Entrée / Espace, tableaux défilants accessibles au clavier.
+* **Fenêtres** : focus à l'intérieur, Tab y reste, Échap ferme, le focus revient sur le bouton d'ouverture.
+* **Lecteurs d'écran** : champs reliés à leur libellé, page courante indiquée dans le menu (`aria-current`), état des boutons bascule (présent / absent, moyen de paiement), messages et chargements annoncés.
+* Ces règles sont appliquées à tous les écrans par `frontend/a11y.js` ; les animations sont réduites si le système le demande.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

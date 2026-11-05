@@ -391,7 +391,7 @@ export async function renderStudentsList(container, onViewProfile) {
                             <div style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Moyenne</div>
                         </div>
                         <div>
-                            <div style="font-size:14px; font-weight:700; color:#0099ff;">${c.attendance_rate}%</div>
+                            <div style="font-size:14px; font-weight:700; color:var(--info-color);">${c.attendance_rate}%</div>
                             <div style="font-size:9px; color:var(--text-muted); text-transform:uppercase;">Présence</div>
                         </div>
                     </div>
@@ -402,11 +402,11 @@ export async function renderStudentsList(container, onViewProfile) {
         <!-- Filter bar -->
         <div class="filter-bar">
             <div class="search-input-wrapper">
-                <span class="search-field-icon">🔍</span>
-                <input type="text" id="students-search" class="search-field" placeholder="Rechercher un élève par nom ou matricule...">
+                <span class="search-field-icon" aria-hidden="true">🔍</span>
+                <input type="text" id="students-search" class="search-field" aria-label="Rechercher un élève par nom ou matricule" placeholder="Rechercher un élève par nom ou matricule...">
             </div>
 
-            <select id="class-filter-dropdown" class="filter-dropdown">
+            <select id="class-filter-dropdown" class="filter-dropdown" aria-label="Filtrer par classe">
                 <option value="">Toutes les classes</option>
                 ${classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
             </select>
@@ -494,7 +494,7 @@ function filterStudents(students, query, classId, onViewProfile) {
                     <button class="table-action-btn view-profile-btn" data-id="${s.id}">
                         📂 Profil
                     </button>
-                    <button class="table-action-btn send-wa-btn" data-phone="${s.parent_phone || '771234567'}" data-name="${s.name}" data-class="${s.class_name}" style="background-color:#25d366; color:#ffffff; border:none; font-weight:bold;">
+                    <button class="table-action-btn send-wa-btn" data-phone="${s.parent_phone || '771234567'}" data-name="${s.name}" data-class="${s.class_name}" style="background-color:var(--whatsapp-color); color:#ffffff; border:none; font-weight:bold;">
                         <i class="fa-brands fa-whatsapp"></i> WhatsApp
                     </button>
                 </td>
@@ -574,7 +574,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                         <div class="profile-detail-lbl">Téléphone Parent (Wave & WhatsApp)</div>
                         <div class="profile-detail-val"><code style="font-family:monospace;">${s.parent.phone}</code></div>
                     </div>
-                    <button id="send-parent-whatsapp-btn" class="table-action-btn" style="width:100%; margin-top:12px; background-color:#25d366; color:#ffffff; font-weight:bold; font-size:13px; padding:10px; border:none; border-radius:10px; cursor:pointer;">
+                    <button id="send-parent-whatsapp-btn" class="table-action-btn" style="width:100%; margin-top:12px; background-color:var(--whatsapp-color); color:#ffffff; font-weight:bold; font-size:13px; padding:10px; border:none; border-radius:10px; cursor:pointer;">
                         <i class="fa-brands fa-whatsapp"></i> Notifier le Parent sur WhatsApp
                     </button>
                 </div>
@@ -638,7 +638,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
                 <div class="profile-section-card">
                     <div class="section-card-title">
                         <span>Notes obtenues - ${s.report.term}</span>
-                        <button id="show-bulletin-btn" class="table-action-btn" style="background-color:var(--accent-color); color:#0a0d25; border-color:var(--accent-color);">
+                        <button id="show-bulletin-btn" class="table-action-btn" style="background-color:var(--accent-color); color:var(--on-accent); border-color:var(--accent-color);">
                             📜 Bulletin de Notes Officiel
                         </button>
                     </div>

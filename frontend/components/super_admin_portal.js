@@ -58,7 +58,7 @@ export async function renderSuperAdminPortal(container) {
                         <td>${i.plan_name} · ${i.months} mois</td><td><strong>${money(i.amount)}</strong></td>
                         <td>${i.method} · <code>${i.payer_phone || ''}</code></td><td><code>${i.reference}</code></td>
                         <td class="u-nowrap u-text-right">
-                            <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="1" style="background:#16a34a; color:white; border:none;">Confirmer</button>
+                            <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="1" style="background:var(--accent-color); color:var(--on-accent); border:none;">Confirmer</button>
                             <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="0">Rejeter</button>
                         </td></tr>`).join('')}</tbody>
                 </table></div>`}

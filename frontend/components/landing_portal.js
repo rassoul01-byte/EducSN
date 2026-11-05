@@ -120,7 +120,7 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
 
                     <!-- Feature 3: dropout-risk indicator -->
                     <div id="suivi-decrochage" style="scroll-margin-top:90px; background:white; border:2px solid #3b82f6; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(59,130,246,0.08); position:relative;">
-                        <span style="position:absolute; top:-12px; right:16px; background:#3b82f6; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">SUIVI DES ÉLÈVES</span>
+                        <span style="position:absolute; top:-12px; right:16px; background:#1d4ed8; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">SUIVI DES ÉLÈVES</span>
                         <div style="font-size:32px; color:#3b82f6; margin-bottom:14px;"><i class="fa-solid fa-chart-line"></i></div>
                         <h3 style="font-size:18px; font-weight:800; color:#1e40af; margin-bottom:8px;">Indicateur de risque de décrochage</h3>
                         <p style="font-size:13px; color:#64748b; line-height:1.5;">Un score sur 100 (absences, résultats, frais échus, discipline) signale les élèves à suivre ; la direction prévient la famille en un clic.</p>
@@ -154,32 +154,32 @@ export function renderLandingPortal(container, onNavigateLogin, onNavigateRegist
                 <div style="max-width:1200px; margin:0 auto;">
                     <div style="text-align:center; margin-bottom:50px;">
                         <h2 style="font-size:32px; font-weight:800; color:#0f172a;">Une plateforme pour chaque acteur de l'école</h2>
-                        <p style="color:#64748b; font-size:15px; margin-top:8px;">Accès sécurisé et dédié selon le rôle de l'utilisateur.</p>
+                        <p style="color:#475569; font-size:15px; margin-top:8px;">Accès sécurisé et dédié selon le rôle de l'utilisateur.</p>
                     </div>
 
                     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:20px;">
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
                             <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-landmark"></i></div>
                             <h3 style="font-size:16px; font-weight:800; color:#15803d;">Direction</h3>
-                            <p style="font-size:12px; color:#64748b; margin-top:6px;">Tableaux de bord, pilotage financier, suivi du risque de décrochage et validation des bulletins.</p>
+                            <p style="font-size:12px; color:#475569; margin-top:6px;">Tableaux de bord, pilotage financier, suivi du risque de décrochage et validation des bulletins.</p>
                         </div>
 
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
                             <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-cash-register"></i></div>
                             <h3 style="font-size:16px; font-weight:800; color:#15803d;">Comptabilité</h3>
-                            <p style="font-size:12px; color:#64748b; margin-top:6px;">Gestion de caisse, reçu QR code et suivi du taux de recouvrement des scolarités.</p>
+                            <p style="font-size:12px; color:#475569; margin-top:6px;">Gestion de caisse, reçu QR code et suivi du taux de recouvrement des scolarités.</p>
                         </div>
 
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
                             <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-chalkboard-user"></i></div>
                             <h3 style="font-size:16px; font-weight:800; color:#15803d;">Enseignants</h3>
-                            <p style="font-size:12px; color:#64748b; margin-top:6px;">Saisie des devoirs, enregistrement des compositions et appel des absences.</p>
+                            <p style="font-size:12px; color:#475569; margin-top:6px;">Saisie des devoirs, enregistrement des compositions et appel des absences.</p>
                         </div>
 
                         <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
                             <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-people-roof"></i></div>
                             <h3 style="font-size:16px; font-weight:800; color:#15803d;">Parents</h3>
-                            <p style="font-size:12px; color:#64748b; margin-top:6px;">Consultation du bulletin trimestriel et paiement des mensualités via Wave ou Orange Money.</p>
+                            <p style="font-size:12px; color:#475569; margin-top:6px;">Consultation du bulletin trimestriel et paiement des mensualités via Wave ou Orange Money.</p>
                         </div>
                     </div>
                 </div>
