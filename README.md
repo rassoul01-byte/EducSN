@@ -153,6 +153,14 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le comptable confirme les virements �
 
 ---
 
+## 🧭 Navigation
+
+* Chaque écran a sa propre adresse (`#/tableau-de-bord`, `#/eleves/12`, `#/caisse`…) : les boutons Précédent / Suivant du navigateur fonctionnent, un rafraîchissement garde l'écran affiché et un lien peut être partagé ou ouvert dans un nouvel onglet.
+* Un lien ouvert sans être connecté demande d'abord la connexion, puis ouvre l'écran demandé (s'il est autorisé pour ce rôle).
+* Les routes sont définies à un seul endroit (`ROUTES` dans `frontend/app.js`) ; adresses en `#/` : aucune configuration serveur nécessaire.
+
+---
+
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.

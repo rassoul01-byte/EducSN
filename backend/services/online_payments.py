@@ -29,8 +29,8 @@ def start_online_payment(db: Session, gateway, tx: models.Payment, student: mode
         description=f"Scolarité {student.first_name} {student.last_name} ({school.name}) - {tx.reference}",
         store_name=school.name,
         reference=tx.reference,
-        return_url=f"{settings.public_app_url}/?payment_ref={tx.reference}",
-        cancel_url=f"{settings.public_app_url}/?payment_ref={tx.reference}&cancelled=1",
+        return_url=f"{settings.public_app_url}/?payment_ref={tx.reference}#/scolarite",
+        cancel_url=f"{settings.public_app_url}/?payment_ref={tx.reference}&cancelled=1#/scolarite",
         callback_url=f"{settings.public_api_url}/api/v1/payments/webhooks/{gateway.name}",
         custom_data={"student_id": student.id, "school_id": school.id},
     )

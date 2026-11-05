@@ -45,6 +45,50 @@ const VIEWS_BY_ROLE = {
 };
 const PUBLIC_VIEWS = ['landing', 'login', 'register', 'activate'];
 
+// ---- URL routes ---------------------------------------------------------------
+// Each screen has its own address (#/eleves/12, #/caisse...): the browser's back /
+// forward buttons work, a refresh keeps the screen and a link can be shared.
+// Hash routes need no server configuration (Vercel serves index.html as is); plain
+// anchors of the landing page (#tarifs) are not routes and are left alone.
+const ROUTES = {
+    'landing': '', 'login': 'connexion', 'register': 'inscription', 'activate': 'activation',
+    'director-dashboard': 'tableau-de-bord', 'director-students': 'eleves', 'director-student-detail': 'eleves/:id',
+    'director-team': 'equipe', 'director-timetable': 'emploi-du-temps', 'comptable-portal': 'caisse',
+    'director-sms': 'sms', 'director-risk': 'risque', 'director-pricing': 'abonnement', 'bulletin-generator': 'bulletins',
+    'teacher-schedule': 'ma-semaine', 'teacher-qrcode': 'classe', 'teacher-attendance': 'appel', 'teacher-grades': 'notes',
+    'parent-dashboard': 'suivi', 'parent-schedule': 'devoirs', 'parent-payment': 'scolarite',
+    'parent-notifications': 'messages', 'student-portal': 'mon-espace', 'super-admin-portal': 'console',
+};
+const TITLES = {
+    'landing': 'Gestion scolaire', 'login': 'Connexion', 'register': 'Inscrire mon école', 'activate': 'Activer mon compte',
+    'director-dashboard': 'Tableau de bord', 'director-students': 'Classes & élèves', 'director-student-detail': 'Fiche élève',
+    'director-team': 'Équipe & comptes', 'director-timetable': 'Emploi du temps', 'comptable-portal': 'Caisse & frais',
+    'director-sms': 'SMS & notifications', 'director-risk': 'Risque de décrochage', 'director-pricing': 'Mon abonnement',
+    'bulletin-generator': 'Bulletins', 'teacher-schedule': 'Ma semaine', 'teacher-qrcode': 'Ma classe',
+    'teacher-attendance': "Feuille d'appel", 'teacher-grades': 'Saisie des notes', 'parent-dashboard': "Suivi de l'enfant",
+    'parent-schedule': 'Emploi du temps & devoirs', 'parent-payment': 'Scolarité', 'parent-notifications': 'Messages',
+    'student-portal': 'Mon espace', 'super-admin-portal': 'Console EducSN',
+};
+const VIEW_BY_SLUG = Object.fromEntries(Object.entries(ROUTES).map(([view, slug]) => [slug, view]));
+
+/** '#/eleves/12?enfant=3' -> { view, id, child }; null when the hash is not a route (e.g. '#tarifs'). */
+export function parseRoute(hash) {
+    if (hash && !hash.startsWith('#/')) return null;
+    const [path, query = ''] = (hash || '#/').slice(2).split('?');
+    const params = new URLSearchParams(query);
+    const child = parseInt(params.get('enfant'), 10) || null;
+    const detail = path.match(/^eleves\/(\d+)$/);
+    if (detail) return { view: 'director-student-detail', id: parseInt(detail[1], 10), child };
+    const view = VIEW_BY_SLUG[path.replace(/\/$/, '')];
+    return view ? { view, id: null, child } : { view: 'landing', id: null, child: null, unknown: true };
+}
+
+export function routeFor(view, { id = null, child = null } = {}) {
+    let slug = ROUTES[view] ?? '';
+    if (view === 'director-student-detail') slug = id ? `eleves/${id}` : 'eleves';
+    return `#/${slug}${child ? `?enfant=${child}` : ''}`;
+}
+
 function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
 }
@@ -136,7 +180,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    async function setRole(role) {
+    /** Child named in the URL (?enfant=), if it is one of the account's children. */
+    function selectChild(childId) {
+        if (!childId || !state.linkedStudents.some(s => s.id === childId)) return;
+        state.selectedParentStudentId = childId;
+        if (childSelectDropdown) childSelectDropdown.value = String(childId);
+    }
+
+    /** Route to open after the role is set: the one in the URL when allowed, else the role's home. */
+    async function setRole(role, route = null) {
         state.role = role;
         state.selectedStudentId = null;
 
@@ -154,12 +206,10 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUserHeader();
 
         await loadLinkedStudents();
+        selectChild(route?.child);
 
-        state.view = VIEWS_BY_ROLE[role]?.[0] || 'landing';
-        const activeNav = menus[role]?.querySelector('.nav-item');
-        if (activeNav) setActiveNavItem(activeNav);
-
-        render();
+        const wanted = route && VIEWS_BY_ROLE[role]?.includes(route.view) ? route : null;
+        setView(wanted ? wanted.view : (VIEWS_BY_ROLE[role]?.[0] || 'landing'), wanted?.id, { replace: true });
         updateGlobalBadges();
         refreshSubscriptionBanner();
     }
@@ -184,26 +234,59 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     window.refreshSubscriptionBanner = refreshSubscriptionBanner;
 
-    function setView(view, extraId = null) {
+    function currentRoute() {
+        const child = (state.role === 'parent' || state.role === 'student') && state.linkedStudents.length > 1
+            ? state.selectedParentStudentId : null;
+        return routeFor(state.view, { id: state.selectedStudentId, child });
+    }
+
+    /** Opens a screen and records it in the browser history (replace: no new history entry). */
+    function setView(view, extraId = null, { replace = false } = {}) {
         if (!isViewAllowed(view)) {
             view = state.role ? VIEWS_BY_ROLE[state.role][0] : 'landing';
         }
         state.view = view;
-        if (extraId && view === 'director-student-detail') {
-            state.selectedStudentId = extraId;
+        if (view === 'director-student-detail') {
+            if (extraId) state.selectedStudentId = extraId;
+            if (!state.selectedStudentId) state.view = view = 'director-students';
         }
 
-        const navItem = document.querySelector(`.nav-item[data-view="${view}"]`);
-        if (navItem) setActiveNavItem(navItem);
+        const target = currentRoute();
+        if (window.location.hash !== target) {
+            window.history[replace ? 'replaceState' : 'pushState'](null, '', target);
+        }
+        document.title = `${TITLES[view] || 'EducSN'} · EducSN`;
 
+        navItems.forEach(item => item.classList.toggle('active', item.dataset.view === view));
         updateMobileActiveTab(view);
         render();
     }
 
-    function setActiveNavItem(element) {
-        navItems.forEach(item => item.classList.remove('active'));
-        element.classList.add('active');
+    /** Back / forward buttons, or an address typed by hand. */
+    function onLocationChange() {
+        const route = parseRoute(window.location.hash);
+        if (!route) return; // in-page anchor of the landing page
+        if (route.unknown && state.role) { // mistyped address: back to the user's home
+            setView(VIEWS_BY_ROLE[state.role][0], null, { replace: true });
+            return;
+        }
+        if (!isViewAllowed(route.view)) {
+            if (!state.role) {
+                state.pendingRoute = route; // reopened after login
+                setView('login', null, { replace: true });
+            } else {
+                setView(VIEWS_BY_ROLE[state.role][0], null, { replace: true });
+            }
+            return;
+        }
+        selectChild(route.child);
+        if (route.view === state.view && route.id === (route.view === 'director-student-detail' ? state.selectedStudentId : null)
+            && window.location.hash === currentRoute()) {
+            return; // already displayed
+        }
+        setView(route.view, route.id, { replace: true });
     }
+    window.addEventListener('popstate', onLocationChange);
 
     function renderMessage(title, text) {
         const card = document.createElement('div');
@@ -356,8 +439,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Real addresses on the menu links: "open in a new tab" and copy-link work too.
+    // A plain click stays in the app (no reload).
+    const isPlainClick = (e) => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
     navItems.forEach(item => {
+        item.setAttribute('href', routeFor(item.dataset.view));
         item.addEventListener('click', (e) => {
+            if (!isPlainClick(e)) return;
             e.preventDefault();
             setView(item.dataset.view);
         });
@@ -378,7 +466,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function mobileTab(entry, onClick = () => setView(entry.view)) {
         const a = document.createElement('a');
-        a.href = '#';
+        a.href = entry.view ? routeFor(entry.view) : '#/';
         a.className = 'mobile-nav-item';
         a.dataset.view = entry.view;
         const i = document.createElement('i');
@@ -438,6 +526,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (childSelectDropdown) {
         childSelectDropdown.addEventListener('change', (e) => {
             state.selectedParentStudentId = parseInt(e.target.value, 10);
+            window.history.replaceState(null, '', currentRoute()); // the child stays selected after a refresh
             render();
             updateParentSmsBadge();
         });
@@ -505,7 +594,10 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('educsn_school', JSON.stringify(authData.school));
 
         updateHeaderSchoolInfo();
-        setRole(ROLE_MAP[authData.user.role] || 'director');
+        // Back to the page that was asked for before logging in (e.g. a shared link)
+        const route = state.pendingRoute;
+        state.pendingRoute = null;
+        setRole(ROLE_MAP[authData.user.role] || 'director', route);
     }
 
     function logout(message) {
@@ -513,6 +605,8 @@ document.addEventListener('DOMContentLoaded', () => {
         state.user = null;
         state.school = null;
         state.role = null;
+        state.selectedStudentId = null;
+        state.linkedStudents = [];
         clearTokens();
         localStorage.removeItem('educsn_user');
         localStorage.removeItem('educsn_school');
@@ -596,7 +690,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const params = new URLSearchParams(window.location.search);
         const ref = params.get('payment_ref');
         if (!ref) return;
-        window.history.replaceState({}, '', window.location.pathname);
+        window.history.replaceState(null, '', window.location.pathname + window.location.hash);
         if (!state.token) return;
         try {
             const r = await syncPayment(ref);
@@ -611,12 +705,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Startup: resume an existing session, otherwise show the public landing page.
+    // Startup: resume an existing session on the screen of the URL, otherwise show the
+    // public page of the URL (a private address asks to log in first, then opens).
     updateHeaderSchoolInfo();
+    const startRoute = parseRoute(window.location.hash);
     if (state.token && state.user && ROLE_MAP[state.user.role]) {
-        setRole(ROLE_MAP[state.user.role]).then(handlePaymentReturn);
+        setRole(ROLE_MAP[state.user.role], startRoute).then(handlePaymentReturn);
+    } else if (startRoute && !PUBLIC_VIEWS.includes(startRoute.view)) {
+        state.pendingRoute = startRoute;
+        setView('login', null, { replace: true });
+    } else if (startRoute) {
+        setView(startRoute.view, null, { replace: true });
     } else {
+        // In-page anchor (#tarifs): show the landing page without touching the URL
         state.view = 'landing';
+        document.title = `${TITLES.landing} · EducSN`;
         render();
     }
 
