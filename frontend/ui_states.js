@@ -8,6 +8,14 @@
 
 import { escapeHtml, OFFLINE_MESSAGE } from './api.js';
 
+/**
+ * Redraws the screen after an action on it. Does nothing if the user has left it meanwhile:
+ * an answer arriving late must neither overwrite nor reset the screen now on view.
+ */
+export function refreshView(container) {
+    return container.isConnected ? window.renderCurrentView() : Promise.resolve();
+}
+
 export function loadingHtml(label = 'Chargement…') {
     return `<div class="state-card state-loading loader-container" role="status">
         <div class="loader" aria-hidden="true"></div>

@@ -249,6 +249,19 @@ TEST_DATABASE_URL=postgresql://user:motdepasse@localhost:5432/educsn_test python
 
 ---
 
+## 🎭 Tests de parcours (Playwright)
+
+Un vrai navigateur rejoue la vie d'une école : inscription, import, appel (y compris réouverture sans réseau), notes, bulletin, paiement, reçu, export, suppression. L'API et le site démarrent seuls, sur une base jetable.
+```bash
+pip install -r backend/requirements.txt
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+La couverture du backend se mesure avec `cd backend && python -m pytest --cov`.
+
+---
+
 ## ☁️ Déploiement Vercel + Supabase
 
 1. **Supabase** : créez un projet, puis copiez la chaîne de connexion *Transaction pooler* (port 6543) dans *Project Settings → Database*.

@@ -1,7 +1,7 @@
 // SaaS super-admin console: schools, subscriptions, payments to verify, alerts.
 
 import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr } from '../api.js';
-import { notifyError, confirmDialog, loadingHtml, errorHtml } from '../ui_states.js';
+import { notifyError, refreshView, confirmDialog, loadingHtml, errorHtml } from '../ui_states.js';
 import { money } from './subscription_portal.js';
 
 const STATUS_STYLE = {
@@ -108,7 +108,7 @@ export async function renderSuperAdminPortal(container) {
             </div>
         `;
 
-        const refresh = () => renderSuperAdminPortal(container);
+        const refresh = () => refreshView(container);
 
         container.querySelectorAll('.inv-decide').forEach(btn => btn.addEventListener('click', async () => {
             const approved = btn.dataset.approved === '1';
@@ -136,6 +136,6 @@ export async function renderSuperAdminPortal(container) {
     } catch (err) {
         if (err?.name !== 'ApiError') console.error(err);
         container.innerHTML = errorHtml(err);
-        container.querySelector('#state-retry')?.addEventListener('click', () => renderSuperAdminPortal(container));
+        container.querySelector('#state-retry')?.addEventListener('click', () => refreshView(container));
     }
 }

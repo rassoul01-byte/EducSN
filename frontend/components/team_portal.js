@@ -1,5 +1,5 @@
 // Director screen: staff accounts (teachers, accountants) and family access (parents, students)
-import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
+import { notifyError, refreshView, confirmDialog, loadingHtml } from '../ui_states.js';
 
 import {
     fetchTeam, createStaffAccount, createParentAccount, createStudentAccount,
@@ -183,7 +183,7 @@ export async function renderTeamPortal(container) {
         </div>
     `;
 
-    const refresh = () => renderTeamPortal(container);
+    const refresh = () => refreshView(container);
     const run = async (btn, action) => {
         btn.disabled = true;
         try {

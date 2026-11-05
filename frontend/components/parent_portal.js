@@ -1,5 +1,5 @@
 import { escapeHtml, fetchStudentDetail, processPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference, downloadFile } from '../api.js';
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, refreshView, loadingHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
 export async function renderParentDashboard(container) {
@@ -179,7 +179,7 @@ export async function renderParentDashboard(container) {
                 if (res.ok) {
                     if (window.showToast) window.showToast("Justificatif envoyé à la direction.");
                     document.getElementById('parent-justif-modal').style.display = 'none';
-                    renderParentDashboard(container);
+                    refreshView(container);
                 }
             } catch (e) {
                 console.error(e);
@@ -469,7 +469,7 @@ export async function renderParentNotifications(container) {
         if (window.showToast) {
             window.showToast("Boîte de réception vidée.");
         }
-        renderParentNotifications(container);
+        refreshView(container);
         updateParentSmsBadge();
     });
 }

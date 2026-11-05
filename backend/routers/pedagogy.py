@@ -154,7 +154,7 @@ def submit_justification(
     if not attendance:
         attendance = models.Attendance(
             school_id=student.school_id, student_id=student.id, date=payload.date,
-            status="Absent", reason=payload.text, term="Trimestre 1",
+            status="Absent", reason=payload.text, term=current_term(db, student.id),
         )
         db.add(attendance)
 

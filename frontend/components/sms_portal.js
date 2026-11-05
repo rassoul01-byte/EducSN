@@ -1,7 +1,7 @@
 // Director screen: SMS activation, sending follow-up (sent / pending / failed / refused) and retries.
 
 import { fetchSmsOverview, saveSmsSettings, dispatchSms, retrySms } from '../api.js';
-import { notifyError, loadingHtml } from '../ui_states.js';
+import { notifyError, loadingHtml, refreshView } from '../ui_states.js';
 
 const KIND_LABELS = { absence: 'Absence', payment: 'Paiement', bulletin: 'Bulletin', alert: 'Alerte', grade: 'Note', info: 'Information' };
 const STATUS = {
@@ -60,7 +60,7 @@ export async function renderSmsPortal(container) {
         </div>
     `;
 
-    const refresh = () => renderSmsPortal(container);
+    const refresh = () => refreshView(container);
 
     container.querySelector('#sms-enabled').addEventListener('change', async (e) => {
         try {

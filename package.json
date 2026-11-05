@@ -4,13 +4,15 @@
   "description": "Outils de qualité du frontend EducSN (lint, garde du design system). Le frontend lui-même n'a pas d'étape de build.",
   "type": "module",
   "scripts": {
-    "lint": "eslint frontend tools",
+    "lint": "eslint frontend tools e2e playwright.config.js",
     "check:styles": "node tools/check-inline-styles.js",
     "test:sw": "node tools/test-service-worker.js",
-    "test:attendance": "node tools/test-attendance-queue.js"
+    "test:attendance": "node tools/test-attendance-queue.js",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",
+    "@playwright/test": "1.64.1",
     "eslint": "9.17.0",
     "globals": "15.14.0"
   }

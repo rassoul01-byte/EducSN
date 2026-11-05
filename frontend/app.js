@@ -330,7 +330,13 @@ document.addEventListener('DOMContentLoaded', () => {
         // Same loading state on every screen until the component draws its own content;
         // on a slow connection (common on mobile data), say so instead of spinning silently.
         const renderId = ++renderCounter;
-        mainContainer.innerHTML = isPublicView ? '' : loadingHtml();
+        // Each screen draws in its own element. A screen still waiting for its data when the
+        // user moves on (slow connection) can only write to this element, no longer displayed:
+        // it cannot overwrite the screen now on view.
+        const viewRoot = document.createElement('div');
+        viewRoot.className = 'view-root';
+        viewRoot.innerHTML = isPublicView ? '' : loadingHtml();
+        mainContainer.replaceChildren(viewRoot);
         const slowTimer = setTimeout(() => {
             const text = renderId === renderCounter && mainContainer.querySelector('.state-loading .state-text');
             if (text) text.textContent = 'Le chargement prend plus de temps que prévu… (connexion lente ?)';
@@ -345,94 +351,94 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             switch (state.view) {
                 case 'director-dashboard':
-                    await renderDirectorDashboard(mainContainer, (id) => setView('director-student-detail', id));
+                    await renderDirectorDashboard(viewRoot, (id) => setView('director-student-detail', id));
                     break;
                 case 'director-students':
-                    await renderStudentsList(mainContainer, (id) => setView('director-student-detail', id));
+                    await renderStudentsList(viewRoot, (id) => setView('director-student-detail', id));
                     break;
                 case 'director-student-detail':
                     if (state.selectedStudentId) {
-                        await renderStudentProfile(mainContainer, state.selectedStudentId, () => setView('director-students'));
+                        await renderStudentProfile(viewRoot, state.selectedStudentId, () => setView('director-students'));
                     } else {
                         setView('director-dashboard');
                     }
                     break;
                 case 'director-team':
-                    await renderTeamPortal(mainContainer);
+                    await renderTeamPortal(viewRoot);
                     break;
                 case 'director-sms':
-                    await renderSmsPortal(mainContainer);
+                    await renderSmsPortal(viewRoot);
                     break;
                 case 'director-timetable':
-                    await renderDirectorTimetable(mainContainer);
+                    await renderDirectorTimetable(viewRoot);
                     break;
                 case 'teacher-schedule':
-                    await renderTeacherSchedule(mainContainer);
+                    await renderTeacherSchedule(viewRoot);
                     break;
                 case 'parent-schedule':
-                    await renderStudentPortal(mainContainer);
+                    await renderStudentPortal(viewRoot);
                     break;
                 case 'director-risk':
-                    await renderRiskAlerts(mainContainer);
+                    await renderRiskAlerts(viewRoot);
                     break;
                 case 'director-pricing':
-                    await renderSubscriptionPortal(mainContainer);
+                    await renderSubscriptionPortal(viewRoot);
                     break;
                 case 'comptable-portal':
-                    await renderComptablePortal(mainContainer);
+                    await renderComptablePortal(viewRoot);
                     break;
                 case 'teacher-classes':
-                    await renderTeacherClasses(mainContainer, (view) => setView(view));
+                    await renderTeacherClasses(viewRoot, (view) => setView(view));
                     break;
                 case 'teacher-attendance':
-                    await renderTeacherAttendance(mainContainer);
+                    await renderTeacherAttendance(viewRoot);
                     break;
                 case 'teacher-grades':
-                    await renderTeacherGrades(mainContainer);
+                    await renderTeacherGrades(viewRoot);
                     break;
                 case 'parent-dashboard':
-                    await renderParentDashboard(mainContainer);
+                    await renderParentDashboard(viewRoot);
                     break;
                 case 'parent-payment':
-                    await renderParentPayment(mainContainer, () => setView('parent-dashboard'));
+                    await renderParentPayment(viewRoot, () => setView('parent-dashboard'));
                     break;
                 case 'parent-notifications':
-                    await renderParentNotifications(mainContainer);
+                    await renderParentNotifications(viewRoot);
                     break;
                 case 'student-portal':
-                    await renderStudentPortal(mainContainer);
+                    await renderStudentPortal(viewRoot);
                     break;
                 case 'bulletin-generator':
-                    await renderBulletinGenerator(mainContainer);
+                    await renderBulletinGenerator(viewRoot);
                     break;
                 case 'super-admin-portal':
-                    await renderSuperAdminPortal(mainContainer);
+                    await renderSuperAdminPortal(viewRoot);
                     break;
                 case 'landing':
-                    renderLandingPortal(mainContainer,
+                    renderLandingPortal(viewRoot,
                         () => setView('login'),
                         (plan) => { state.registerPlan = typeof plan === 'string' ? plan : null; setView('register'); }
                     );
                     break;
                 case 'privacy':
-                    renderPrivacyPortal(mainContainer);
+                    renderPrivacyPortal(viewRoot);
                     break;
                 case 'register':
-                    renderOnboardingPortal(mainContainer, (authData) => handleAuthSuccess(authData), state.registerPlan);
+                    renderOnboardingPortal(viewRoot, (authData) => handleAuthSuccess(authData), state.registerPlan);
                     break;
                 case 'login':
-                    renderLoginPortal(mainContainer, (authData) => handleAuthSuccess(authData));
+                    renderLoginPortal(viewRoot, (authData) => handleAuthSuccess(authData));
                     break;
                 case 'activate':
-                    renderActivatePortal(mainContainer, (authData) => handleAuthSuccess(authData));
+                    renderActivatePortal(viewRoot, (authData) => handleAuthSuccess(authData));
                     break;
                 default:
                     setView('landing');
             }
         } catch (err) {
+            if (renderId !== renderCounter) return;    // the user already went to another screen
             if (err?.name !== 'ApiError') console.error(err);
             if (!state.token && !isPublicView) return; // session expired: the login page is being shown
-            if (renderId !== renderCounter) return;    // the user already went to another screen
             state.lastRenderFailed = true;
             mainContainer.innerHTML = errorHtml(err);
             mainContainer.querySelector('#state-retry')?.addEventListener('click', () => render());
@@ -444,6 +450,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.lastRenderFailed = false;
     }
     let renderCounter = 0;
+    window.renderCurrentView = render; // see refreshView() in ui_states.js
 
     // Connection lost / back: tell the user, and reload the screen that failed meanwhile
     window.addEventListener('offline', () => window.showToast?.('Connexion Internet perdue : les données affichées peuvent ne plus être à jour.', 'warning'));

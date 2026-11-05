@@ -1,6 +1,6 @@
 import { fetchStudents, fetchClasses, fetchAssignments, saveAttendanceSheet, addGrade, escapeHtml, TERMS } from '../api.js';
 import { attendanceStore as store, localDate } from '../attendance_queue.js';
-import { notifyError, loadingHtml, emptyHtml } from '../ui_states.js';
+import { notifyError, refreshView, loadingHtml, emptyHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
 const LIST_TIMEOUT_MS = 8000; // weak network: fall back on the lists kept on the phone
@@ -54,10 +54,10 @@ function classSwitcher(classes) {
         </select>`;
 }
 
-function onClassSwitch(container, rerender) {
+function onClassSwitch(container) {
     container.querySelector('#teacher-class-switch')?.addEventListener('change', (e) => {
         state.selectedTeacherClassId = parseInt(e.target.value, 10);
-        rerender(container);
+        refreshView(container);
     });
 }
 
@@ -235,7 +235,7 @@ export async function renderTeacherAttendance(container) {
         });
     });
 
-    onClassSwitch(container, renderTeacherAttendance);
+    onClassSwitch(container);
     refreshQueueBanner();
     syncAttendanceQueue();
 
@@ -274,7 +274,7 @@ export async function renderTeacherAttendance(container) {
             r.rejected.filter(s => s.id !== saved.id).forEach(s => notifyError(`Appel refusé (${s.className}) : ${s.error}`));
 
             // Reload view
-            renderTeacherAttendance(container);
+            refreshView(container);
         } catch (err) {
             console.error(err);
             btn.disabled = false;
@@ -369,14 +369,14 @@ export async function renderTeacherGrades(container) {
         </div>
     `;
 
-    onClassSwitch(container, renderTeacherGrades);
+    onClassSwitch(container);
 
     document.getElementById('save-grades-btn').addEventListener('click', async (e) => {
         const btn = e.target;
         let count = 0;
 
         btn.disabled = true;
-        btn.innerHTML = 'Saving...';
+        btn.innerHTML = 'Enregistrement…';
 
         const subject = document.getElementById('grade-subject').value.trim();
         const term = document.getElementById('grade-term').value;
@@ -420,7 +420,7 @@ export async function renderTeacherGrades(container) {
             }
 
             // Reload page to update average details
-            renderTeacherGrades(container);
+            refreshView(container);
 
         } catch (err) {
             console.error(err);

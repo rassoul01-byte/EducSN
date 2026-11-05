@@ -7,7 +7,7 @@ import {
     fetchPaymentAccounts, savePaymentAccounts, escapeHtml
 } from '../api.js';
 import { state } from '../app.js';
-import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
+import { notifyError, refreshView, confirmDialog, loadingHtml } from '../ui_states.js';
 
 const MONTHS = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const fcfa = (n) => `${Math.round(n || 0).toLocaleString('fr-FR')} FCFA`;
@@ -203,7 +203,7 @@ export async function renderComptablePortal(container) {
         </div>
     `;
 
-    const refresh = () => renderComptablePortal(container);
+    const refresh = () => refreshView(container);
 
     container.querySelector('#payment-accounts-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();

@@ -20,6 +20,9 @@ env/
 
 # Node / Build files
 node_modules/
+test-results/
+playwright-report/
+.coverage
 .vercel
 
 # Secrets & local runtime files (never commit)

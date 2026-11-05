@@ -60,8 +60,8 @@ jobs:
           alembic upgrade head
           alembic check
 
-      - name: Tests (SQLite)
-        run: python -m pytest
+      - name: Tests (SQLite) et couverture
+        run: python -m pytest --cov --cov-report=term --cov-fail-under=90
 
       - name: Tests (PostgreSQL 16)
         env:
@@ -73,6 +73,39 @@ jobs:
         env:
           PG_ADMIN_URL: postgresql://postgres:postgres@localhost:5432
         run: bash tools/test-backup.sh
+
+  e2e:
+    name: Parcours complets (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: pip install -r backend/requirements.txt
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+      # Test data only; kept to understand a failure
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rapport-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
 
   frontend:
     name: Frontend (ESLint, design system, service worker)

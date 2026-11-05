@@ -2125,6 +2125,11 @@ body {
     .subscription-banner { margin: 12px 12px 0; }
 }
 
+/* Wrapper of the current screen (see render() in app.js): no effect on the layout */
+.view-root {
+    display: contents;
+}
+
 /* ---- Privacy policy (frontend/components/privacy_portal.js) ------------------------------- */
 .privacy-page {
     max-width: 760px;

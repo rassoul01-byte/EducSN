@@ -1,5 +1,5 @@
 import { fetchSummary, fetchClasses, fetchStudents, fetchStudentDetail, fetchDropoutRisk, fetchRiskMethod, triggerAlert, API_BASE_URL, apiFetch, downloadFile, deleteStudent } from '../api.js';
-import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
+import { notifyError, refreshView, confirmDialog, loadingHtml } from '../ui_states.js';
 import { openStudentImportModal } from './import_students_modal.js';
 import { state } from '../app.js';
 
@@ -223,7 +223,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
     const importBtn = document.getElementById('director-import-students-btn');
     if (importBtn) {
         importBtn.addEventListener('click', () => {
-            openStudentImportModal(() => renderDirectorDashboard(container, onViewProfile));
+            openStudentImportModal(() => refreshView(container));
         });
         document.getElementById('welcome-import')?.addEventListener('click', () => importBtn.click());
     }
@@ -247,7 +247,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 });
                 if (res.ok) {
                     if (window.showToast) window.showToast("Absence excusée avec succès !");
-                    renderDirectorDashboard(container, onViewProfile);
+                    refreshView(container);
                 }
             } catch (e) {
                 console.error(e);
@@ -267,7 +267,7 @@ export async function renderDirectorDashboard(container, onViewProfile) {
                 });
                 if (res.ok) {
                     if (window.showToast) window.showToast("Justificatif refusé.");
-                    renderDirectorDashboard(container, onViewProfile);
+                    refreshView(container);
                 }
             } catch (e) {
                 console.error(e);

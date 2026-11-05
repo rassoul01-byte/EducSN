@@ -23,7 +23,12 @@ export default [
   },
   {
     // Repository scripts (Node)
-    files: ["tools/**/*.js"],
+    files: ["tools/**/*.js", "playwright.config.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node } },
+  },
+  {
+    // End-to-end tests: Node, plus callbacks that run in the page
+    files: ["e2e/**/*.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node, ...globals.browser } },
   },
 ];

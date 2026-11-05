@@ -6,7 +6,7 @@ import {
     fetchHomework, addHomework, deleteHomework, WEEK_DAYS, formatDateFr,
 } from '../api.js';
 import { state } from '../app.js';
-import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
+import { notifyError, refreshView, confirmDialog, loadingHtml } from '../ui_states.js';
 
 // Usual subjects (free entry also possible)
 export const SUBJECTS = ['Mathématiques', 'Français', 'Anglais', 'Espagnol', 'Arabe', 'Histoire-Géographie', 'Sciences Physiques',
@@ -145,7 +145,7 @@ export async function renderDirectorTimetable(container) {
         </div>
     `;
 
-    const refresh = () => renderDirectorTimetable(container);
+    const refresh = () => refreshView(container);
 
     container.querySelector('#assign-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -238,7 +238,7 @@ export async function renderTeacherSchedule(container) {
         </div>
     `;
 
-    const refresh = () => renderTeacherSchedule(container);
+    const refresh = () => refreshView(container);
     container.querySelector('#hw-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const a = assignments[parseInt(container.querySelector('#hw-target').value, 10)];
