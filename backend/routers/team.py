@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from services.school_metrics import STUDENT_LINKS
 from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_TEACHER, ROLE_PARENT, ROLE_STUDENT
-from services import accounts, audit
+from services import accounts, audit, sessions
 import models_educsn as models
 from services.accounts import format_senegal_phone
 
@@ -246,6 +246,7 @@ def set_account_status(
     user.is_active = payload.active
     if not payload.active:
         user.token_version = (user.token_version or 0) + 1  # revoke its open sessions
+        sessions.revoke_all(db, user.id)
     audit.log(db, "account.enable" if payload.active else "account.disable", director,
               target_type="user", target_id=user.id, details={"name": user.full_name})
     db.commit()

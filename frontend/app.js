@@ -16,7 +16,7 @@ import { renderLandingPortal } from './components/landing_portal.js';
 import { renderPrivacyPortal } from './components/privacy_portal.js';
 import { initA11y, announce } from './a11y.js';
 import { loadingHtml, errorHtml, notifyError, confirmDialog } from './ui_states.js';
-import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, syncPayment, fetchSubscription } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, endSession, syncPayment, fetchSubscription } from './api.js';
 
 // Backend role -> frontend space
 const ROLE_MAP = {
@@ -720,6 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 confirmLabel: 'Se déconnecter', cancelLabel: 'Rester connecté', danger: true,
             })) return;
             attendanceStore.clear(state.user?.id);
+            await endSession();
             logout("Vous avez été déconnecté.");
         });
     }

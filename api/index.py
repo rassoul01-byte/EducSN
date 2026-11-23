@@ -20,6 +20,11 @@ if parent_dir not in sys.path:
 if os.environ.get("VERCEL") and not os.environ.get("DATABASE_URL", "").startswith(("postgres://", "postgresql")):
     raise RuntimeError("DATABASE_URL (Supabase PostgreSQL) doit être défini dans les variables d'environnement Vercel.")
 
+# The production deployment must run in production mode: it hides the API docs, sends HSTS and
+# refuses the development simulators. A forgotten variable must not silently weaken it.
+if os.environ.get("VERCEL_ENV") == "production" and os.environ.get("EDUCSN_ENV", "").lower() != "production":
+    raise RuntimeError("EDUCSN_ENV=production doit être défini pour le déploiement de production Vercel.")
+
 from main import app, startup  # noqa: E402
 
 # ASGI lifespan events are not guaranteed on Vercel: run migrations and the

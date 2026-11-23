@@ -44,15 +44,17 @@ def _window_start(minutes: int) -> datetime.datetime:
     return models.utcnow_naive() - datetime.timedelta(minutes=minutes)
 
 
-def check(db: Session, limits: Iterable[Limit], window_minutes: Optional[int] = None) -> None:
-    """Raises 429 if any key already reached its limit within the window."""
+def check(db: Session, limits: Iterable[Limit], window_minutes: Optional[int] = None,
+          including_current: bool = False) -> None:
+    """Raises 429 if any key already reached its limit within the window.
+    including_current: the attempt being made is already recorded (see reserve())."""
     minutes = window_minutes or settings.rate_limit_window_minutes
     since = _window_start(minutes)
     for key, max_failures in limits:
         rows = db.query(models.LoginAttempt.created_at).filter(
             models.LoginAttempt.key == key, models.LoginAttempt.created_at >= since
         ).order_by(models.LoginAttempt.created_at.asc()).all()
-        if len(rows) >= max_failures:
+        if len(rows) > max_failures if including_current else len(rows) >= max_failures:
             retry_after = int((rows[0][0] + datetime.timedelta(minutes=minutes) - models.utcnow_naive()).total_seconds()) + 1
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -67,6 +69,29 @@ def record(db: Session, keys: Iterable[str]) -> None:
         db.add(models.LoginAttempt(key=key))
     cutoff = models.utcnow_naive() - datetime.timedelta(days=1)
     db.query(models.LoginAttempt).filter(models.LoginAttempt.created_at < cutoff).delete(synchronize_session=False)
+
+
+def reserve(db: Session, limits: Iterable[Limit], window_minutes: Optional[int] = None) -> list:
+    """Counts this attempt before the password or code is checked, then enforces the limits.
+
+    Checking first and recording only failures leaves a window: many requests sent at the same
+    moment all pass the check before any failure is recorded. Here each request is recorded and
+    committed first, so simultaneous requests see each other. Returns the rows (see forget()).
+    Commits."""
+    limits = list(limits)
+    check(db, limits, window_minutes)          # already blocked: nothing more is recorded
+    rows = [models.LoginAttempt(key=key) for key, _ in limits]
+    db.add_all(rows)
+    db.flush()
+    ids = [row.id for row in rows]
+    db.commit()
+    check(db, limits, window_minutes, including_current=True)
+    return ids
+
+
+def forget(db: Session, ids: list) -> None:
+    """The attempt succeeded: it is not a failure. Caller commits."""
+    db.query(models.LoginAttempt).filter(models.LoginAttempt.id.in_(ids)).delete(synchronize_session=False)
 
 
 def clear(db: Session, key: str) -> None:

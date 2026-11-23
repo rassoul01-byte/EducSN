@@ -85,6 +85,11 @@ class Settings(BaseSettings):
         return self.env.lower() == "production"
 
     @property
+    def dev_tools_allowed(self) -> bool:
+        """Payment and SMS simulators: development machines only, never on Vercel or in production."""
+        return not self.is_production and not self.is_serverless
+
+    @property
     def is_serverless(self) -> bool:
         return bool(self.vercel)
 

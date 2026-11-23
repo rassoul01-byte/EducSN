@@ -130,6 +130,6 @@ def get_sms_provider():
     provider = settings.sms_provider.lower()
     if provider == "orange":
         return OrangeSmsProvider()
-    if provider == "simulator" and not settings.is_production:
+    if provider == "simulator" and settings.dev_tools_allowed:
         return SimulatorSmsProvider()
     return None

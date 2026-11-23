@@ -222,6 +222,20 @@ class LoginAttempt(Base):
     created_at = Column(DateTime, nullable=False, default=utcnow_naive, index=True)
 
 
+class UserSession(Base):
+    """A login: named by every token it issued, so it can be ended (see services/sessions.py)."""
+    __tablename__ = "user_sessions"
+    id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    jti = Column(String, nullable=False)            # id of the refresh token currently valid
+    previous_jti = Column(String, nullable=True)    # the one it replaced (short grace period)
+    rotated_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow_naive)
+    last_used_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+
+
 class AuditLog(Base):
     """Who did what on sensitive data (payments, accounts, grades, subscriptions...)."""
     __tablename__ = "audit_logs"

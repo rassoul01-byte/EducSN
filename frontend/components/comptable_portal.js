@@ -56,7 +56,7 @@ function accountModal(student, acc) {
     modal.innerHTML = `
         <div style="background:var(--card-bg); color:var(--text-primary); width:100%; max-width:760px; max-height:90vh; overflow-y:auto; border-radius:18px; border:1px solid var(--border-color); padding:24px;">
             <div class="u-flex u-justify-between u-items-center u-mb-12">
-                <h2 style="font-size:19px; font-weight:800; margin:0;">Compte scolarité - ${student.name}</h2>
+                <h2 style="font-size:19px; font-weight:800; margin:0;">Compte scolarité - ${escapeHtml(student.name)}</h2>
                 <button class="table-action-btn" id="account-close">Fermer</button>
             </div>
             <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">

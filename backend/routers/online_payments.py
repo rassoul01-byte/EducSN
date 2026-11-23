@@ -14,7 +14,7 @@ from typing import Optional
 from config import settings
 from database import get_db
 import models_educsn as models
-from deps import require_roles, can_access_student, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ALL_SCHOOL_ROLES
+from deps import cron_authorized, require_roles, can_access_student, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ALL_SCHOOL_ROLES
 from services.gateway import GatewayError, PayDunyaGateway, SimulatorGateway
 from services.notifications import send_after_action
 from services.online_payments import reconcile, sync_with_provider
@@ -99,7 +99,7 @@ def reconcile_school(
 @router.get("/api/cron/reconcile")
 def reconcile_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
     """Vercel Cron (Authorization: Bearer CRON_SECRET): safety net for missed notifications."""
-    if not settings.cron_secret or authorization != f"Bearer {settings.cron_secret}":
+    if not cron_authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")
     result = reconcile(db)
     db.commit()
@@ -110,7 +110,7 @@ def reconcile_cron(authorization: Optional[str] = Header(None), db: Session = De
 # Development simulator (PAYMENT_PROVIDER=simulator, refused in production)
 # --------------------------------------------------------------------------- #
 def _simulator_checkout(token: str) -> dict:
-    if settings.payment_provider.lower() != "simulator" or settings.is_production:
+    if settings.payment_provider.lower() != "simulator" or not settings.dev_tools_allowed:
         raise HTTPException(status_code=404, detail="Not found")
     checkout = SimulatorGateway._checkouts.get(token)
     if not checkout:

@@ -39,6 +39,13 @@ export function saveTokens(data) {
     if (data?.refresh_token) localStorage.setItem('educsn_refresh_token', data.refresh_token);
 }
 
+/** Ends the session on the server: its tokens stop working everywhere, even if a copy was taken. */
+export async function endSession() {
+    try {
+        await apiFetch(`${API_BASE_URL}/v1/auth/logout`, { method: 'POST' });
+    } catch (_) { /* offline: the tokens are still removed from this device */ }
+}
+
 export function clearTokens() {
     localStorage.removeItem('educsn_token');
     localStorage.removeItem('educsn_refresh_token');

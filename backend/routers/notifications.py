@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from database import get_db
 import models_educsn as models
-from deps import get_current_user, require_roles, school_id_of, ROLE_SUPERADMIN, ROLE_DIRECTOR, ROLE_PARENT
+from deps import cron_authorized, get_current_user, require_roles, school_id_of, ROLE_SUPERADMIN, ROLE_DIRECTOR, ROLE_PARENT
 from services import audit
 from services.notifications import (
     SAAS_ADMIN_PHONE, SMS_KINDS, clear_inbox, inbox, phone_allowed_for, send_queued, sms_stats,
@@ -32,25 +32,30 @@ class SmsPreference(BaseModel):
 # --------------------------------------------------------------------------- #
 # Inboxes
 # --------------------------------------------------------------------------- #
+def _tenant_of(user: models.User):
+    """Whose messages the caller may see: their school's, or the platform's for the super-admin."""
+    return None if user.role == ROLE_SUPERADMIN else school_id_of(user)
+
+
 @router.get("/api/notifications/me")
 def get_my_notifications(db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
     if user.role == ROLE_SUPERADMIN:
-        return inbox(db, SAAS_ADMIN_PHONE)
-    return inbox(db, user.phone) if user.phone else []
+        return inbox(db, SAAS_ADMIN_PHONE, None)
+    return inbox(db, user.phone, user.school_id) if user.phone else []
 
 
 @router.post("/api/notifications/inbox")
 def get_notifications(payload: InboxRequest, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
     if not phone_allowed_for(db, user, payload.phone):
         raise HTTPException(status_code=403, detail="Accès refusé à cette boîte de notifications.")
-    return inbox(db, payload.phone)
+    return inbox(db, payload.phone, _tenant_of(user))
 
 
 @router.post("/api/notifications/clear")
 def clear_notifications(payload: InboxRequest, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
     if not phone_allowed_for(db, user, payload.phone):
         raise HTTPException(status_code=403, detail="Accès refusé à cette boîte de notifications.")
-    clear_inbox(db, payload.phone)
+    clear_inbox(db, payload.phone, _tenant_of(user))
     db.commit()
     return {"status": "success", "message": "Notifications vidées"}
 
@@ -106,7 +111,7 @@ def retry_sms(notification_id: int, db: Session = Depends(get_db),
 @router.get("/api/cron/send-sms")
 def send_sms_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
     """Vercel Cron (Authorization: Bearer CRON_SECRET): sends every school's remaining SMS."""
-    if not settings.cron_secret or authorization != f"Bearer {settings.cron_secret}":
+    if not cron_authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")
     return send_queued(db, None, limit=200)
 

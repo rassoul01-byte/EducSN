@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 import models_educsn as models
-from deps import require_roles, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT
+from deps import require_roles, school_id_of, get_accessible_class, ROLE_DIRECTOR, ROLE_ACCOUNTANT
 from services import audit
 from services.accounts import normalize_phone
 from services.payments import plan_for, schedule
@@ -124,6 +124,7 @@ def save_fee_plan(
 @router.post("/api/fees/plans/{class_id}/reset")
 def reset_class_plan(class_id: int, db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_DIRECTOR))):
     """The class goes back to the school's default plan."""
+    get_accessible_class(db, class_id, user)  # 404 for a class of another school
     plan = db.query(models.FeePlan).filter(models.FeePlan.school_id == school_id_of(user),
                                            models.FeePlan.class_id == class_id,
                                            models.FeePlan.school_year == school_year()).first()

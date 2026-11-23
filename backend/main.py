@@ -36,6 +36,9 @@ def bootstrap_superadmin():
     if not email or not password:
         logger.warning("SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD absents : aucun compte super-admin créé.")
         return
+    if len(password) < 12 or password.isalpha() or password.isdigit():
+        logger.error("SUPERADMIN_PASSWORD trop faible (12 caractères minimum, lettres et chiffres) : compte non créé.")
+        return
     db = SessionLocal()
     try:
         if not db.query(models.User).filter(models.User.email == email).first():

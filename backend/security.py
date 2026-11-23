@@ -49,8 +49,14 @@ def is_legacy_hash(hashed_password: str) -> bool:
     return not (hashed_password or "").startswith("$2")
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
+# Checked when there is no account or no password yet: the answer then takes as long as for a real
+# account, so the response time does not reveal which emails and phone numbers have an account.
+_DUMMY_HASH = bcrypt.hashpw(b"educsn-timing-equaliser", bcrypt.gensalt())
+
+
+def verify_password(plain_password: str, hashed_password: Optional[str]) -> bool:
     if not hashed_password:
+        bcrypt.checkpw(b"educsn-timing-equaliser", _DUMMY_HASH)
         return False
     raw = plain_password.encode("utf-8")
     if not is_legacy_hash(hashed_password):
@@ -64,28 +70,32 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return hmac.compare_digest(legacy, hashed_password)
 
 
-def _encode(user_id: str, token_version: int, token_type: str, lifetime: datetime.timedelta) -> str:
+def _encode(user_id: str, token_version: int, token_type: str, lifetime: datetime.timedelta,
+            sid: str, jti: Optional[str] = None) -> str:
     now = datetime.datetime.now(datetime.timezone.utc)
     payload = {
         "user_id": user_id,
-        "ver": token_version or 0,  # session version: bumping it revokes the token
+        "ver": token_version or 0,  # bumping it revokes every session of the user
+        "sid": sid,                 # the server-side session (services/sessions.py)
         "typ": token_type,
         "iat": now,
         "exp": now + lifetime,
     }
+    if jti:
+        payload["jti"] = jti
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def create_access_token(user_id: str, token_version: int = 0) -> str:
+def create_access_token(user_id: str, token_version: int, sid: str) -> str:
     """Short-lived token sent with every API call."""
     return _encode(user_id, token_version, ACCESS_TOKEN_TYPE,
-                   datetime.timedelta(minutes=settings.access_token_minutes))
+                   datetime.timedelta(minutes=settings.access_token_minutes), sid)
 
 
-def create_refresh_token(user_id: str, token_version: int = 0) -> str:
-    """Longer-lived token only used to obtain a new access token."""
+def create_refresh_token(user_id: str, token_version: int, sid: str, jti: str) -> str:
+    """Longer-lived token only used, once, to obtain a new pair of tokens."""
     return _encode(user_id, token_version, REFRESH_TOKEN_TYPE,
-                   datetime.timedelta(days=settings.refresh_token_days))
+                   datetime.timedelta(days=settings.refresh_token_days), sid, jti)
 
 
 def decode_token(token: str, expected_type: str) -> Optional[dict]:

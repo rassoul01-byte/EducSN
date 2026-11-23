@@ -572,7 +572,7 @@ function filterStudents(filtered, query, classId, onViewProfile) {
 
             const text = `🏫 *NOTIFICATIONS SCOLAIRE EDUCSN*\n----------------------------------------\n👋 Bonjour,\nMessage de l'école concernant *${studentName}* (Classe : ${className}).\n\n📲 Retrouvez les notes, le bulletin et les présences de votre enfant sur l'Espace Parent : ${window.location.origin}`;
             const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener');
         });
     });
 }
@@ -915,7 +915,7 @@ export async function renderStudentProfile(container, studentId, onBack) {
             const cleanPhone = rawPhone.length === 9 ? '221' + rawPhone : rawPhone;
             const text = `🏫 *NOTIFICATIONS SCOLAIRE EDUCSN*\n----------------------------------------\n👋 Bonjour ${s.parent.name},\nMessage de la direction concernant votre enfant *${s.name}* (Classe : ${s.class_name}).\n\n📊 Moyenne Générale : ${s.average !== null ? s.average + '/20' : 'Non renseignée'}\n📅 Taux de Présence : ${s.attendance_rate}%\n💳 Statut Scolarité : ${s.payment.status}\n\n📲 Accédez au dossier complet sur l'Espace Parent : ${window.location.origin}`;
             const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
-            window.open(waUrl, '_blank');
+            window.open(waUrl, '_blank', 'noopener');
         });
     }
 

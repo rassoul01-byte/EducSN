@@ -56,8 +56,14 @@ def add_notification(db: Session, phone: str, text: str, *, kind: str = "info",
     return n
 
 
-def inbox(db: Session, phone: str) -> list:
-    rows = db.query(models.Notification).filter(models.Notification.phone == _key(phone),
+def _tenant(school_id: Optional[str]):
+    """Messages of ONE tenant: a school's own, or the platform's (school_id NULL) for the super-admin.
+    The same phone number can receive messages from several schools: none may read another's."""
+    return models.Notification.school_id == school_id if school_id else models.Notification.school_id.is_(None)
+
+
+def inbox(db: Session, phone: str, school_id: Optional[str]) -> list:
+    rows = db.query(models.Notification).filter(models.Notification.phone == _key(phone), _tenant(school_id),
                                                 models.Notification.cleared_at.is_(None)) \
         .order_by(models.Notification.id.desc()).limit(INBOX_LIMIT).all()
     return [{
@@ -70,8 +76,8 @@ def inbox(db: Session, phone: str) -> list:
     } for n in rows]
 
 
-def clear_inbox(db: Session, phone: str) -> None:
-    db.query(models.Notification).filter(models.Notification.phone == _key(phone),
+def clear_inbox(db: Session, phone: str, school_id: Optional[str]) -> None:
+    db.query(models.Notification).filter(models.Notification.phone == _key(phone), _tenant(school_id),
                                          models.Notification.cleared_at.is_(None)) \
         .update({"cleared_at": models.utcnow_naive()}, synchronize_session=False)
 

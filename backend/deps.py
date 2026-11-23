@@ -10,6 +10,7 @@ Rules enforced here:
   * a teacher only sees the classes they are assigned to (TeachingAssignment) and
     only grades the subjects they teach there.
 """
+import hmac
 from typing import Optional, Callable
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -18,7 +19,8 @@ from sqlalchemy.orm import Session
 from database import get_db
 import models_educsn as models
 import security
-from services import subscriptions
+from config import settings
+from services import sessions, subscriptions
 
 ROLE_SUPERADMIN = "superadmin"
 ROLE_DIRECTOR = "director"
@@ -57,7 +59,7 @@ def get_current_user(
     user = db.query(models.User).filter(models.User.id == str(payload["user_id"])).first()
     if not user or not user.is_active:
         raise _unauthorized("Compte introuvable ou désactivé.")
-    if payload.get("ver") != (user.token_version or 0):
+    if payload.get("ver") != (user.token_version or 0) or not sessions.is_active(db, payload.get("sid"), user.id):
         raise _unauthorized("Session révoquée. Veuillez vous reconnecter.")
 
     if user.role != ROLE_SUPERADMIN:
@@ -74,6 +76,13 @@ def get_current_user(
                        "Le directeur peut le renouveler depuis « Mon abonnement ».",
             )
     return user
+
+
+def cron_authorized(authorization: Optional[str]) -> bool:
+    """Vercel Cron sends "Authorization: Bearer <CRON_SECRET>". Refused when no secret is configured;
+    compared in constant time."""
+    secret = settings.cron_secret
+    return bool(secret) and hmac.compare_digest((authorization or "").encode(), f"Bearer {secret}".encode())
 
 
 def require_roles(*roles: str) -> Callable[..., models.User]:

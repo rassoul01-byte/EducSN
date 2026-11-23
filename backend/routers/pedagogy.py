@@ -146,10 +146,10 @@ def submit_justification(
     user: models.User = Depends(require_roles(ROLE_PARENT)),
 ):
     student = get_accessible_student(db, student_id, user)
+    # One record per student and day, whatever was recorded (a late arrival can be justified too)
     attendance = db.query(models.Attendance).filter(
         models.Attendance.student_id == student.id,
         models.Attendance.date == payload.date,
-        models.Attendance.status == "Absent",
     ).first()
     if not attendance:
         attendance = models.Attendance(

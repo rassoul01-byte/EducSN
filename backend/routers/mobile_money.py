@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from deps import (
-    require_roles, get_current_user, get_accessible_student, school_id_of,
+    require_roles, get_current_user, get_accessible_student, can_access_student, school_id_of,
     ROLE_DIRECTOR, ROLE_ACCOUNTANT, ROLE_PARENT, ROLE_SUPERADMIN,
 )
 import models_educsn as models
@@ -184,8 +184,9 @@ def verify_payment_status(
     payment = db.query(models.Payment).filter(
         models.Payment.reference == reference, models.Payment.school_id == school_id_of(user)
     ).first()
-    if not payment or (payment.student and user.role == ROLE_PARENT
-                       and not (payment.student.parent and payment.student.parent.user_id == user.id)):
+    # Director and accountant see the school's payments; anyone else only those of a student they may see
+    if not payment or (user.role not in (ROLE_DIRECTOR, ROLE_ACCOUNTANT)
+                       and not (payment.student and can_access_student(user, payment.student))):
         raise HTTPException(status_code=404, detail="Transaction introuvable.")
     return {
         "reference": payment.reference,

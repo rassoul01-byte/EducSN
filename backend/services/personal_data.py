@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from config import settings
 import models_educsn as models
-from services import audit
+from services import audit, sessions
 from services.payments import TX_PENDING, TX_REJECTED
 
 STUDENT_FIELDS = ("id", "first_name", "last_name", "student_number", "birth_date", "class_id", "photo_url",
@@ -104,6 +104,7 @@ def _forget_user(db: Session, user_id: Optional[str]) -> None:
         return
     db.query(models.AuditLog).filter(models.AuditLog.user_id == user_id).update({"user_id": None}, synchronize_session=False)
     db.query(models.Payment).filter(models.Payment.recorded_by == user_id).update({"recorded_by": None}, synchronize_session=False)
+    db.query(models.UserSession).filter(models.UserSession.user_id == user_id).delete(synchronize_session=False)
     user = db.get(models.User, user_id)
     if user:
         db.delete(user)
@@ -159,6 +160,7 @@ def purge_expired(db: Session, now: Optional[datetime.datetime] = None) -> dict:
         models.AuditLog.created_at < now - datetime.timedelta(days=settings.audit_retention_days),
         models.AuditLog.action.notin_(AUDIT_KEPT_ACTIONS),
     ).delete(synchronize_session=False)
-    result = {"notifications_deleted": notifications, "audit_entries_deleted": audit_entries}
+    result = {"notifications_deleted": notifications, "audit_entries_deleted": audit_entries,
+              "sessions_deleted": sessions.purge(db)}
     audit.log(db, "retention.purge", None, details=result)
     return result

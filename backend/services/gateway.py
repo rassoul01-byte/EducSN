@@ -123,7 +123,7 @@ class SimulatorGateway:
     _checkouts: dict = {}  # token -> {"status", "amount", "return_url", "cancel_url"}
 
     def __init__(self):
-        if settings.is_production:
+        if not settings.dev_tools_allowed:
             raise GatewayError("Le simulateur de paiement est interdit en production.")
 
     def create_checkout(self, *, amount: int, description: str, store_name: str, reference: str,
