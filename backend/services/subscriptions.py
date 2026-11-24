@@ -13,6 +13,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from database import platform_scope
 import models_educsn as models
 from services import audit
 from services.notifications import SAAS_ADMIN_PHONE, add_notification
@@ -133,11 +134,12 @@ def create_invoice(db: Session, school: models.School, user: models.User, plan: 
     school.last_payment_ref = ref
     audit.log(db, "subscription.payment_request", user, target_type="school", target_id=school.id,
               details={"plan": plan, "months": months, "amount": amount, "method": method, "reference": ref})
-    add_notification(db, SAAS_ADMIN_PHONE,
-                     f"PAIEMENT SAAS À VÉRIFIER : {fcfa(amount)} via {method} depuis le {phone} pour {school.name} "
-                     f"({plan_name(plan)}, {months} mois, Réf: {ref}). Confirmez-le dans la console après vérification.",
-                     kind="saas")
-    db.flush()
+    with platform_scope(db):  # a message for the platform's inbox, not for this school
+        add_notification(db, SAAS_ADMIN_PHONE,
+                         f"PAIEMENT SAAS À VÉRIFIER : {fcfa(amount)} via {method} depuis le {phone} pour {school.name} "
+                         f"({plan_name(plan)}, {months} mois, Réf: {ref}). Confirmez-le dans la console après vérification.",
+                         kind="saas")
+        db.flush()
     if method == "Wave":
         checkout_url, ussd_code = f"https://pay.wave.com/m/M-{SAAS_MERCHANT_PHONE}-EDUCSN?amount={amount}", None
     else:

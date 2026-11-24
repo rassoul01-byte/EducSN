@@ -17,6 +17,7 @@ from typing import Optional
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from database import platform_scope
 import models_educsn as models
 
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L ambiguity
@@ -100,10 +101,14 @@ def find_user_by_identifier(db: Session, identifier: str) -> Optional[models.Use
 
 
 def ensure_identifiers_available(db: Session, email: Optional[str], phone: Optional[str]) -> None:
-    """Email and phone are login identifiers: each must belong to a single account."""
-    if email and db.query(models.User).filter(models.User.email == email).first():
+    """Email and phone are login identifiers: each must belong to a single account, in every school.
+    The check looks across schools (platform scope) but only answers yes or no."""
+    with platform_scope(db):
+        email_taken = bool(email and db.query(models.User.id).filter(models.User.email == email).first())
+        phone_taken = bool(phone and db.query(models.User.id).filter(models.User.phone == phone).first())
+    if email_taken:
         raise HTTPException(status_code=400, detail="Un compte utilise déjà cet email.")
-    if phone and db.query(models.User).filter(models.User.phone == phone).first():
+    if phone_taken:
         raise HTTPException(status_code=400, detail="Un compte utilise déjà ce numéro de téléphone. Renseignez un email à la place.")
 
 

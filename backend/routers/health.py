@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import DATABASE_URL, get_db, row_level_security_active
 
 router = APIRouter(tags=["Exploitation"])
 
@@ -19,4 +19,6 @@ def health(db: Session = Depends(get_db)):
         _check_database(db)
     except Exception:  # the reason may quote the connection string: it stays out of the answer
         return JSONResponse(status_code=503, content={"status": "error", "database": "error"})
-    return {"status": "ok", "database": "ok"}
+    # "inactive" on PostgreSQL = the isolation between schools in the database is off: to fix at once
+    isolation = "active" if row_level_security_active() else ("inactive" if DATABASE_URL.startswith("postgresql") else "n/a")
+    return {"status": "ok", "database": "ok", "isolation": isolation}

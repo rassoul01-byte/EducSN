@@ -116,7 +116,8 @@ def test_what_really_leaves_for_sentry(sentry_capture):
 
 def test_health(client):
     r = client.get("/api/health")
-    assert r.status_code == 200 and r.json() == {"status": "ok", "database": "ok"}
+    assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["database"] == "ok"
+    assert r.json()["isolation"] in ("active", "n/a")
     assert r.headers["Cache-Control"] == "no-store"
     assert r.headers["X-Request-ID"]
 

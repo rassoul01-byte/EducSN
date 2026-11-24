@@ -309,6 +309,17 @@ gpg --decrypt educsn_AAAAMMJJ_HHMM.dump.gpg | pg_restore --dbname="<chaîne de l
 
 ---
 
+## 🧱 Isolation entre écoles
+
+Deux protections indépendantes empêchent une école d'accéder aux données d'une autre :
+
+1. **Dans le code** : chaque route vérifie que l'objet demandé appartient à l'école de l'utilisateur (`backend/deps.py`). `tests/test_tenant_isolation.py` attaque chaque route avec les comptes d'une autre école ; une nouvelle route avec un identifiant fait échouer ce test tant qu'elle n'y est pas ajoutée.
+2. **Dans la base PostgreSQL** (migration `0012`, row-level security) : l'application travaille sous le rôle `educsn_app`, qui ne peut pas contourner les règles, et chaque transaction ne voit que les lignes de l'école de l'utilisateur connecté. Une requête qui oublierait de filtrer par école ne renverrait donc rien d'une autre école. Seuls la connexion, les tâches planifiées et la console EducSN travaillent sur toutes les écoles (`platform_scope`). `tests/test_row_level_security.py` le vérifie sur PostgreSQL.
+
+**Après chaque déploiement**, `GET /api/health` doit répondre `"isolation": "active"`. `"inactive"` signifie que l'utilisateur de la base n'a pas pu créer le rôle `educsn_app` : le site fonctionne avec la seule protection du code, et il faut corriger les droits sans attendre. Toute nouvelle table qui porte un `school_id` doit recevoir sa règle dans une migration (le test échoue sinon).
+
+---
+
 ## 🔏 Données personnelles
 
 * **Politique de confidentialité** : page publique `#/confidentialite` (`frontend/components/privacy_portal.js`). **C'est un projet** : avant la première école réelle, faites-la relire par un juriste, complétez les mentions [À COMPLÉTER], puis passez `IS_DRAFT` à `false` et changez `PRIVACY_VERSION`. La version acceptée à l'inscription d'une école est gardée dans le journal d'audit.

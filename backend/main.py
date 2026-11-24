@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import IntegrityError
 
 from config import settings
-from database import SessionLocal
+from database import SessionLocal, enable_row_level_security
 import models_educsn as models
 import security
 import seed_educsn
@@ -68,6 +68,7 @@ def startup():
     if _started:
         return
     seed_educsn.init_db()  # Alembic migrations, never drops data
+    enable_row_level_security()
     bootstrap_superadmin()
     _started = True
 

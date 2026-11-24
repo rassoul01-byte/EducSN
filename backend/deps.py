@@ -16,7 +16,7 @@ from typing import Optional, Callable
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import get_db, set_tenant
 import models_educsn as models
 import security
 from config import settings
@@ -63,6 +63,8 @@ def get_current_user(
         raise _unauthorized("Session révoquée. Veuillez vous reconnecter.")
 
     if user.role != ROLE_SUPERADMIN:
+        # Every query of this request now only reaches this school's rows, in the database itself
+        set_tenant(db, str(user.school_id))
         school = user.school
         if not school or not school.is_active or school.subscription_status == "Suspended":
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Établissement suspendu ou inexistant.")

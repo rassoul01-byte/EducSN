@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     notification_retention_days: int = Field(365, validation_alias=AliasChoices("NOTIFICATION_RETENTION_DAYS"))
     audit_retention_days: int = Field(1095, validation_alias=AliasChoices("AUDIT_RETENTION_DAYS"))
 
+    # Isolation between schools in the database (PostgreSQL row-level security, migration 0012).
+    # Only for an emergency: turning it off leaves the application's own checks alone.
+    row_level_security: bool = Field(True, validation_alias=AliasChoices("EDUCSN_ROW_LEVEL_SECURITY"))
+
     # Error tracking (see services/observability.py): nothing is sent without a DSN
     sentry_dsn: Optional[str] = Field(None, validation_alias=AliasChoices("SENTRY_DSN"))
     vercel_git_commit_sha: Optional[str] = Field(None, validation_alias=AliasChoices("VERCEL_GIT_COMMIT_SHA"))
