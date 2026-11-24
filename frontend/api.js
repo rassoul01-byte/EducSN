@@ -187,6 +187,8 @@ export async function fetchStudentsPage({ query, classId, limit, offset }) {
     return { students: await res.json(), total: parseInt(res.headers.get('X-Total-Count'), 10) || 0 };
 }
 
+export const saveSchoolLogo = (logo) => postJson('/school/logo', { logo }, "Le logo n'a pas pu être enregistré.");
+export const createDirectorCode = (schoolId) => postJson(`/saas/schools/${encodeURIComponent(schoolId)}/director-code`, undefined, 'Code impossible à générer.');
 export const fetchStudentDetail = (id) => getJson(`/students/${encodeURIComponent(id)}`, 'Failed to fetch student details');
 export const fetchMyStudents = () => getJson('/me/students', 'Failed to fetch linked students');
 export const addGrade = (gradeData) => postJson('/grades', gradeData, "Échec de l'enregistrement de la note");

@@ -137,10 +137,6 @@ def login(payload: schemas.LoginRequest, request: Request, response: Response, d
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Ce compte utilisateur est désactivé.")
     school = _ensure_school_open(user)
 
-    # Transparent migration of hashes produced by the old SHA-256 fallback.
-    if security.is_legacy_hash(user.password_hash) and len(payload.password.encode("utf-8")) <= security.MAX_PASSWORD_BYTES:
-        user.password_hash = security.hash_password(payload.password)
-
     ratelimit.clear(db, id_key)
     audit.log(db, "auth.login", user, request=request)
     db.commit()

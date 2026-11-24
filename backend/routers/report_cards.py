@@ -14,6 +14,7 @@ from deps import (
     ROLE_DIRECTOR, STAFF_ROLES, ALL_SCHOOL_ROLES,
 )
 from services import audit
+from services.logos import MAX_LOGO_LENGTH, validate_logo
 from services.grading import TERMS, class_ranking, current_term
 from services.notifications import add_notification, send_after_action
 from services.report_cards import (
@@ -59,6 +60,25 @@ def _school_class(db: Session, class_id: int, user: models.User) -> models.Class
 # --------------------------------------------------------------------------- #
 # School information printed on the bulletin
 # --------------------------------------------------------------------------- #
+class LogoRequest(BaseModel):
+    logo: Optional[str] = Field(default=None, max_length=MAX_LOGO_LENGTH)  # None removes the logo
+
+
+@router.post("/api/school/logo")
+def update_school_logo(payload: LogoRequest, db: Session = Depends(get_db),
+                       user: models.User = Depends(require_roles(ROLE_DIRECTOR))):
+    """The school's logo, as an image file stored with the school (never an outside address)."""
+    try:
+        logo = validate_logo(payload.logo)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    user.school.logo_url = logo
+    audit.log(db, "school.logo", user, target_type="school", target_id=user.school_id,
+              details={"logo": "removed" if logo is None else f"{len(logo)} characters"})
+    db.commit()
+    return {"logo_url": logo}
+
+
 @router.get("/api/school/settings")
 def get_school_settings(db: Session = Depends(get_db), user: models.User = Depends(require_roles(*STAFF_ROLES))):
     s = user.school

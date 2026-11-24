@@ -5,15 +5,12 @@ Run from the backend folder:
     pip install -r requirements.txt -r requirements-dev.txt
     python -m pytest
 """
-import hashlib
 
 import pytest
 from fastapi.testclient import TestClient
 
 from conftest import auth, register_school, PASSWORD
 from main import app
-from database import SessionLocal
-import models_educsn as models
 
 
 # --------------------------------------------------------------------------- #
@@ -197,26 +194,6 @@ def test_suspended_school_is_locked_out(client):
 # --------------------------------------------------------------------------- #
 # Password hashing & persistence
 # --------------------------------------------------------------------------- #
-def test_legacy_sha256_hash_is_migrated_to_bcrypt(client):
-    register_school(client, "Ecole Delta", "dir.d@test.sn", "freemium", "770000004")
-    db = SessionLocal()
-    try:
-        user = db.query(models.User).filter(models.User.email == "dir.d@test.sn").first()
-        user.password_hash = hashlib.sha256(("educsn_salt_2026_" + "AncienMdp1").encode()).hexdigest()
-        db.commit()
-    finally:
-        db.close()
-
-    assert client.post("/api/v1/auth/login", json={"email": "dir.d@test.sn", "password": "AncienMdp1"}).status_code == 200
-
-    db = SessionLocal()
-    try:
-        user = db.query(models.User).filter(models.User.email == "dir.d@test.sn").first()
-        assert user.password_hash.startswith("$2")
-    finally:
-        db.close()
-
-
 def test_data_survives_application_restart(client, world):
     # Starting the app again must never drop existing data.
     with TestClient(app) as restarted:

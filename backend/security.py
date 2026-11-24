@@ -1,5 +1,3 @@
-import hmac
-import hashlib
 import secrets
 import datetime
 import logging
@@ -34,7 +32,6 @@ MIN_PASSWORD_LENGTH = 8
 
 # Legacy hashes created by the old SHA-256 fallback (static salt). They are still
 # accepted at login so existing accounts keep working, then re-hashed with bcrypt.
-_LEGACY_SALT = "educsn_salt_2026_"
 
 
 def hash_password(password: str) -> str:
@@ -59,15 +56,14 @@ def verify_password(plain_password: str, hashed_password: Optional[str]) -> bool
         bcrypt.checkpw(b"educsn-timing-equaliser", _DUMMY_HASH)
         return False
     raw = plain_password.encode("utf-8")
-    if not is_legacy_hash(hashed_password):
-        if len(raw) > MAX_PASSWORD_BYTES:
-            return False
-        try:
-            return bcrypt.checkpw(raw, hashed_password.encode("utf-8"))
-        except ValueError:
-            return False
-    legacy = hashlib.sha256((_LEGACY_SALT + plain_password).encode("utf-8")).hexdigest()
-    return hmac.compare_digest(legacy, hashed_password)
+    if is_legacy_hash(hashed_password) or len(raw) > MAX_PASSWORD_BYTES:
+        # The old SHA-256 scheme is no longer accepted (migration 0013 removed such hashes)
+        bcrypt.checkpw(b"educsn-timing-equaliser", _DUMMY_HASH)
+        return False
+    try:
+        return bcrypt.checkpw(raw, hashed_password.encode("utf-8"))
+    except ValueError:
+        return False
 
 
 def _encode(user_id: str, token_version: int, token_type: str, lifetime: datetime.timedelta,

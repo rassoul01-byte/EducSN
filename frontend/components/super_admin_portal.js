@@ -1,6 +1,6 @@
 // SaaS super-admin console: schools, subscriptions, payments to verify, alerts.
 
-import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr } from '../api.js';
+import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr, createDirectorCode } from '../api.js';
 import { notifyError, refreshView, confirmDialog, loadingHtml, errorHtml } from '../ui_states.js';
 import { money } from './subscription_portal.js';
 
@@ -84,6 +84,7 @@ export async function renderSuperAdminPortal(container) {
                                         <td class="u-nowrap">${s.expires_at ? formatDateFr(s.expires_at) : '—'}</td>
                                         <td><strong>${s.student_count}</strong> / ${s.student_limit}</td>
                                         <td class="u-text-right u-nowrap">
+                                            <button class="table-action-btn director-code" data-id="${s.id}">Code directeur</button>
                                             ${s.status === 'Suspended'
                                                 ? `<button class="table-action-btn school-status" data-id="${s.id}" data-status="Active">Réactiver</button>`
                                                 : `<button class="u-danger table-action-btn school-status" data-id="${s.id}" data-status="Suspended">Suspendre</button>`}
@@ -121,6 +122,23 @@ export async function renderSuperAdminPortal(container) {
                 window.showToast?.(approved ? 'Paiement confirmé, abonnement prolongé.' : 'Paiement rejeté.');
                 refresh();
             } catch (err) { notifyError(err); btn.disabled = false; }
+        }));
+
+        // A director who lost their password: a one-time code, read out to them (never sent by the page)
+        container.querySelectorAll('.director-code').forEach(btn => btn.addEventListener('click', async () => {
+            if (!await confirmDialog({ title: 'Nouveau code pour le directeur ?',
+                message: "Son code précédent ne fonctionnera plus. Vérifiez son identité avant de lui transmettre le nouveau.",
+                confirmLabel: 'Générer le code' })) return;
+            btn.disabled = true;
+            try {
+                const r = await createDirectorCode(btn.dataset.id);
+                await confirmDialog({
+                    title: `Code d'activation : ${r.activation_code}`,
+                    message: `Identifiant : ${r.identifier}. Valable ${r.expires_in_days} jours, une seule fois. `
+                        + "Le directeur l'utilise dans « Activer mon compte » pour choisir un nouveau mot de passe.",
+                    confirmLabel: "J'ai transmis le code", cancelLabel: 'Fermer',
+                });
+            } catch (err) { notifyError(err); } finally { btn.disabled = false; }
         }));
 
         container.querySelectorAll('.school-status').forEach(btn => btn.addEventListener('click', async () => {

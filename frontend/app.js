@@ -2,6 +2,7 @@ import { renderDirectorDashboard, renderStudentsList, renderRiskAlerts, renderSt
 import { renderSubscriptionPortal, subscriptionBannerHtml } from './components/subscription_portal.js';
 import { renderTeacherClasses, renderTeacherAttendance, renderTeacherGrades, syncAttendanceQueue } from './components/teacher_portal.js';
 import { attendanceStore } from './attendance_queue.js';
+import { isStoredLogo } from './logo.js';
 import { renderParentDashboard, renderParentPayment, renderParentNotifications, updateParentSmsBadge } from './components/parent_portal.js';
 import { renderComptablePortal } from './components/comptable_portal.js';
 import { renderStudentPortal } from './components/student_portal.js';
@@ -647,7 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (schoolLogoImg) {
             const logo = state.school?.logo_url;
-            if (logo && logo.startsWith('https://')) {
+            if (isStoredLogo(logo)) {
                 schoolLogoImg.src = logo;
                 schoolLogoImg.style.display = 'inline-block';
             } else {
@@ -698,6 +699,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     window.navigateToLogin = () => setView('login');
+    /** Called by the settings screen after the director changed the logo. */
+    window.setSchoolLogo = (logo) => {
+        if (!state.school) return;
+        state.school = { ...state.school, logo_url: logo };
+        try { localStorage.setItem('educsn_school', JSON.stringify(state.school)); } catch (_) { /* full storage */ }
+        updateHeaderSchoolInfo();
+    };
     window.navigateToRegister = () => setView('register');
     window.navigateToActivate = () => setView('activate');
 

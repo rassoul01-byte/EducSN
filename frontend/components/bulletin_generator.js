@@ -1,12 +1,12 @@
 // Director "Bulletins" page: school information printed on the bulletins, class
+import { readLogo } from '../logo.js';
 import { notifyError, confirmDialog, loadingHtml } from '../ui_states.js';
 // overview for a period (averages, ranks, decisions), preview PDF and publication.
 // Every figure comes from the API (services/grading.py, services/report_cards.py).
 
 import {
     fetchClasses, fetchSchoolSettings, saveSchoolSettings, fetchClassReportCards,
-    publishReportCards, openPdf, TERMS
-} from '../api.js';
+    publishReportCards, openPdf, TERMS, saveSchoolLogo } from '../api.js';
 
 const pageState = { classId: null, term: TERMS[0] };
 
@@ -44,6 +44,11 @@ export async function renderBulletinGenerator(container) {
                 ${field('set-motto', 'DEVISE', school.motto, 'Ex : Travail - Discipline - Réussite')}
                 <button type="submit" class="save-section-btn" style="height:44px;">Enregistrer</button>
             </form>
+            <div class="u-flex u-wrap u-gap-10 u-items-center u-mt-16">
+                <label class="phone-input-lbl" for="set-logo">LOGO (PNG, JPEG OU WEBP, 100 KO MAX)</label>
+                <input type="file" id="set-logo" accept="image/png,image/jpeg,image/webp" class="phone-text-field">
+                <button type="button" id="remove-logo" class="table-action-btn">Retirer le logo</button>
+            </div>
         </div>
 
         <div class="profile-section-card">
@@ -69,6 +74,27 @@ export async function renderBulletinGenerator(container) {
             <div id="bul-table" class="u-scroll-x"></div>`}
         </div>
     `;
+
+    const saveLogo = async (logo) => {
+        try {
+            const res = await saveSchoolLogo(logo);
+            window.setSchoolLogo?.(res.logo_url);
+            window.showToast?.(res.logo_url ? 'Logo enregistré.' : 'Logo retiré.');
+        } catch (err) {
+            notifyError(err);
+        }
+    };
+    container.querySelector('#set-logo')?.addEventListener('change', async (e) => {
+        try {
+            const logo = await readLogo(e.target.files[0]);
+            if (logo) await saveLogo(logo);
+        } catch (err) {
+            notifyError(err.message);
+        } finally {
+            e.target.value = '';
+        }
+    });
+    container.querySelector('#remove-logo')?.addEventListener('click', () => saveLogo(null));
 
     container.querySelector('#school-settings-form').addEventListener('submit', async (e) => {
         e.preventDefault();

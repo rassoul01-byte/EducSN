@@ -183,6 +183,7 @@ def attacks(ids):
         ("POST", "/api/sms/{notification_id}/retry", None, None, {"director"}),  # 404 unless failed: no control
         ("POST", "/api/saas/invoices/{invoice_id}/confirm", {"approved": False}, "superadmin", set()),
         ("POST", "/api/saas/schools/{school_id}/update-status", {"status": "Active"}, "superadmin", set()),
+        ("POST", "/api/saas/schools/{school_id}/director-code", None, "superadmin", set()),
         # Destructive: last
         ("POST", "/api/timetable/slots/{slot_id}/delete", None, "director", {"director"}),
         ("POST", "/api/homework/{homework_id}/delete", None, "director", {"director", "teacher"}),

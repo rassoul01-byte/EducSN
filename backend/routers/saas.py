@@ -6,7 +6,7 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, ROLE_SUPERADMIN, ROLE_DIRECTOR
 from schemas.school import SchoolStatusUpdateRequest
-from services import audit, subscriptions as subs
+from services import audit, subscriptions as subs, accounts
 from services.notifications import add_notification
 from services.plans import PLANS, PLAN_LIMITS, plan_name
 
@@ -45,6 +45,22 @@ def get_saas_schools(db: Session = Depends(get_db), user: models.User = Depends(
     if changed:
         db.commit()
     return results
+
+
+@router.post("/api/saas/schools/{school_id}/director-code")
+def director_activation_code(school_id: str, db: Session = Depends(get_db),
+                             user: models.User = Depends(require_roles(ROLE_SUPERADMIN))):
+    """A director who lost their password (or whose old password was retired) gets a one-time code
+    from the EducSN console, as staff and families get theirs from the director."""
+    director = db.query(models.User).filter(models.User.school_id == school_id, models.User.role == "director") \
+        .order_by(models.User.created_at.asc()).first()
+    if not director:
+        raise HTTPException(status_code=404, detail="Directeur introuvable pour cet établissement.")
+    code = accounts.issue_activation_code(director)
+    audit.log(db, "saas.director_code", user, school_id=school_id, target_type="user", target_id=director.id)
+    db.commit()
+    return {"identifier": director.email or director.phone, "activation_code": code,
+            "expires_in_days": accounts.CODE_VALIDITY_DAYS}
 
 
 @router.post("/api/saas/schools/{school_id}/update-status")

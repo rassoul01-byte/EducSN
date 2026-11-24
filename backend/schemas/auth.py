@@ -2,6 +2,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, ConfigDict
 from typing import Optional
 
 import security
+from services.logos import MAX_LOGO_LENGTH, validate_logo
 
 from services.plans import PLANS, PLAN_LIMITS  # noqa: F401  (single source of truth for plans)
 
@@ -23,7 +24,7 @@ class RegisterSchoolRequest(BaseModel):
     slug: Optional[str] = Field(default=None, max_length=80)
     phone: Optional[str] = Field(default=None, max_length=30)
     address: Optional[str] = Field(default=None, max_length=255)
-    logo_url: Optional[str] = Field(default=None, max_length=500)
+    logo_url: Optional[str] = Field(default=None, max_length=MAX_LOGO_LENGTH)  # image data URL (services/logos.py)
     director_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str
@@ -51,10 +52,8 @@ class RegisterSchoolRequest(BaseModel):
 
     @field_validator("logo_url")
     @classmethod
-    def https_logo(cls, v: Optional[str]) -> Optional[str]:
-        if v and not v.startswith("https://"):
-            raise ValueError("L'URL du logo doit commencer par https://")
-        return v
+    def stored_logo(cls, v: Optional[str]) -> Optional[str]:
+        return validate_logo(v)
 
 
 class LoginRequest(BaseModel):

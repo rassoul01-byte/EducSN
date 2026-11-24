@@ -1,5 +1,6 @@
 import { API_BASE_URL, apiFetch, saveTokens, fetchPlans } from '../api.js';
 import { PRIVACY_VERSION } from './privacy_portal.js';
+import { readLogo } from '../logo.js';
 import { notifyError } from '../ui_states.js';
 
 export function renderOnboardingPortal(container, onComplete, initialPlan = null) {
@@ -100,8 +101,9 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                             </div>
 
                             <div>
-                                <label class="form-label u-mb-6">URL LOGO ÉCOLE (OPTIONNEL)</label>
-                                <input type="url" id="reg-school-logo" class="u-w-full phone-text-field" value="${formData.logo_url}" placeholder="https://...">
+                                <label class="form-label u-mb-6" for="reg-school-logo">LOGO DE L'ÉCOLE (OPTIONNEL, PNG, JPEG OU WEBP, 100 KO MAX)</label>
+                                <input type="file" id="reg-school-logo" accept="image/png,image/jpeg,image/webp" class="u-w-full phone-text-field">
+                                ${formData.logo_url ? '<p class="u-fs-sm u-muted u-mt-6">Logo choisi.</p>' : ''}
                             </div>
                         </div>
                     ` : ''}
@@ -219,7 +221,6 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                     formData.phone = phoneInput ? phoneInput.value.trim() : '';
                     formData.slug = document.getElementById('reg-school-slug') ? document.getElementById('reg-school-slug').value.trim() : '';
                     formData.address = addressInput ? addressInput.value.trim() : '';
-                    formData.logo_url = document.getElementById('reg-school-logo') ? document.getElementById('reg-school-logo').value.trim() : '';
 
                     let valid = true;
                     [schoolNameInput, phoneInput, addressInput].forEach(inp => {
@@ -275,6 +276,15 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
                 renderStep();
             });
         }
+
+        document.getElementById('reg-school-logo')?.addEventListener('change', async (e) => {
+            try {
+                formData.logo_url = await readLogo(e.target.files[0]);
+            } catch (err) {
+                e.target.value = '';
+                notifyError(err.message);
+            }
+        });
 
         // Form submit
         const form = document.getElementById('onboarding-form');

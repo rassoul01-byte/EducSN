@@ -20,6 +20,7 @@ const SHELL_FILES = [
     '/api.js',
     '/attendance_queue.js',
     '/theme_init.js',
+    '/logo.js',
     '/a11y.js',
     '/ui_states.js',
     '/manifest.webmanifest',

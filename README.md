@@ -38,9 +38,9 @@ Elle offre une solution globale allant de l'inscription d'un établissement jusq
 ## 🛠️ Architecture & Technologies
 
 * **Frontend** : HTML5 Semantic, CSS3 Vanilla (Glassmorphism & animations fluides), JavaScript ES Modules.
-* **Backend** : Python 3.10+, FastAPI (Asynchronous REST API), SQLAlchemy ORM, Pydantic, Security (Passlib / JWT).
-* **Base de Données** : SQLite (Multi-tenant schema via SQLAlchemy).
-* **Serveur Web** : Uvicorn (ASGI) & Python HTTP Server.
+* **Backend** : Python 3.12, FastAPI, SQLAlchemy, Pydantic, Alembic ; mots de passe bcrypt, sessions JWT révocables.
+* **Base de données** : PostgreSQL (Supabase) en production, avec isolation par école dans la base ; SQLite possible en développement.
+* **Hébergement** : Vercel (API en fonction serverless et site statique).
 
 ---
 
@@ -56,15 +56,19 @@ Copiez `backend/.env.example` vers `backend/.env` et renseignez au minimum `EDUC
 `backend/.env` ne doit jamais être commité. En production, définissez `EDUCSN_ENV=production` : l'API refuse alors de démarrer sans clé secrète.
 
 ### 1. Démarrage de l'application
-Exécutez le script d'initialisation et de démarrage :
+Installez les dépendances une fois, puis lancez l'API et le site dans deux terminaux :
 ```bash
-./start.sh
+python -m venv venv
+venv/bin/pip install -r backend/requirements.txt
+```
+```bash
+cd backend && ../venv/bin/python -m uvicorn main:app --reload --port 8000
+```
+```bash
+python -m http.server 3000 --directory frontend
 ```
 
-Ce script effectue automatiquement :
-1. L'application des migrations de base de données (sans effacer les données existantes).
-2. Le lancement de l'API FastAPI Backend sur `http://localhost:8000`.
-3. Le lancement du serveur Web Frontend sur `http://localhost:3000`.
+Au démarrage, l'API applique les migrations de base de données (sans effacer les données existantes). Sous Windows, remplacez `venv/bin/` par `venv\Scripts\`.
 
 ### 2. Accès à la plateforme
 * 🌐 **Application Web (Frontend)** : [http://localhost:3000](http://localhost:3000)
@@ -72,10 +76,7 @@ Ce script effectue automatiquement :
 * 📖 **Documentation Swagger API** : [http://localhost:8000/docs](http://localhost:8000/docs)
 
 ### 3. Arrêt de l'application
-Pour arrêter proprement l'ensemble des serveurs :
-```bash
-./stop.sh
-```
+Arrêtez chaque serveur avec `Ctrl+C` dans son terminal.
 
 ---
 
@@ -373,7 +374,6 @@ EducSN/
 │   ├── app.js                   # Navigation, rôles, session
 │   ├── api.js                   # Appels à l'API (jeton, échappement HTML)
 │   └── components/              # Écrans par rôle
-├── start.sh / stop.sh           # Lancement / arrêt en local
 └── vercel.json                  # Configuration Vercel
 ```
 
