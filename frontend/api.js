@@ -36,7 +36,8 @@ export function getAuthHeaders() {
 /** Stores the tokens returned by login / activation / refresh / password change. */
 export function saveTokens(data) {
     if (data?.access_token) localStorage.setItem('educsn_token', data.access_token);
-    if (data?.refresh_token) localStorage.setItem('educsn_refresh_token', data.refresh_token);
+    // The refresh token stays in an HttpOnly cookie that scripts cannot read (not kept here)
+    localStorage.removeItem('educsn_refresh_token');
 }
 
 /** Ends the session on the server: its tokens stop working everywhere, even if a copy was taken. */
@@ -93,15 +94,12 @@ let refreshInFlight = null;
 
 /** Exchanges the refresh token for new tokens (one request even if several calls expire at once). */
 async function refreshSession() {
-    const refreshToken = localStorage.getItem('educsn_refresh_token');
-    if (!refreshToken) return false;
     if (!refreshInFlight) {
         refreshInFlight = (async () => {
             try {
                 const res = await fetch(`${API_BASE_URL}/v1/auth/refresh`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ refresh_token: refreshToken })
+                    credentials: 'include', // the HttpOnly refresh cookie
                 });
                 if (!res.ok) return false;
                 saveTokens(await res.json());
@@ -126,7 +124,7 @@ async function refreshSession() {
 export async function apiFetch(url, options = {}) {
     const send = async () => {
         try {
-            return await fetch(url, { ...options, headers: { ...(options.headers || {}), ...getAuthHeaders() } });
+            return await fetch(url, { credentials: 'include', ...options, headers: { ...(options.headers || {}), ...getAuthHeaders() } });
         } catch (_) {
             // Network down, server unreachable, DNS...: fetch itself rejects
             throw new ApiError(0, OFFLINE_MESSAGE);

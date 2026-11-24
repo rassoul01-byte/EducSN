@@ -109,7 +109,7 @@ install_request_logging(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    allow_credentials=False,
+    allow_credentials=True,  # the refresh cookie (explicit origins only, never '*')
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["X-Total-Count"],

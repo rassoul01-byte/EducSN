@@ -2,7 +2,7 @@
 from fastapi.testclient import TestClient
 
 from config import settings
-from conftest import auth, register_school, PASSWORD
+from conftest import auth, register_school, PASSWORD, tokens
 from main import app
 
 
@@ -82,7 +82,7 @@ def test_refresh_flow_and_token_types(client):
 def test_password_change_revokes_other_sessions(client):
     d = register_school(client, "Ecole Revoc", "dir.revoc@test.sn", "freemium", "770000051")
     old_access, old_refresh = d["access_token"], d["refresh_token"]
-    other_device = _login(client, "dir.revoc@test.sn").json()
+    other_device = tokens(_login(client, "dir.revoc@test.sn"))
 
     r = client.post("/api/v1/auth/change-password", headers=auth(old_access),
                     json={"current_password": PASSWORD, "new_password": "Nouveau456"})
@@ -101,8 +101,8 @@ def test_disabled_account_cannot_refresh(client):
     tok = d["access_token"]
     staff = client.post("/api/team/staff", headers=auth(tok),
                         json={"full_name": "Compta", "role": "accountant", "email": "compta.desactiv@test.sn"}).json()
-    session = client.post("/api/v1/auth/activate", json={
-        "identifier": "compta.desactiv@test.sn", "code": staff["activation_code"], "password": "Compta123"}).json()
+    session = tokens(client.post("/api/v1/auth/activate", json={
+        "identifier": "compta.desactiv@test.sn", "code": staff["activation_code"], "password": "Compta123"}))
 
     client.post(f"/api/team/users/{staff['user']['id']}/status", headers=auth(tok), json={"active": False})
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": session["refresh_token"]}).status_code == 401

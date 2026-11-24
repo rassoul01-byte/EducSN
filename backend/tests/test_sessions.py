@@ -4,7 +4,7 @@ import datetime
 import jwt
 import pytest
 
-from conftest import PASSWORD, auth, register_school
+from conftest import PASSWORD, auth, register_school, tokens
 from config import settings
 from database import SessionLocal
 import models_educsn as models
@@ -21,7 +21,7 @@ def director(client):
 def _login(client, email):
     r = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert r.status_code == 200, r.text
-    return r.json()
+    return tokens(r)
 
 
 def _refresh(client, token):
@@ -33,11 +33,11 @@ def test_refresh_rotates_and_a_stolen_token_ends_the_session(client, director, m
     first = _login(client, director)
     second = _refresh(client, first["refresh_token"])
     assert second.status_code == 200
-    assert second.json()["refresh_token"] != first["refresh_token"]
+    assert tokens(second)["refresh_token"] != first["refresh_token"]
 
     # The old refresh token comes back: someone else holds the session, it is ended for both
     assert _refresh(client, first["refresh_token"]).status_code == 401
-    assert _refresh(client, second.json()["refresh_token"]).status_code == 401
+    assert _refresh(client, tokens(second)["refresh_token"]).status_code == 401
     assert client.get("/api/v1/auth/me", headers=auth(second.json()["access_token"])).status_code == 401
     # Another login of the same person is not affected
     assert client.get("/api/v1/auth/me", headers=auth(_login(client, director)["access_token"])).status_code == 200
@@ -49,7 +49,7 @@ def test_two_tabs_refreshing_together_stay_logged_in(client, director):
     b = _refresh(client, first["refresh_token"])  # the other tab, a moment later, with the same token
     assert a.status_code == b.status_code == 200
     assert client.get("/api/v1/auth/me", headers=auth(b.json()["access_token"])).status_code == 200
-    assert _refresh(client, a.json()["refresh_token"]).status_code == 200
+    assert _refresh(client, tokens(a)["refresh_token"]).status_code == 200
 
 
 def test_logout_ends_the_session_on_the_server(client, director):
@@ -155,3 +155,29 @@ def test_old_sessions_are_purged(client, director):
         assert sessions.purge(db) >= 1
         db.commit()
         assert db.get(models.UserSession, "ancienne-session") is None
+
+
+def test_the_refresh_token_never_reaches_the_page(client, director):
+    r = client.post("/api/v1/auth/login", json={"email": director, "password": PASSWORD})
+    assert "refresh_token" not in r.json()
+    cookie = r.headers["set-cookie"].lower()
+    for flag in ("httponly", "samesite=strict", "path=/api/v1/auth"):
+        assert flag in cookie, flag
+
+
+def test_the_cookie_alone_renews_and_logout_removes_it(client, director):
+    from fastapi.testclient import TestClient
+    from main import app
+    with TestClient(app) as browser:  # its own cookie jar, like a browser
+        login = browser.post("/api/v1/auth/login", json={"email": director, "password": PASSWORD})
+        renewed = browser.post("/api/v1/auth/refresh")
+        assert renewed.status_code == 200
+        assert browser.post("/api/v1/auth/logout", headers=auth(renewed.json()["access_token"])).status_code == 200
+        assert browser.post("/api/v1/auth/refresh").status_code == 401
+        assert login.status_code == 200
+
+
+def test_the_cookie_is_secure_in_production(client, director, monkeypatch):
+    monkeypatch.setattr(settings, "env", "production")
+    r = client.post("/api/v1/auth/login", json={"email": director, "password": PASSWORD})
+    assert "secure" in r.headers["set-cookie"].lower()

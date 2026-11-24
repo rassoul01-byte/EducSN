@@ -56,7 +56,7 @@ function accountModal(student, acc) {
     modal.innerHTML = `
         <div style="background:var(--card-bg); color:var(--text-primary); width:100%; max-width:760px; max-height:90vh; overflow-y:auto; border-radius:18px; border:1px solid var(--border-color); padding:24px;">
             <div class="u-flex u-justify-between u-items-center u-mb-12">
-                <h2 style="font-size:19px; font-weight:800; margin:0;">Compte scolarité - ${escapeHtml(student.name)}</h2>
+                <h2 style="font-size:19px; font-weight:800; margin:0;" id="account-title"></h2>
                 <button class="table-action-btn" id="account-close">Fermer</button>
             </div>
             <p style="font-size:13px; color:var(--text-secondary); margin:0 0 12px;">
@@ -78,6 +78,8 @@ function accountModal(student, acc) {
                         <td>${t.receipt_number ? `<button class="table-action-btn receipt-btn" data-id="${t.id}" data-receipt="${t.receipt_number}"><i class="fa-solid fa-file-pdf"></i> ${t.receipt_number}</button>` : '-'}</td></tr>`).join('')}
                 </tbody></table></div>
         </div>`;
+    // The name may come back decoded from a data- attribute: written as text, never as HTML
+    modal.querySelector('#account-title').textContent = `Compte scolarité - ${student.name}`;
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
     document.body.append(modal);
     modal.querySelector('#account-close').addEventListener('click', () => modal.remove());

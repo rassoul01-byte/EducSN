@@ -1,6 +1,7 @@
 import re
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Response
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -35,14 +36,26 @@ def _ensure_school_open(user: models.User) -> models.School:
     return school
 
 
-def _token_response(db: Session, user: models.User, school, session_and_jti=None) -> schemas.TokenResponse:
+REFRESH_COOKIE = "educsn_refresh"
+REFRESH_COOKIE_PATH = "/api/v1/auth"  # sent to the authentication routes only
+
+
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    """The long-lived token lives in a cookie the page's JavaScript cannot read: a script injected
+    into the page cannot carry it away. SameSite=Strict: never sent from another site."""
+    response.set_cookie(REFRESH_COOKIE, token, max_age=settings.refresh_token_days * 86400, path=REFRESH_COOKIE_PATH,
+                        httponly=True, secure=settings.is_production or settings.is_serverless, samesite="strict")
+
+
+def _token_response(db: Session, response: Response, user: models.User, school, session_and_jti=None) -> schemas.TokenResponse:
     """Tokens of a new session (login), or of the given one (refresh). Only identifiers in the tokens:
-    role and tenant are re-read from the database on every request (see deps.get_current_user)."""
+    role and tenant are re-read from the database on every request (see deps.get_current_user).
+    The refresh token goes in the cookie only, never in the response body."""
     session, jti = session_and_jti or sessions.open_session(db, user)
     db.commit()
+    _set_refresh_cookie(response, security.create_refresh_token(user.id, user.token_version, session.id, jti))
     return schemas.TokenResponse(
         access_token=security.create_access_token(user.id, user.token_version, session.id),
-        refresh_token=security.create_refresh_token(user.id, user.token_version, session.id, jti),
         user=schemas.UserOut.model_validate(user),
         school=schemas.SchoolOut.model_validate(school) if school else None,
     )
@@ -55,7 +68,8 @@ def _revoke_sessions(db: Session, user: models.User) -> None:
 
 
 @router.post("/register-school", response_model=schemas.TokenResponse)
-def register_school(payload: schemas.RegisterSchoolRequest, request: Request, db: Session = Depends(get_db)):
+def register_school(payload: schemas.RegisterSchoolRequest, request: Request, response: Response,
+                    db: Session = Depends(get_db)):
     """Creates School + Director account. Paid plans start with a free trial."""
     ip_key = ratelimit.ip_key("register", request)
     ratelimit.check(db, [(ip_key, settings.max_registrations_per_ip_hour)], window_minutes=60)
@@ -103,11 +117,11 @@ def register_school(payload: schemas.RegisterSchoolRequest, request: Request, db
     db.commit()
     db.refresh(user)
     db.refresh(school)
-    return _token_response(db, user, school)
+    return _token_response(db, response, user, school)
 
 
 @router.post("/login", response_model=schemas.TokenResponse)
-def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(payload: schemas.LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     """Unified login for every role, by email or phone number."""
     id_key = ratelimit.identifier_key("login", payload.email)
     ip_key = ratelimit.ip_key("login", request)
@@ -130,11 +144,12 @@ def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends
     ratelimit.clear(db, id_key)
     audit.log(db, "auth.login", user, request=request)
     db.commit()
-    return _token_response(db, user, school)
+    return _token_response(db, response, user, school)
 
 
 @router.post("/activate", response_model=schemas.TokenResponse)
-def activate_account(payload: schemas.ActivateAccountRequest, request: Request, db: Session = Depends(get_db)):
+def activate_account(payload: schemas.ActivateAccountRequest, request: Request, response: Response,
+                     db: Session = Depends(get_db)):
     """First activation or forgotten password: one-time code given by the school + new password."""
     ip_key = ratelimit.ip_key("activate", request)
     attempt = ratelimit.reserve(db, [(ip_key, settings.max_failures_per_ip)])
@@ -151,13 +166,15 @@ def activate_account(payload: schemas.ActivateAccountRequest, request: Request, 
     _revoke_sessions(db, user)  # a password reset logs out every other device
     audit.log(db, "auth.activate", user, request=request)
     db.commit()
-    return _token_response(db, user, school)
+    return _token_response(db, response, user, school)
 
 
 @router.post("/refresh", response_model=schemas.TokenResponse)
-def refresh_session(payload: schemas.RefreshRequest, db: Session = Depends(get_db)):
-    """Exchanges a valid refresh token for a new pair of tokens."""
-    data = security.decode_token(payload.refresh_token, security.REFRESH_TOKEN_TYPE)
+def refresh_session(request: Request, response: Response, payload: Optional[schemas.RefreshRequest] = None,
+                    db: Session = Depends(get_db)):
+    """Exchanges a valid refresh token (the cookie, or one given explicitly by an API client) for new tokens."""
+    token = (payload.refresh_token if payload and payload.refresh_token else None) or request.cookies.get(REFRESH_COOKIE)
+    data = security.decode_token(token, security.REFRESH_TOKEN_TYPE) if token else None
     if not data:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_SESSION)
     user = db.query(models.User).filter(models.User.id == str(data["user_id"])).first()
@@ -168,16 +185,19 @@ def refresh_session(payload: schemas.RefreshRequest, db: Session = Depends(get_d
         db.commit()  # keeps the session ended when a stolen token was detected
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_SESSION)
     school = _ensure_school_open(user)
-    return _token_response(db, user, school, (db.get(models.UserSession, data["sid"]), new_jti))
+    return _token_response(db, response, user, school, (db.get(models.UserSession, data["sid"]), new_jti))
 
 
 @router.post("/logout")
-def logout(request: Request, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+def logout(request: Request, response: Response, db: Session = Depends(get_db),
+           user: models.User = Depends(get_current_user)):
     """Ends this session on the server: its access and refresh tokens stop working at once."""
     token = request.headers.get("authorization", "").split(" ", 1)[-1]
     sessions.revoke(db, (security.decode_token(token, security.ACCESS_TOKEN_TYPE) or {}).get("sid"))
     audit.log(db, "auth.logout", user, request=request)
     db.commit()
+    response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH, httponly=True,
+                           secure=settings.is_production or settings.is_serverless, samesite="strict")
     return {"status": "success"}
 
 
@@ -185,6 +205,7 @@ def logout(request: Request, db: Session = Depends(get_db), user: models.User = 
 def change_password(
     payload: schemas.ChangePasswordRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
@@ -196,7 +217,7 @@ def change_password(
     _revoke_sessions(db, user)
     audit.log(db, "auth.change_password", user, request=request)
     db.commit()
-    return _token_response(db, user, user.school if user.school_id else None)
+    return _token_response(db, response, user, user.school if user.school_id else None)
 
 
 @router.get("/me", response_model=schemas.MeResponse)

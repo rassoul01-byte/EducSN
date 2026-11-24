@@ -47,13 +47,21 @@ def auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
+REFRESH_COOKIE = "educsn_refresh"
+
+
+def tokens(response) -> dict:
+    """The JSON of a login-like answer, with the refresh token taken from its HttpOnly cookie."""
+    return {**response.json(), "refresh_token": response.cookies.get(REFRESH_COOKIE)}
+
+
 def register_school(client, name, email, plan="freemium", phone="770000001"):
     r = client.post("/api/v1/auth/register-school", json={
         "school_name": name, "director_name": f"Dir {name}", "email": email,
         "password": PASSWORD, "phone_director": phone, "subscription_plan": plan,
     })
     assert r.status_code == 200, r.text
-    return r.json()
+    return tokens(r)
 
 
 @pytest.fixture(scope="session")

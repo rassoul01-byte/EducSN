@@ -382,6 +382,29 @@ test('la suppression d\'un élève exige son matricule, efface son identité et 
     await familyContext.close();
 });
 
+test('la session se renouvelle par un cookie que la page ne peut pas lire, et la déconnexion la coupe', async ({ page, context }) => {
+    await login(page, school.director);
+    // The long-lived token is nowhere the page's scripts can reach
+    expect(await page.evaluate(() => localStorage.getItem('educsn_refresh_token'))).toBeNull();
+    expect(await page.evaluate(() => document.cookie)).not.toContain('educsn_refresh');
+    const cookie = (await context.cookies()).find(c => c.name === 'educsn_refresh');
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.sameSite).toBe('Strict');
+
+    // The access token is no longer valid: the session renews itself through the cookie, silently
+    await page.evaluate(() => localStorage.setItem('educsn_token', 'jeton-perime'));
+    await page.goto('/#/eleves');
+    await expect(page.getByRole('heading', { name: 'Classes & Élèves' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('educsn_token'))).not.toBe('jeton-perime');
+
+    // Logout ends the session on the server: the cookie no longer renews anything
+    await page.locator('#header-logout-btn').click();
+    await expect(page.locator('#login-email')).toBeVisible();
+    const renewed = await page.evaluate(async () => (await fetch('http://localhost:8000/api/v1/auth/refresh',
+        { method: 'POST', credentials: 'include' })).status);
+    expect(renewed).toBe(401);
+});
+
 test('le mode sombre reste choisi et la barre mobile suit le rôle', async ({ page }) => {
     await login(page, school.teacher);
     await page.locator('#theme-toggle-btn').click();

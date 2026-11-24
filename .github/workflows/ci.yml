@@ -124,3 +124,5 @@ jobs:
       - run: npm run check:styles
       - run: npm run test:sw
       - run: npm run test:attendance
+      - run: npm run check:html
+      - run: npm run test:html

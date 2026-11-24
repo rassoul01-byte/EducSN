@@ -80,7 +80,8 @@ class ActivateAccountRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=10, max_length=2000)
+    """Optional body: browsers send the cookie; API clients may give the token explicitly."""
+    refresh_token: Optional[str] = Field(default=None, min_length=10, max_length=2000)
 
 
 class ChangePasswordRequest(BaseModel):
@@ -121,8 +122,7 @@ class SchoolOut(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
+    access_token: str  # the refresh token is in the HttpOnly cookie only (routers/auth.py)
     token_type: str = "bearer"
     user: UserOut
     school: Optional[SchoolOut] = None

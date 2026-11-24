@@ -8,6 +8,8 @@
     "check:styles": "node tools/check-inline-styles.js",
     "test:sw": "node tools/test-service-worker.js",
     "test:attendance": "node tools/test-attendance-queue.js",
+    "check:html": "node tools/check-html-sinks.js",
+    "test:html": "node tools/test-html-sinks.js",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

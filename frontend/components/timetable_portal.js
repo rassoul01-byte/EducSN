@@ -59,11 +59,11 @@ export function homeworkList(items, { showClass = false } = {}) {
         </div>`).join('');
 }
 
-function wireDeletes(container, selector, action, refresh, confirmText) {
+function wireDeletes(container, selector, deleteById, refresh, confirmText) {
     container.querySelectorAll(selector).forEach(btn => btn.addEventListener('click', async () => {
         if (confirmText && !await confirmDialog({ title: confirmText, confirmLabel: 'Supprimer', danger: true })) return;
         btn.disabled = true;
-        try { await action(btn.dataset.id); refresh(); } catch (err) { notifyError(err); btn.disabled = false; }
+        try { await deleteById(btn.dataset.id); refresh(); } catch (err) { notifyError(err); btn.disabled = false; }
     }));
 }
 
