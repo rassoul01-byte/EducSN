@@ -168,6 +168,9 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le directeur indique les numéros Wav
 
 ## 🎨 Design system
 
+* **Identité « école sénégalaise »** : sable et latérite, vert du drapeau (`--accent-color`), jaune soleil (`--sun-color`), bande tricolore (`--flag-band`) ; titres en *Fraunces*, texte en *Outfit*. Thème sombre « nuit de Dakar ».
+* **Photo de fond** `frontend/assets/illustrations/ecole-senegal.webp` (et `.jpg` pour les anciens navigateurs) : des élèves devant le portail d'une école primaire publique. Elle sert de fond à la page d'accueil et aux pages de connexion, d'activation et d'inscription (à côté du formulaire sur ordinateur, au-dessus sur téléphone). Pour la changer, remplacez les deux fichiers en gardant leurs noms.
+
 * **Jetons** (`:root` de `frontend/style.css`, thème clair et sombre) : couleurs, tailles de texte (`--fs-xs` à `--fs-xl`), rayons, ombres, teintes d'état.
 * **Composants** : `form-label`, `form-row`, `progress-track`, `empty-cell`, `meta-row`, en plus des cartes, tableaux et boutons existants.
 * **Utilitaires** (`u-*`) : alignement, couleurs de texte, tailles, graisses, marges, espacements, flex. Ils remplacent les styles inline à l'identique.
@@ -209,8 +212,12 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le directeur indique les numéros Wav
 ## 🔐 Sécurité
 
 * **Authentification** sur toutes les routes, rôles vérifiés côté serveur, données isolées par établissement.
-* **Sessions** : jeton d'accès d'1 h renouvelé automatiquement (jeton de renouvellement de 14 jours). Changer son mot de passe, réactiver son compte par code ou être désactivé **révoque toutes les sessions** ouvertes.
-* **Anti force brute** (stocké en base, compatible Vercel) : 5 échecs de connexion par identifiant ou 30 par adresse IP en 15 min → blocage temporaire (HTTP 429) ; inscriptions d'écoles limitées par IP.
+* **Sessions** : jeton d'accès d'1 h renouvelé automatiquement (jeton de renouvellement de 14 jours). Changer son mot de passe, réactiver son compte par code ou être désactivé **révoque toutes les sessions** ouvertes. Le jeton d'accès reste **en mémoire** (jamais écrit sur l'appareil) ; le jeton de renouvellement est dans un cookie `HttpOnly` illisible par les scripts.
+* **Console EducSN (super-admin) en double authentification** : mot de passe **et** code à 6 chiffres d'une application d'authentification (TOTP, chaque code ne sert qu'une fois). En production, la console reste fermée tant que `SUPERADMIN_TOTP_SECRET` n'est pas défini : générez-le avec `python tools/new_totp_secret.py votre@email`, ajoutez-le dans Vercel et dans votre application d'authentification. Le directeur est prévenu par message chaque fois que la console lui émet un code d'activation.
+* **Anti force brute** (stocké en base, compatible Vercel) : 5 échecs pour un même compte depuis une même adresse, 20 pour un même compte toutes adresses confondues, 30 par adresse IP, en 15 min → blocage temporaire (HTTP 429). Un inconnu qui se trompe exprès sur le compte d'un directeur ne bloque que lui-même. Inscriptions d'écoles limitées par IP.
+* **Isolation fermée par défaut** : une requête ne voit aucune école tant qu'elle n'est pas authentifiée ; seules la connexion, les notifications de paiement, les tâches planifiées et la santé travaillent explicitement sur toutes les écoles (`get_platform_db`).
+* **Aucun service tiers dans le navigateur** : polices, icônes et Chart.js sont servis par EducSN (`frontend/vendor`), la CSP n'autorise que le site lui-même ; l'adresse IP des visiteurs n'est transmise ni à Google ni à un CDN.
+* **Paiements** : la ligne de paiement est verrouillée pendant sa confirmation (notification et retour du parent simultanés : un seul reçu, un seul message) ; les messages d'erreur de l'opérateur restent dans les journaux, le parent voit un message clair.
 * **Journal d'audit** des actions sensibles (paiements, comptes, notes, justificatifs, abonnements, imports) : `GET /api/audit` (directeur : son école ; super-admin : tout).
 * **En-têtes de sécurité** sur l'API et le site (CSP, X-Frame-Options, nosniff, HSTS en production), **SRI** sur les fichiers chargés depuis les CDN. La documentation `/docs` est désactivée en production.
 
@@ -272,7 +279,7 @@ La couverture du backend se mesure avec `cd backend && python -m pytest --cov`.
    * `DATABASE_URL` : la chaîne Supabase (ajoutez `?sslmode=require`)
    * `EDUCSN_ENV=production`, `EDUCSN_SECRET_KEY` (longue chaîne aléatoire, différente du développement)
    * `ALLOWED_ORIGINS` : l'URL publique (ex. `https://educsn.vercel.app`)
-   * `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SAAS_ADMIN_PHONE`
+   * `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_TOTP_SECRET` (double authentification, voir Sécurité), `SAAS_ADMIN_PHONE`
 3. **Déployez.** Au premier démarrage, l'API crée les tables via les migrations et le compte super-admin. Les démarrages simultanés sont sérialisés (verrou PostgreSQL).
 
 Sans `DATABASE_URL` PostgreSQL, l'API refuse de démarrer sur Vercel : aucune donnée n'est jamais stockée sur le disque éphémère de la fonction.

@@ -53,9 +53,11 @@ async function activate(page, identifier, code) {
 /** Same request as the page, with its session: for what a screen does not show directly. */
 function callApi(page, path, { method = 'GET', body } = {}) {
     return page.evaluate(async ({ url, method, body }) => {
-        const res = await fetch(url, {
+        // The page's own API client: the access token lives in its memory only
+        const { apiFetch } = await import('/api.js');
+        const res = await apiFetch(url, {
             method,
-            headers: { Authorization: `Bearer ${localStorage.getItem('educsn_token')}`, 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json' },
             body: body ? JSON.stringify(body) : undefined,
         });
         const text = await res.text();
@@ -391,11 +393,12 @@ test('la session se renouvelle par un cookie que la page ne peut pas lire, et la
     expect(cookie?.httpOnly).toBe(true);
     expect(cookie?.sameSite).toBe('Strict');
 
-    // The access token is no longer valid: the session renews itself through the cookie, silently
-    await page.evaluate(() => localStorage.setItem('educsn_token', 'jeton-perime'));
+    // Neither token is written on the device: a reload loses the access token (kept in memory
+    // only) and the session renews itself through the cookie, silently
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => /token/i.test(k)))).toEqual([]);
+    await page.reload();
     await page.goto('/#/eleves');
     await expect(page.getByRole('heading', { name: 'Classes & Élèves' })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem('educsn_token'))).not.toBe('jeton-perime');
 
     // Logout ends the session on the server: the cookie no longer renews anything
     await page.locator('#header-logout-btn').click();

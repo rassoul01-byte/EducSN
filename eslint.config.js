@@ -4,6 +4,8 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
+  // Third-party files copied as published (frontend/vendor/README.md): not ours to lint
+  { ignores: ["frontend/vendor/**"] },
   js.configs.recommended,
   {
     files: ["frontend/**/*.js"],
@@ -12,7 +14,7 @@ export default [
       sourceType: "module",
       globals: {
         ...globals.browser,
-        Chart: "readonly", // loaded from the CDN in index.html
+        Chart: "readonly", // frontend/vendor/chartjs, loaded by index.html
       },
     },
     rules: {

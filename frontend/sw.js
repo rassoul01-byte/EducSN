@@ -8,10 +8,10 @@
 //     (frontend/attendance_queue.js), removed at logout.
 //   * Application files (HTML, JS, CSS, icons): network first, so a new version is used as
 //     soon as it is online; the cached copy is only used when the network fails.
-//   * Pinned CDN files (fonts, icons, Chart.js — fixed versions): cache first.
+//   * Fonts, icons and Chart.js are served by the site itself (frontend/vendor): same rule as the
+//     application files. No third-party host is ever contacted.
 
-const SHELL = 'educsn-shell-v1';
-const CDN = 'educsn-cdn-v1';
+const SHELL = 'educsn-shell-v2';
 const SHELL_FILES = [
     '/',
     '/index.html',
@@ -28,6 +28,17 @@ const SHELL_FILES = [
     '/assets/icons/icon-192.png',
     '/assets/wave_logo.png',
     '/assets/orange_money.png',
+    '/assets/illustrations/ecole-senegal.webp',
+    '/assets/illustrations/ecole-senegal.jpg',
+    '/vendor/fonts/fonts.css',
+    '/vendor/fonts/outfit-latin-400-normal.woff2',
+    '/vendor/fonts/outfit-latin-600-normal.woff2',
+    '/vendor/fonts/outfit-latin-700-normal.woff2',
+    '/vendor/fonts/fraunces-latin-700-normal.woff2',
+    '/vendor/fontawesome/css/all.min.css',
+    '/vendor/fontawesome/webfonts/fa-solid-900.woff2',
+    '/vendor/fontawesome/webfonts/fa-brands-400.woff2',
+    '/vendor/chartjs/chart.umd.js',
     '/components/bulletin_generator.js',
     '/components/comptable_portal.js',
     '/components/director_dashboard.js',
@@ -45,7 +56,6 @@ const SHELL_FILES = [
     '/components/team_portal.js',
     '/components/timetable_portal.js',
 ];
-const CDN_HOSTS = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (event) => {
     // allSettled: one missing file must not prevent the installation
@@ -56,7 +66,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(caches.keys()
-        .then(keys => Promise.all(keys.filter(k => ![SHELL, CDN].includes(k)).map(k => caches.delete(k))))
+        .then(keys => Promise.all(keys.filter(k => k !== SHELL).map(k => caches.delete(k))))
         .then(() => self.clients.claim()));
 });
 
@@ -78,15 +88,6 @@ async function networkFirst(request) {
     }
 }
 
-async function cacheFirst(request) {
-    const cache = await caches.open(CDN);
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    const response = await fetch(request);
-    if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
-    return response;
-}
-
 self.addEventListener('fetch', (event) => {
     const { request } = event;
     if (request.method !== 'GET') return;
@@ -94,7 +95,5 @@ self.addEventListener('fetch', (event) => {
     if (isApi(url)) return; // personal data: straight to the network, never stored
     if (url.origin === self.location.origin) {
         event.respondWith(networkFirst(request));
-    } else if (CDN_HOSTS.includes(url.hostname)) {
-        event.respondWith(cacheFirst(request));
     }
 });

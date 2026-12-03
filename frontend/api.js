@@ -28,16 +28,33 @@ function sanitizeDeep(data) {
     return data;
 }
 
+// The access token (1 hour) lives in memory only: never written to the device, so it cannot be
+// read back from storage. After a reload the first API call gets a 401 and the session is renewed
+// silently through the HttpOnly refresh cookie (see apiFetch). localStorage only keeps a marker
+// saying that a session may exist, which grants nothing on its own.
+let accessToken = null;
+const SESSION_MARKER = 'educsn_session';
+
+/** True when this device may hold a session (marker set at login, removed at logout). */
+export function hasSession() {
+    try { return !!accessToken || localStorage.getItem(SESSION_MARKER) === '1'; } catch (_) { return !!accessToken; }
+}
+
 export function getAuthHeaders() {
-    const token = localStorage.getItem('educsn_token');
-    return token ? { 'Authorization': `Bearer ${token}` } : {};
+    return accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
 }
 
 /** Stores the tokens returned by login / activation / refresh / password change. */
 export function saveTokens(data) {
-    if (data?.access_token) localStorage.setItem('educsn_token', data.access_token);
-    // The refresh token stays in an HttpOnly cookie that scripts cannot read (not kept here)
-    localStorage.removeItem('educsn_refresh_token');
+    if (data?.access_token) {
+        accessToken = data.access_token;
+        try { localStorage.setItem(SESSION_MARKER, '1'); } catch (_) { /* private mode: this tab only */ }
+    }
+    // Neither token is kept on the device: the refresh token stays in an HttpOnly cookie
+    try {
+        localStorage.removeItem('educsn_token');          // left by earlier versions
+        localStorage.removeItem('educsn_refresh_token');
+    } catch (_) { /* storage unavailable */ }
 }
 
 /** Ends the session on the server: its tokens stop working everywhere, even if a copy was taken. */
@@ -48,8 +65,12 @@ export async function endSession() {
 }
 
 export function clearTokens() {
-    localStorage.removeItem('educsn_token');
-    localStorage.removeItem('educsn_refresh_token');
+    accessToken = null;
+    try {
+        localStorage.removeItem(SESSION_MARKER);
+        localStorage.removeItem('educsn_token');
+        localStorage.removeItem('educsn_refresh_token');
+    } catch (_) { /* storage unavailable */ }
 }
 
 /**
@@ -92,7 +113,8 @@ export async function errorFromResponse(res, fallback) {
 const NO_REFRESH_PATHS = ['/v1/auth/login', '/v1/auth/activate', '/v1/auth/refresh', '/v1/auth/register-school'];
 let refreshInFlight = null;
 
-/** Exchanges the refresh token for new tokens (one request even if several calls expire at once). */
+/** Exchanges the refresh token for new tokens (one request even if several calls expire at once).
+ *  Resolves to 'ok', 'expired' (sign in again) or 'offline'. */
 async function refreshSession() {
     if (!refreshInFlight) {
         refreshInFlight = (async () => {
@@ -101,17 +123,25 @@ async function refreshSession() {
                     method: 'POST',
                     credentials: 'include', // the HttpOnly refresh cookie
                 });
-                if (!res.ok) return false;
+                if (!res.ok) return res.status === 401 ? 'expired' : 'offline';
                 saveTokens(await res.json());
-                return true;
+                return 'ok';
             } catch (_) {
-                return false;
+                return 'offline';
             } finally {
                 setTimeout(() => { refreshInFlight = null; }, 0);
             }
         })();
     }
     return refreshInFlight;
+}
+
+/**
+ * After a reload the access token is gone (memory only): get a new one through the refresh
+ * cookie before the first screen loads. Returns 'ok', 'expired' (sign in again) or 'offline'.
+ */
+export async function resumeSession() {
+    return accessToken ? 'ok' : refreshSession(); // shared with apiFetch: never two renewals at once
 }
 
 /**
@@ -133,8 +163,8 @@ export async function apiFetch(url, options = {}) {
     let res = await send();
 
     const isAuthCall = NO_REFRESH_PATHS.some(p => url.includes(p));
-    if (res.status === 401 && !isAuthCall && localStorage.getItem('educsn_token')) {
-        if (await refreshSession()) {
+    if (res.status === 401 && !isAuthCall && hasSession()) {
+        if (await refreshSession() === 'ok') {
             res = await send();
         }
         if (res.status === 401) {

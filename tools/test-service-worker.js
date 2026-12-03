@@ -72,7 +72,7 @@ async function dispatchFetch(url, init = {}) {
 let waits = [];
 listeners.install({ waitUntil: (p) => waits.push(p) });
 await Promise.all(waits);
-const shell = stores.get('educsn-shell-v1');
+const shell = stores.get('educsn-shell-v2');
 assert.ok(shell.size >= 20, 'shell precached');
 console.log('install: precached', shell.size, 'files');
 
@@ -99,20 +99,23 @@ assert.match(await nav.text(), /body of https:\/\/educsn\.example\/(index\.html)
 await assert.rejects(dispatchFetch('/not-cached.js'), 'unknown file offline: network error');
 console.log('offline: shell served from cache, navigation -> index.html');
 
-// CDN: cache first
-online = true;
-await dispatchFetch('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
+// Vendored libraries (fonts, icons, Chart.js): served offline like the rest of the application
 online = false;
-networkLog.length = 0;
-await dispatchFetch('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
-assert.equal(networkLog.length, 0, 'CDN served from cache without network');
-console.log('cdn: cache first');
+for (const file of ['/vendor/chartjs/chart.umd.js', '/vendor/fonts/fonts.css', '/vendor/fontawesome/css/all.min.css']) {
+    assert.equal(await (await dispatchFetch(file)).text(), `body of ${ORIGIN}${file}`, 'offline: ' + file);
+}
+// No third-party host is handled (nor cached) any more
+online = true;
+assert.equal(await dispatchFetch('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'), 'passthrough');
+for (const [, m] of stores) for (const u of m.keys()) assert.ok(u.startsWith(ORIGIN), 'only this site is cached: ' + u);
+console.log('vendor: served offline, no CDN');
 
 // activate: old caches removed
-stores.set('educsn-shell-v0', new Map());
+stores.set('educsn-shell-v1', new Map());
+stores.set('educsn-cdn-v1', new Map());
 waits = [];
 listeners.activate({ waitUntil: (p) => waits.push(p) });
 await Promise.all(waits);
-assert.ok(!stores.has('educsn-shell-v0'), 'old cache deleted');
+assert.ok(!stores.has('educsn-shell-v1') && !stores.has('educsn-cdn-v1'), 'old caches deleted');
 console.log('activate: old caches deleted');
 console.log('ALL SERVICE WORKER CHECKS PASSED');

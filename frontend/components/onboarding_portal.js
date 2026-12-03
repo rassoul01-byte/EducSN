@@ -42,13 +42,13 @@ export function renderOnboardingPortal(container, onComplete, initialPlan = null
         const planPrice = getPlanPrice(selectedPlan);
 
         container.innerHTML = `
-            <div style="max-width:840px; margin: 20px auto; background-color: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; padding: 36px; box-shadow: var(--shadow-sm);">
+            <div class="auth-card auth-card--wide">
                 <!-- Wizard Stepper Header -->
                 <div class="u-text-center u-mb-32">
-                    <div style="display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; background-color:rgba(0,180,216,0.1); border-radius:50%; color:var(--accent-color); font-size:28px; margin-bottom:12px;">
+                    <div style="display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; background-color:var(--accent-light); border-radius:50%; color:var(--accent-color); font-size:28px; margin-bottom:12px;">
                         <i class="fa-solid fa-school-flag"></i>
                     </div>
-                    <h1 style="font-size:26px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Inscrire votre Établissement sur EducSN</h1>
+                    <h1 class="auth-card__title">Inscrire votre établissement sur EducSN</h1>
                     <p style="color:var(--text-secondary); font-size:14px; max-width:540px; margin:0 auto;">
                         Créez votre espace en 3 étapes. Les forfaits payants commencent par un essai gratuit.
                     </p>

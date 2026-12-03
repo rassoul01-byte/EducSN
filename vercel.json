@@ -48,7 +48,7 @@
       }
     },
     {
-      "src": "/(assets|components)/(.*)",
+      "src": "/(assets|components|vendor)/(.*)",
       "dest": "frontend/$1/$2",
       "headers": {
         "X-Content-Type-Options": "nosniff",
@@ -80,7 +80,7 @@
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
         "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
-        "Content-Security-Policy": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob:; frame-src 'none'; child-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; frame-src 'none'; child-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; connect-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
       }
     }
   ],

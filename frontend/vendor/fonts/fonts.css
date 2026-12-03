@@ -1,0 +1,12 @@
+/* Outfit (texte) et Fraunces (titres) — SIL Open Font License (voir LICENSE-*.txt), sous-ensemble latin,
+   servies par EducSN lui-même : aucune requête vers Google, l'adresse des visiteurs n'est transmise à personne.
+   Source : @fontsource/outfit@5.3.0 et @fontsource/fraunces@5.3.0. */
+@font-face{font-family:'Outfit';font-style:normal;font-weight:300;font-display:swap;src:url(./outfit-latin-300-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:400;font-display:swap;src:url(./outfit-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:500;font-display:swap;src:url(./outfit-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:600;font-display:swap;src:url(./outfit-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:700;font-display:swap;src:url(./outfit-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:800;font-display:swap;src:url(./outfit-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:600;font-display:swap;src:url(./fraunces-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:700;font-display:swap;src:url(./fraunces-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Fraunces';font-style:italic;font-weight:600;font-display:swap;src:url(./fraunces-latin-600-italic.woff2) format('woff2')}

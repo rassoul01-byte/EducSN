@@ -17,7 +17,7 @@ import { renderLandingPortal } from './components/landing_portal.js';
 import { renderPrivacyPortal } from './components/privacy_portal.js';
 import { initA11y, announce } from './a11y.js';
 import { loadingHtml, errorHtml, notifyError, confirmDialog } from './ui_states.js';
-import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, endSession, syncPayment, fetchSubscription } from './api.js';
+import { fetchDropoutRisk, fetchMyStudents, changePassword, saveTokens, clearTokens, endSession, syncPayment, fetchSubscription, hasSession, resumeSession } from './api.js';
 
 // Backend role -> frontend space
 const ROLE_MAP = {
@@ -102,7 +102,7 @@ function readJson(key) {
 export const state = {
     role: null,
     view: 'landing',
-    token: localStorage.getItem('educsn_token') || null,
+    token: hasSession() ? 'session' : null,  // a flag: the token itself stays inside api.js
     user: readJson('educsn_user'),
     school: readJson('educsn_school'),
     selectedStudentId: null,        // director viewing a student profile
@@ -327,6 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isPublicView) document.getElementById('subscription-banner')?.style.setProperty('display', 'none');
         if (mainLayoutEl) mainLayoutEl.style.marginLeft = isPublicView ? '0' : 'var(--sidebar-width)';
         if (mainContentEl) mainContentEl.style.padding = isPublicView ? '0' : '24px';
+        document.body.classList.toggle('public-view', isPublicView);
 
         // Same loading state on every screen until the component draws its own content;
         // on a slow connection (common on mobile data), say so instead of spinning silently.
@@ -425,13 +426,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     renderPrivacyPortal(viewRoot);
                     break;
                 case 'register':
-                    renderOnboardingPortal(viewRoot, (authData) => handleAuthSuccess(authData), state.registerPlan);
+                    renderOnboardingPortal(authLayout(viewRoot, 'register'), (authData) => handleAuthSuccess(authData), state.registerPlan);
                     break;
                 case 'login':
-                    renderLoginPortal(viewRoot, (authData) => handleAuthSuccess(authData));
+                    renderLoginPortal(authLayout(viewRoot, 'login'), (authData) => handleAuthSuccess(authData));
                     break;
                 case 'activate':
-                    renderActivatePortal(viewRoot, (authData) => handleAuthSuccess(authData));
+                    renderActivatePortal(authLayout(viewRoot, 'activate'), (authData) => handleAuthSuccess(authData));
                     break;
                 default:
                     setView('landing');
@@ -451,7 +452,37 @@ document.addEventListener('DOMContentLoaded', () => {
         state.lastRenderFailed = false;
     }
     let renderCounter = 0;
-    window.renderCurrentView = render; // see refreshView() in ui_states.js
+    window.renderCurrentView = render;
+
+    /** Sign-in pages: the school illustration beside the form (above it on a phone).
+     *  Returns the element the form is drawn in. */
+    function authLayout(viewRoot, kind) {
+        const lines = {
+            login: ['Bon retour à l\'école', 'Notes, appel, bulletins et scolarité de votre établissement, au même endroit.'],
+            activate: ['Bienvenue dans votre école', 'Saisissez le code remis par la direction et choisissez votre mot de passe.'],
+            register: ['Votre école en ligne en 3 étapes', 'Élèves, notes, bulletins, scolarité par Wave et Orange Money, messages aux familles.'],
+        }[kind];
+        viewRoot.classList.add('auth-layout', `auth-layout--${kind}`);
+        viewRoot.innerHTML = `
+            <aside class="auth-visual">
+                <picture>
+                    <source srcset="assets/illustrations/ecole-senegal.webp" type="image/webp">
+                    <img src="assets/illustrations/ecole-senegal.jpg" alt="" class="auth-visual__img" width="1280" height="715">
+                </picture>
+                <div class="auth-visual__veil"></div>
+                <div class="auth-visual__text">
+                    <button type="button" class="auth-brand" id="auth-brand-btn" aria-label="Retour à l'accueil EducSN">
+                        <span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+                        <span class="brand-word">Educ<span>SN</span></span>
+                    </button>
+                    <p class="auth-visual__title">${lines[0]}</p>
+                    <p class="auth-visual__lead">${lines[1]}</p>
+                </div>
+            </aside>
+            <div class="auth-panel"></div>`;
+        viewRoot.querySelector('#auth-brand-btn').addEventListener('click', () => setView('landing'));
+        return viewRoot.querySelector('.auth-panel');
+    } // see refreshView() in ui_states.js
 
     // Connection lost / back: tell the user, and reload the screen that failed meanwhile
     window.addEventListener('offline', () => window.showToast?.('Connexion Internet perdue : les données affichées peuvent ne plus être à jour.', 'warning'));
@@ -607,7 +638,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const dark = state.theme === 'light';
             state.theme = dark ? 'dark' : 'light';
             document.body.classList.toggle('dark-theme', dark);
-            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b0f19' : '#15803d');
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16130f' : '#0b6b43');
             try { localStorage.setItem('educsn_theme', state.theme); } catch (_) { /* not remembered, still applied */ }
             showThemeButton();
             if (state.view === 'director-dashboard') render(); // the charts take their colours when drawn
@@ -661,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleAuthSuccess(authData) {
-        state.token = authData.access_token;
+        state.token = 'session';
         state.user = authData.user;
         state.school = authData.school;
 
@@ -771,7 +802,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Other devices are logged out; this session continues with fresh tokens.
                     const data = await changePassword({ current_password: modal.querySelector('#pwd-current').value, new_password: newPassword });
                     saveTokens(data);
-                    state.token = data.access_token;
+                    state.token = 'session';
                     modal.remove();
                     window.showToast?.('Mot de passe modifié. Vos autres appareils ont été déconnectés.');
                 } catch (err) {
@@ -806,7 +837,14 @@ document.addEventListener('DOMContentLoaded', () => {
     updateHeaderSchoolInfo();
     const startRoute = parseRoute(window.location.hash);
     if (state.token && state.user && ROLE_MAP[state.user.role]) {
-        setRole(ROLE_MAP[state.user.role], startRoute).then(handlePaymentReturn);
+        resumeSession().then((outcome) => {
+            if (outcome === 'expired') {
+                state.pendingRoute = startRoute;
+                logout('Votre session a expiré. Veuillez vous reconnecter.');
+                return;
+            }
+            setRole(ROLE_MAP[state.user.role], startRoute).then(handlePaymentReturn);
+        });
     } else if (startRoute && !PUBLIC_VIEWS.includes(startRoute.view)) {
         state.pendingRoute = startRoute;
         setView('login', null, { replace: true });

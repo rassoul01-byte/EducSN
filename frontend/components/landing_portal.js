@@ -5,224 +5,158 @@ const landingPrice = (n) => `${Number(n).toLocaleString('fr-FR')} FCFA`;
 function landingPlanCard(p) {
     const featured = !!p.recommended;
     return `
-        <div style="background:white; border:${featured ? '2.5px solid #15803d' : '1px solid #e2e8f0'}; border-radius:20px; padding:32px; display:flex; flex-direction:column; justify-content:space-between; position:relative; ${featured ? 'box-shadow:0 10px 30px rgba(21,128,61,0.12);' : ''}">
-            ${featured ? '<span style="position:absolute; top:-12px; right:20px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:4px 12px; border-radius:12px;">RECOMMANDÉ</span>' : ''}
+        <article class="lp-plan${featured ? ' lp-plan--featured' : ''}">
+            ${featured ? '<span class="lp-plan__badge">Recommandé</span>' : ''}
             <div>
-                <div style="font-size:14px; font-weight:800; color:${featured ? '#15803d' : '#64748b'}; text-transform:uppercase;">${p.name}</div>
-                <div style="font-size:32px; font-weight:900; color:#0f172a; margin:12px 0;">${landingPrice(p.monthly_price)} <span style="font-size:13px; font-weight:500; color:#64748b;">/mois</span></div>
-                <ul style="font-size:13px; color:#475569; padding-left:18px; line-height:1.8;">${p.features.map(f => `<li>${f}</li>`).join('')}</ul>
+                <h3 class="lp-plan__name">${p.name}</h3>
+                <p class="lp-plan__price">${landingPrice(p.monthly_price)} <span>/mois</span></p>
+                <ul class="lp-plan__features">${p.features.map(f => `<li>${f}</li>`).join('')}</ul>
             </div>
-            <button class="pricing-plan-btn" data-plan="${p.code}" style="margin-top:24px; width:100%; padding:14px; font-weight:800; border-radius:12px; cursor:pointer; ${featured ? 'background:#15803d; color:white; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.3);' : 'border:1.5px solid #15803d; color:#15803d; background:transparent;'}">
+            <button class="pricing-plan-btn lp-btn ${featured ? 'lp-btn--primary' : 'lp-btn--outline'}" data-plan="${p.code}">
                 ${p.monthly_price ? `Essayer ${p.name} gratuitement` : 'Démarrer gratuitement'}
             </button>
-        </div>`;
+        </article>`;
 }
+
+const FEATURES = [
+    { icon: 'fa-user-graduate', title: 'Élèves & inscriptions', text: 'Dossiers des élèves, import depuis Excel, matricule unique et fiche complète par élève.' },
+    { id: 'senegal-bulletin', tag: 'Modèle sénégalais', icon: 'fa-scroll', title: 'Bulletin scolaire sénégalais', text: 'Bulletins IA/IEF, coefficients, devoirs et compositions, rang et appréciation du conseil, prêts à imprimer en A4.' },
+    { id: 'suivi-decrochage', tag: 'Suivi des élèves', icon: 'fa-chart-line', title: 'Risque de décrochage', text: 'Un score sur 100 (absences, résultats, frais échus, discipline) signale les élèves à suivre ; la direction prévient la famille en un clic.' },
+    { icon: 'fa-whatsapp', brand: true, title: 'Messages aux familles', text: "Absences, paiements et bulletins partent par SMS ; un message WhatsApp pour le parent se prépare en un clic." },
+    { icon: 'fa-mobile-screen-button', title: 'Wave & Orange Money', text: "Les parents règlent la scolarité depuis leur téléphone, et l'école suit chaque paiement et chaque reçu." },
+    { icon: 'fa-wifi', title: "L'appel même sans réseau", text: "L'enseignant fait l'appel hors connexion ; la feuille part toute seule dès que le réseau revient." },
+];
+
+const ROLES = [
+    { icon: 'fa-landmark', title: 'Direction', text: 'Tableaux de bord, finances, suivi du décrochage et publication des bulletins.' },
+    { icon: 'fa-cash-register', title: 'Comptabilité', text: 'Caisse, reçus numérotés en PDF et suivi des impayés.' },
+    { icon: 'fa-chalkboard-user', title: 'Enseignants', text: 'Appel, saisie des devoirs et compositions, cahier de textes.' },
+    { icon: 'fa-people-roof', title: 'Parents', text: 'Notes, absences, bulletins et paiement de la scolarité.' },
+];
+
+const featureCard = (f) => `
+    <article class="lp-feature${f.tag ? ' lp-feature--highlight' : ''}"${f.id ? ` id="${f.id}"` : ''}>
+        ${f.tag ? `<span class="lp-feature__tag">${f.tag}</span>` : ''}
+        <span class="lp-feature__icon" aria-hidden="true"><i class="${f.brand ? 'fa-brands' : 'fa-solid'} ${f.icon}"></i></span>
+        <h3>${f.title}</h3>
+        <p>${f.text}</p>
+    </article>`;
+
+const roleCard = (r) => `
+    <article class="lp-role">
+        <span class="lp-role__icon" aria-hidden="true"><i class="fa-solid ${r.icon}"></i></span>
+        <h3>${r.title}</h3>
+        <p>${r.text}</p>
+    </article>`;
 
 export function renderLandingPortal(container, onNavigateLogin, onNavigateRegister) {
     container.innerHTML = `
-        <div class="landing-page-wrapper" style="background-color:var(--bg-primary); color:var(--text-primary); font-family:'Outfit', sans-serif;">
-            
-            <!-- Sticky Navbar -->
-            <header style="position:sticky; top:0; z-index:1000; background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border-color); padding:14px 24px;">
-                <div style="max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; align-items:center;">
-                    <div class="u-flex u-items-center u-gap-10 u-pointer" id="brand-logo-btn">
-                        <div style="width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg, #15803d, #166534); color:white; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; shadow:0 4px 12px rgba(21,128,61,0.2);">
-                            <i class="fa-solid fa-graduation-cap"></i>
-                        </div>
-                        <div>
-                            <span style="font-size:22px; font-weight:800; color:#15803d; letter-spacing:-0.5px;">EducSN</span>
-                        </div>
-                    </div>
-
-                    <nav style="display:none; align-items:center; gap:24px;" class="desktop-nav-links">
-                        <a href="#fonctionnalites" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;">Fonctionnalités</a>
-                        <a href="#suivi-decrochage" style="font-size:14px; font-weight:600; color:var(--accent-color); text-decoration:none; transition:color 0.2s;"><i class="u-accent fa-solid fa-chart-line"></i> Suivi des élèves</a>
-                        <a href="#senegal-bulletin" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;"><i class="fa-solid fa-scroll" style="color:#15803d;"></i> Bulletin Sénégal</a>
-                        <a href="#tarifs" style="font-size:14px; font-weight:600; color:var(--text-secondary); text-decoration:none; transition:color 0.2s;">Tarifs SaaS</a>
+        <div class="landing-page-wrapper lp">
+            <header class="lp-nav">
+                <div class="lp-nav__inner">
+                    <button type="button" class="lp-brand" id="brand-logo-btn" aria-label="EducSN, accueil">
+                        <span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+                        <span class="brand-word">Educ<span>SN</span></span>
+                    </button>
+                    <nav class="lp-nav__links" aria-label="Sections de la page">
+                        <a href="#fonctionnalites">Fonctionnalités</a>
+                        <a href="#suivi-decrochage">Suivi des élèves</a>
+                        <a href="#senegal-bulletin">Bulletin</a>
+                        <a href="#tarifs">Tarifs</a>
                     </nav>
-
-                    <div class="u-flex u-items-center u-gap-10">
-                        <button id="landing-login-btn" class="table-action-btn" style="border:1.5px solid #15803d; color:#15803d; background:transparent; font-weight:700; padding:10px 18px; border-radius:10px;">
-                            Se connecter
-                        </button>
-                        <button id="landing-register-btn" class="save-section-btn" style="background-color:#15803d; color:white; font-weight:700; padding:10px 20px; border-radius:10px; border:none; box-shadow:0 4px 14px rgba(21,128,61,0.25);">
-                            Inscrire mon école
-                        </button>
+                    <div class="lp-nav__actions">
+                        <button id="landing-login-btn" class="lp-btn lp-btn--ghost">Se connecter</button>
+                        <button id="landing-register-btn" class="lp-btn lp-btn--primary">Inscrire mon école</button>
                     </div>
                 </div>
             </header>
 
-            <!-- Hero Banner Section -->
-            <section style="position:relative; overflow:hidden; padding:70px 20px; background:radial-gradient(circle at 50% 0%, #f0fdf4 0%, #f8fafc 80%); border-bottom:1px solid var(--border-color);">
-                <div style="max-width:1100px; margin:0 auto; text-align:center;">
-                    <span style="display:inline-flex; align-items:center; gap:8px; padding:6px 16px; border-radius:20px; background-color:#dcfce7; color:#15803d; font-size:13px; font-weight:700; margin-bottom:20px; border:1px solid #bbf7d0;">
-                        <i class="fa-solid fa-shield-halved" style="color:#15803d;"></i> Plateforme de gestion scolaire pour le Sénégal
-                    </span>
-                    
-                    <h1 style="font-size: clamp(32px, 5vw, 56px); font-weight:900; color:#0f172a; line-height:1.15; letter-spacing:-1px; margin-bottom:18px;">
-                        EDUCSN — Toute la gestion scolaire, <span style="color:#15803d;">un clic à la fois</span>
-                    </h1>
-                    
-                    <p style="font-size: clamp(16px, 2vw, 19px); color:#475569; max-width:780px; margin:0 auto 32px auto; line-height:1.6;">
-                        Centralisez la gestion administrative, pédagogique et financière de votre établissement dans une plateforme simple, sécurisée et accessible partout au Sénégal.
-                    </p>
-
-                    <div class="u-flex u-justify-center u-items-center u-gap-14 u-wrap u-mb-40">
-                        <button id="hero-register-btn" style="background-color:#15803d; color:white; font-size:16px; font-weight:800; padding:16px 32px; border-radius:14px; border:none; cursor:pointer; box-shadow:0 10px 25px rgba(21,128,61,0.3); transition:all 0.2s;">
-                            <i class="fa-solid fa-rocket"></i> Inscrire mon école (Essai Gratuit)
+            <section class="lp-hero">
+                <picture>
+                    <source srcset="assets/illustrations/ecole-senegal.webp" type="image/webp">
+                    <img class="lp-hero__img" src="assets/illustrations/ecole-senegal.jpg" width="1280" height="715"
+                         alt="Devant le portail d'une école primaire publique au Sénégal, deux élèves, cartable au dos, marchent vers l'école" fetchpriority="high">
+                </picture>
+                <div class="lp-hero__veil" aria-hidden="true"></div>
+                <div class="lp-hero__content">
+                    <p class="lp-eyebrow"><span class="flag-dots" aria-hidden="true"></span> Gestion scolaire pour le Sénégal</p>
+                    <h1 class="lp-hero__title"><span class="lp-hero__brand">EDUCSN</span> Toute la vie de l'école, <em>un clic à la fois</em></h1>
+                    <p class="lp-hero__lead">Élèves, appel, notes, bulletins officiels, scolarité par Wave et Orange Money, messages aux familles : une seule plateforme, simple et sécurisée, qui marche sur ordinateur comme sur téléphone.</p>
+                    <div class="lp-hero__actions">
+                        <button id="hero-register-btn" class="lp-btn lp-btn--primary lp-btn--lg">
+                            <i class="fa-solid fa-school" aria-hidden="true"></i> Inscrire mon école — essai gratuit
                         </button>
+                        <button id="hero-login-btn" class="lp-btn lp-btn--light lp-btn--lg">J'ai déjà un compte</button>
                     </div>
-
-                    <!-- Trust Badge -->
-                    <div style="display:inline-flex; align-items:center; gap:16px; padding:12px 24px; background:white; border-radius:50px; border:1px solid #e2e8f0; box-shadow:0 4px 20px rgba(0,0,0,0.04); font-size:13px; color:#64748b;">
-                        <div class="u-flex u-items-center u-gap-6">
-                            <img src="assets/wave_logo.png" alt="Wave" style="height:18px; border-radius:50%;">
-                            <span style="font-weight:700; color:#0f172a;">Wave</span>
-                        </div>
-                        <span>•</span>
-                        <div class="u-flex u-items-center u-gap-6">
-                            <img src="assets/orange_money.png" alt="Orange Money" style="height:16px; border-radius:3px;">
-                            <span style="font-weight:700; color:#0f172a;">Orange Money</span>
-                        </div>
-                        <span>•</span>
-                        <span style="font-weight:700; color:#15803d;"><i class="fa-brands fa-whatsapp"></i> Messages WhatsApp</span>
-                    </div>
+                    <ul class="lp-trust" aria-label="Moyens de paiement et de contact">
+                        <li><img src="assets/wave_logo.png" alt="" width="18" height="18"> Wave</li>
+                        <li><img src="assets/orange_money.png" alt="" width="18" height="16"> Orange Money</li>
+                        <li><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp &amp; SMS</li>
+                    </ul>
                 </div>
             </section>
 
-            <!-- Features Section -->
-            <section id="fonctionnalites" style="padding:80px 20px; max-width:1200px; margin:0 auto;">
-                <div style="text-align:center; margin-bottom:50px;">
-                    <span style="font-size:13px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px;">SOLUTION COMPLETE</span>
-                    <h2 style="font-size:32px; font-weight:800; color:#0f172a; margin-top:6px;">Tout gérer depuis un seul espace</h2>
-                    <p style="color:#64748b; font-size:15px; margin-top:8px;">Pensé spécifiquement pour les exigences et réalités des écoles sénégalaises.</p>
-                </div>
+            <div class="tricolor-band" aria-hidden="true"></div>
 
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px;">
-                    <!-- Feature 1 -->
-                    <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03); transition:transform 0.2s;">
-                        <div style="font-size:32px; color:#15803d; margin-bottom:14px;"><i class="fa-solid fa-user-graduate"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Élèves & Inscriptions</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Gestion complète des dossiers élèves, réinscriptions et suivi par matricule unique.</p>
-                    </div>
-
-                    <!-- Feature 2: Official Bulletin -->
-                    <div id="senegal-bulletin" style="scroll-margin-top:90px; background:white; border:2px solid #15803d; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(21,128,61,0.08); position:relative;">
-                        <span style="position:absolute; top:-12px; right:16px; background:#15803d; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">MODÈLE SÉNÉGALAIS</span>
-                        <div style="font-size:32px; color:#15803d; margin-bottom:14px;"><i class="fa-solid fa-scroll"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#15803d; margin-bottom:8px;">Bulletin scolaire sénégalais</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Bulletins trimestriels IA/IEF, coefficients, devoirs 1 & 2, compositions, rang et appréciation du conseil.</p>
-                    </div>
-
-                    <!-- Feature 3: dropout-risk indicator -->
-                    <div id="suivi-decrochage" style="scroll-margin-top:90px; background:white; border:2px solid #3b82f6; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(59,130,246,0.08); position:relative;">
-                        <span style="position:absolute; top:-12px; right:16px; background:#1d4ed8; color:white; font-size:10px; font-weight:800; padding:3px 10px; border-radius:10px;">SUIVI DES ÉLÈVES</span>
-                        <div style="font-size:32px; color:#3b82f6; margin-bottom:14px;"><i class="fa-solid fa-chart-line"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#1e40af; margin-bottom:8px;">Indicateur de risque de décrochage</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Un score sur 100 (absences, résultats, frais échus, discipline) signale les élèves à suivre ; la direction prévient la famille en un clic.</p>
-                    </div>
-
-                    <!-- Feature 4: WhatsApp Notifications -->
-                    <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03);">
-                        <div style="font-size:32px; color:#25d366; margin-bottom:14px;"><i class="fa-brands fa-whatsapp"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Messages WhatsApp en 1 clic</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Préparez en un clic un message WhatsApp pour le parent ; absences, paiements et bulletins peuvent aussi partir par SMS.</p>
-                    </div>
-
-                    <!-- Feature 5: Wave & OM Payment -->
-                    <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03);">
-                        <div style="font-size:32px; color:#00d2c4; margin-bottom:14px;"><i class="fa-solid fa-credit-card"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Mobile Money Wave & Orange</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Les parents règlent la scolarité par Wave ou Orange Money depuis leur espace, et l'école suit chaque paiement.</p>
-                    </div>
-
-                    <!-- Feature 6: Accountant Cash Register -->
-                    <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:28px; box-shadow:0 4px 20px rgba(0,0,0,0.03);">
-                        <div style="font-size:32px; color:#15803d; margin-bottom:14px;"><i class="fa-solid fa-vault"></i></div>
-                        <h3 style="font-size:18px; font-weight:800; color:#0f172a; margin-bottom:8px;">Module Caisse & Reliquats</h3>
-                        <p style="font-size:13px; color:#64748b; line-height:1.5;">Suivi des encaissements en espèces, gestion des paiements partiels et reçus numérotés en PDF.</p>
-                    </div>
-                </div>
+            <section class="lp-promises" aria-label="Nos engagements">
+                <div class="lp-promise"><i class="fa-solid fa-flag" aria-hidden="true"></i><div><strong>Pensé pour le Sénégal</strong><span>Bulletins IA/IEF, FCFA, Mobile Money, français.</span></div></div>
+                <div class="lp-promise"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i><div><strong>Fait pour le téléphone</strong><span>Installable, utilisable même avec un réseau faible.</span></div></div>
+                <div class="lp-promise"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><div><strong>Données protégées</strong><span>Chaque école ne voit que ses propres données.</span></div></div>
             </section>
 
-            <!-- Profiles Section -->
-            <section style="background:#f1f5f9; padding:80px 20px;">
-                <div style="max-width:1200px; margin:0 auto;">
-                    <div style="text-align:center; margin-bottom:50px;">
-                        <h2 style="font-size:32px; font-weight:800; color:#0f172a;">Une plateforme pour chaque acteur de l'école</h2>
-                        <p style="color:#475569; font-size:15px; margin-top:8px;">Accès sécurisé et dédié selon le rôle de l'utilisateur.</p>
-                    </div>
-
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:20px;">
-                        <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
-                            <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-landmark"></i></div>
-                            <h3 style="font-size:16px; font-weight:800; color:#15803d;">Direction</h3>
-                            <p style="font-size:12px; color:#475569; margin-top:6px;">Tableaux de bord, pilotage financier, suivi du risque de décrochage et validation des bulletins.</p>
-                        </div>
-
-                        <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
-                            <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-cash-register"></i></div>
-                            <h3 style="font-size:16px; font-weight:800; color:#15803d;">Comptabilité</h3>
-                            <p style="font-size:12px; color:#475569; margin-top:6px;">Gestion de caisse, reçus en PDF et suivi du taux de recouvrement des scolarités.</p>
-                        </div>
-
-                        <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
-                            <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-chalkboard-user"></i></div>
-                            <h3 style="font-size:16px; font-weight:800; color:#15803d;">Enseignants</h3>
-                            <p style="font-size:12px; color:#475569; margin-top:6px;">Saisie des devoirs, enregistrement des compositions et appel des absences.</p>
-                        </div>
-
-                        <div style="background:white; border-radius:16px; padding:24px; border:1px solid #e2e8f0; text-align:center;">
-                            <div style="font-size:36px; color:#15803d; margin-bottom:10px;"><i class="fa-solid fa-people-roof"></i></div>
-                            <h3 style="font-size:16px; font-weight:800; color:#15803d;">Parents</h3>
-                            <p style="font-size:12px; color:#475569; margin-top:6px;">Consultation du bulletin trimestriel et paiement des mensualités via Wave ou Orange Money.</p>
-                        </div>
-                    </div>
+            <section id="fonctionnalites" class="lp-section">
+                <div class="lp-section__head">
+                    <p class="lp-kicker">Une solution complète</p>
+                    <h2>Tout gérer depuis un seul espace</h2>
+                    <p>Pensé pour les réalités des écoles sénégalaises, du portail jusqu'au conseil de classe.</p>
                 </div>
+                <div class="lp-grid lp-grid--features">${FEATURES.map(featureCard).join('')}</div>
             </section>
 
-            <!-- Pricing Section -->
-            <section id="tarifs" style="padding:80px 20px; max-width:1100px; margin:0 auto;">
-                <div style="text-align:center; margin-bottom:50px;">
-                    <span style="font-size:13px; font-weight:800; color:#15803d; text-transform:uppercase;">FORFAITS SAAS TRANSPARENTS</span>
-                    <h2 style="font-size:32px; font-weight:800; color:#0f172a; margin-top:6px;">Des tarifs adaptés à chaque établissement</h2>
+            <section class="lp-section lp-section--tinted">
+                <div class="lp-section__head">
+                    <p class="lp-kicker">Chacun son espace</p>
+                    <h2>Une plateforme pour chaque acteur de l'école</h2>
+                    <p>Un accès sécurisé et adapté au rôle de chacun.</p>
                 </div>
+                <div class="lp-grid lp-grid--roles">${ROLES.map(roleCard).join('')}</div>
+            </section>
 
+            <section id="tarifs" class="lp-section">
+                <div class="lp-section__head">
+                    <p class="lp-kicker">Forfaits transparents</p>
+                    <h2>Des tarifs adaptés à chaque établissement</h2>
+                </div>
                 <!-- Filled from GET /api/plans (single source of truth for prices) -->
-                <div id="landing-plans" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:24px;"></div>
-                <p id="landing-trial-note" style="text-align:center; font-size:13px; color:#64748b; margin-top:20px;"></p>
+                <div id="landing-plans" class="lp-grid lp-grid--plans"></div>
+                <p id="landing-trial-note" class="lp-note"></p>
             </section>
 
-            <!-- CTA Final Banner -->
-            <section style="background:linear-gradient(135deg, #15803d, #166534); padding:70px 20px; text-align:center; color:white;">
-                <div style="max-width:800px; margin:0 auto;">
-                    <h2 style="font-size:32px; font-weight:900; margin-bottom:12px;">Prêt à moderniser la gestion de votre école ?</h2>
-                    <p style="font-size:16px; opacity:0.9; margin-bottom:30px;">Inscrivez votre établissement en 3 étapes simples et commencez l'aventure EducSN dès aujourd'hui.</p>
-                    <button id="cta-bottom-register-btn" style="background:white; color:#15803d; font-size:16px; font-weight:800; padding:16px 36px; border-radius:14px; border:none; cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,0.2);">
-                        <i class="fa-solid fa-rocket"></i> Inscrire mon école maintenant
+            <section class="lp-cta">
+                <div class="lp-cta__inner">
+                    <h2>Prêt à faire entrer votre école dans le numérique ?</h2>
+                    <p>Inscrivez votre établissement en 3 étapes et invitez votre équipe dès aujourd'hui.</p>
+                    <button id="cta-bottom-register-btn" class="lp-btn lp-btn--sun lp-btn--lg">
+                        <i class="fa-solid fa-school" aria-hidden="true"></i> Inscrire mon école maintenant
                     </button>
                 </div>
             </section>
 
-            <!-- Footer -->
-            <footer style="background:#0f172a; color:#94a3b8; padding:40px 20px; text-align:center; font-size:13px;">
-                <div style="max-width:1100px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-                    <div>
-                        <strong style="color:white; font-size:16px;">EducSN SaaS</strong> — Toute la gestion scolaire, un clic à la fois.
-                    </div>
-                    <div>
-                        © 2026 EducSN Sénégal — Tous droits réservés. · <a href="#/confidentialite" class="landing-footer-link">Confidentialité</a>
-                    </div>
+            <footer class="lp-footer">
+                <div class="lp-footer__inner">
+                    <div><strong>EducSN</strong> — Toute la vie de l'école, un clic à la fois.</div>
+                    <div>© ${new Date().getFullYear()} EducSN Sénégal · <a href="#/confidentialite" class="landing-footer-link">Confidentialité</a></div>
                 </div>
             </footer>
         </div>
     `;
 
-    // Attach event listeners
     document.getElementById('landing-login-btn')?.addEventListener('click', onNavigateLogin);
+    document.getElementById('hero-login-btn')?.addEventListener('click', onNavigateLogin);
     document.getElementById('landing-register-btn')?.addEventListener('click', onNavigateRegister);
     document.getElementById('hero-register-btn')?.addEventListener('click', onNavigateRegister);
     document.getElementById('cta-bottom-register-btn')?.addEventListener('click', onNavigateRegister);
+    document.getElementById('brand-logo-btn')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
     fetchPlans().then(cat => {
         const grid = container.querySelector('#landing-plans');
