@@ -9,7 +9,7 @@ Run from the backend folder:
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import auth, register_school, PASSWORD
+from conftest import auth, register_school, PASSWORD, tx_id
 from main import app
 
 
@@ -122,14 +122,14 @@ def test_mobile_money_payment_flow(client, world):
     tA, tB, sid = world["tA"], world["tB"], world["sid"]
 
     r = client.post(f"/api/payments/{sid}/pay", headers=auth(tA),
-                    json={"amount": 1, "method": "Wave", "phone": "771112233"})
+                    json={"amount": 1, "method": "Wave", "phone": "771112233", "operator_ref": tx_id()})
     assert r.status_code == 200 and r.json()["status"] == "pending"
     ref = r.json()["reference"]
     assert client.get(f"/api/students/{sid}", headers=auth(tA)).json()["payment"]["status"] == "Impayé"
 
     r = client.post("/api/v1/payments/initiate", headers=auth(tA), json={
         "payment_type": "tuition", "student_id": sid, "amount": 45000,
-        "method": "Orange Money", "phone_number": "771112233"})
+        "method": "Orange Money", "phone_number": "771112233", "operator_ref": tx_id()})
     assert r.status_code == 200 and r.json()["status"] == "PENDING"
 
     assert len(client.get("/api/v1/payments/pending", headers=auth(tA)).json()) == 2

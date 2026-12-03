@@ -46,7 +46,7 @@ class SchoolMetrics:
         self.attendances = rows(a.student_id, a.status, a.is_justified, model=a)
         p = models.Payment
         self.payments = rows(p.student_id, p.id, p.date, p.amount, p.method, p.status, p.reference, p.receipt_number,
-                             p.note, model=p, order=p.id.asc())
+                             p.note, p.operator_ref, model=p, order=p.id.asc())
 
     def account(self, student: models.Student) -> dict:
         plan = pick_plan(self.plans, student.class_id)

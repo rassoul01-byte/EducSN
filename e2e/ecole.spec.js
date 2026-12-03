@@ -290,23 +290,33 @@ test('le parent suit son enfant et ne reçoit qu\'une alerte malgré l\'envoi ho
     expect((await callApi(page, `/students/${school.ids.Ibou}`)).status).toBeGreaterThanOrEqual(403);
 });
 
-test('le parent déclare un paiement sans pouvoir créer de doublon', async ({ page }) => {
+test('le parent paie sur le numéro de l\'école, déclare l\'ID du SMS et ne peut pas créer de doublon', async ({ page }) => {
     await login(page, school.parentAwa);
     await page.goto('/#/scolarite');
-    await expect(page.locator('#pay-instructions')).toContainText(school.momoNumber);
+    // The school's own number, in large type, with the steps
+    await expect(page.locator('.direct-pay__number')).toHaveText(school.momoNumber);
     await page.locator('#pay-amount').fill('30000');
+    await expect(page.locator('#pay-instructions')).toContainText('30 000 FCFA');
+
+    // Without the transaction ID of the SMS, nothing is sent
+    await page.locator('#pay-submit-btn').click();
+    await expect(page.locator('#pay-done-stage')).toBeHidden();
+
+    await page.locator('#pay-operator-ref').fill('MP231203.1010.E2E001');
     await page.locator('#pay-submit-btn').click();
     const done = page.locator('#pay-done-text');
-    await expect(done).toContainText('Réf');
-    const first = (await done.innerText()).match(/TXN-[\w-]+/)[0];
+    await expect(done).toContainText('MP231203.1010.E2E001');
 
-    // Back on the screen: the request is listed and the same amount gives the same reference
+    // Back on the screen: the declaration is listed, and declaring the same SMS again changes nothing
     await page.goto('/#/suivi');
     await page.locator('#open-pay-modal-btn').click();
-    await expect(page.getByText(first)).toBeVisible();
+    await expect(page.getByText('ID de transaction : MP231203.1010.E2E001')).toBeVisible();
     await page.locator('#pay-amount').fill('30000');
+    await page.locator('#pay-operator-ref').fill('mp231203.1010.e2e001');
     await page.locator('#pay-submit-btn').click();
-    await expect(done).toContainText(first);
+    await expect(done).toContainText('MP231203.1010.E2E001');
+    const pending = await callApi(page, `/students/${school.ids.Awa}/account`);
+    expect(pending.json.transactions.filter(t => t.status === 'En attente')).toHaveLength(1);
 });
 
 test('le comptable confirme la réception et le parent obtient son reçu', async ({ page, browser }) => {
@@ -314,6 +324,8 @@ test('le comptable confirme la réception et le parent obtient son reçu', async
     await page.goto('/#/caisse');
     await expect(page.locator('#payment-accounts-form')).toHaveCount(0); // the receiving numbers are for the director
 
+    // The accountant sees the payer's transaction ID, to compare with the school's SMS
+    await expect(page.getByText('MP231203.1010.E2E001')).toBeVisible();
     await page.locator('.confirm-payment-btn[data-approved="true"]').click();
     await expect(page.getByRole('alertdialog')).toContainText('Avez-vous reçu ces fonds');
     await page.locator('[data-dialog-confirm]').click();

@@ -1,5 +1,6 @@
 """SaaS super-admin console: schools and subscriptions."""
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -7,7 +8,7 @@ from database import get_db
 import models_educsn as models
 from deps import require_roles, ROLE_SUPERADMIN, ROLE_DIRECTOR
 from schemas.school import SchoolStatusUpdateRequest
-from services import audit, subscriptions as subs, accounts
+from services import audit, subscriptions as subs, accounts, school_deletion
 from services.notifications import add_notification
 from services.plans import PLANS, PLAN_LIMITS, plan_name
 
@@ -116,3 +117,27 @@ def update_saas_school_status(
         db.commit()
     return {"status": "success", "subscription_status": school.subscription_status,
             "message": f"Établissement {school.name} : {subs.STATUS_LABELS.get(school.subscription_status)}"}
+
+
+class SchoolDeleteRequest(BaseModel):
+    # The school's exact name, typed by the super-admin: a deletion is never one click away
+    confirm_name: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/api/saas/schools/{school_id}/delete")
+def delete_saas_school(
+    school_id: str,
+    payload: SchoolDeleteRequest,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_roles(ROLE_SUPERADMIN)),
+):
+    """Deletes a school and ALL its data (a demo or test school, a school that left). Irreversible."""
+    school = db.get(models.School, school_id)
+    if not school:
+        raise HTTPException(status_code=404, detail="Établissement non trouvé")
+    if payload.confirm_name.strip() != (school.name or "").strip():
+        raise HTTPException(status_code=400, detail="Le nom saisi ne correspond pas exactement à celui de l'établissement.")
+    result = school_deletion.delete_school(db, school, user)
+    db.commit()
+    return {"status": "deleted", "name": result["name"],
+            "removed": {k: v for k, v in result["removed"].items() if v}}

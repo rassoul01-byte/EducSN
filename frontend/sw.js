@@ -11,7 +11,7 @@
 //   * Fonts, icons and Chart.js are served by the site itself (frontend/vendor): same rule as the
 //     application files. No third-party host is ever contacted.
 
-const SHELL = 'educsn-shell-v2';
+const SHELL = 'educsn-shell-v3';
 const SHELL_FILES = [
     '/',
     '/index.html',
@@ -41,6 +41,7 @@ const SHELL_FILES = [
     '/vendor/chartjs/chart.umd.js',
     '/components/bulletin_generator.js',
     '/components/comptable_portal.js',
+    '/components/direct_pay.js',
     '/components/director_dashboard.js',
     '/components/import_students_modal.js',
     '/components/landing_portal.js',

@@ -2609,3 +2609,29 @@ button, input, select, textarea { font-family: inherit; }
 /* The screen title receives the focus after each navigation (app.js) so that screen readers
    announce the new screen. A heading is not a control: no box is drawn around it. */
 h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus, h2[tabindex="-1"]:focus-visible { outline: none !important; }
+
+/* ---- Paiement direct sur un numéro Wave / Orange Money (components/direct_pay.js) --------- */
+.payment-brand-btn { font: inherit; color: var(--text-primary); border-width: 2px; }
+.payment-brand-btn:focus-visible { outline: 3px solid var(--sun-color) !important; }
+.direct-pay {
+    border-radius: var(--radius-md); padding: 16px; border: 1.5px solid var(--border-color);
+    background: var(--bg-primary);
+}
+.direct-pay--wave { border-color: rgba(0, 153, 255, .45); background: rgba(0, 153, 255, .06); }
+.direct-pay--om { border-color: rgba(255, 102, 0, .45); background: rgba(255, 102, 0, .06); }
+.direct-pay__head { display: flex; align-items: center; gap: 12px; }
+.direct-pay__logo { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; background: #fff; padding: 4px; flex: none; }
+.direct-pay__head > div { flex: 1; min-width: 0; }
+.direct-pay__label { font-size: 13px; color: var(--text-secondary); }
+.direct-pay__number { font-size: 24px; font-weight: 800; letter-spacing: .04em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.direct-pay__payee { font-size: 12px; color: var(--text-secondary); }
+.direct-pay__copy { flex: none; }
+.direct-pay__steps { margin: 12px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.direct-pay__ref { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.pay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: end; }
+.pay-grid label { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; }
+.pay-grid .phone-text-field, .pay-grid .filter-dropdown { width: 100%; min-height: 44px; }
+@media (max-width: 480px) {
+    .direct-pay__head { flex-wrap: wrap; }
+    .direct-pay__number { font-size: 21px; }
+}

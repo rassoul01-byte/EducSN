@@ -1,11 +1,10 @@
 """
 Mobile Money payments (Wave / Orange Money).
 
-IMPORTANT: no real operator API is integrated yet. Therefore NOTHING is ever marked
-as paid automatically: every request is stored as 'En attente' and must be
-confirmed by school staff (tuition) or by the super-admin (SaaS subscription) after
-checking the merchant account. Replace the manual confirmation by a signed
-operator webhook when the Wave / Orange Money integration is done.
+The money goes straight to a Wave / Orange Money number (the school's for tuition, EducSN's
+for subscriptions): no operator API. The payer gives the transaction ID of the operator's SMS;
+NOTHING is marked as paid automatically. Every request stays 'En attente' until the school
+staff (tuition) or the EducSN console (subscription) compares it with the SMS they received.
 """
 from typing import Optional
 
@@ -21,9 +20,12 @@ from deps import (
 import models_educsn as models
 from services import audit
 from services.notifications import add_notification, send_after_action
-from services.payments import fcfa, confirm_transaction, new_reference, TX_PENDING, TX_REJECTED
+from services.payments import (
+    OPERATOR_REF_HELP, TX_PENDING, TX_REJECTED, confirm_transaction, fcfa, new_reference,
+    normalize_operator_ref, operator_ref_used,
+)
 from services.gateway import GatewayError, gateway_unavailable
-from services.online_payments import create_tuition_request
+from services.online_payments import PaymentDeclarationError, create_tuition_request
 from services import subscriptions
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Mobile Money Payments"])
@@ -39,6 +41,7 @@ class MobileMoneyPaymentRequest(BaseModel):
     phone_number: str = Field(min_length=6, max_length=20)
     month_description: Optional[str] = Field(default="Scolarité Mensuelle", max_length=100)
     plan_name: Optional[str] = "basic"
+    operator_ref: Optional[str] = Field(default=None, max_length=60)  # transaction ID of the operator's SMS
 
 
 class MobileMoneyPaymentResponse(BaseModel):
@@ -79,10 +82,14 @@ def initiate_mobile_money_payment(
             raise HTTPException(status_code=400, detail="student_id requis.")
         student = get_accessible_student(db, payload.student_id, user)
         try:
-            req = create_tuition_request(db, student, payload.amount, method, user)
+            req = create_tuition_request(db, student, payload.amount, method, user,
+                                         payer_phone=phone, operator_ref=payload.operator_ref)
         except GatewayError as e:
             db.rollback()
             raise gateway_unavailable(e) from e
+        except PaymentDeclarationError as e:
+            db.rollback()
+            raise HTTPException(status_code=e.status, detail=str(e)) from e
         db.commit()
         ref, msg, checkout_url = req["reference"], req["message"], req["checkout_url"]
 
@@ -90,9 +97,14 @@ def initiate_mobile_money_payment(
         if user.role != ROLE_DIRECTOR:
             raise HTTPException(status_code=403, detail="Seul le directeur peut régler l'abonnement.")
         # Legacy entry point: one month, amount taken from the catalogue (the client amount is ignored).
+        operator_ref = normalize_operator_ref(payload.operator_ref)
+        if not operator_ref:
+            raise HTTPException(status_code=422, detail=OPERATOR_REF_HELP)
+        if operator_ref_used(db, method, operator_ref):
+            raise HTTPException(status_code=409, detail="Cet ID de transaction a déjà été utilisé pour un autre paiement.")
         try:
             res = subscriptions.create_invoice(db, user.school, user, (payload.plan_name or "basic").lower(), 1,
-                                               method, phone)
+                                               method, phone, operator_ref)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
         db.commit()
@@ -130,6 +142,8 @@ def list_pending_payments(
             "amount": p.amount,
             "method": p.method,
             "date": p.date,
+            "payer_phone": p.payer_phone,
+            "operator_ref": p.operator_ref,
         }
         for p in rows
     ]

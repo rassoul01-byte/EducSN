@@ -4,7 +4,7 @@ import datetime
 import pytest
 
 from config import settings
-from conftest import auth, register_school
+from conftest import auth, register_school, tx_id
 
 
 @pytest.fixture(scope="module")
@@ -19,10 +19,10 @@ def school(client):
     return {"tok": tok, "aby": students["Aby Ka"], "bara": students["Bara Ly"]}
 
 
-def _pay(client, school, sid, amount=20000, method="Wave"):
+def _pay(client, school, sid, amount=20000, method="Wave", operator_ref=None, expect=200):
     r = client.post(f"/api/payments/{sid}/pay", headers=auth(school["tok"]),
-                    json={"amount": amount, "method": method, "phone": "770000702"})
-    assert r.status_code == 200, r.text
+                    json={"amount": amount, "method": method, "phone": "770000702", "operator_ref": operator_ref or tx_id()})
+    assert r.status_code == expect, r.text
     return r.json()
 
 
@@ -32,18 +32,42 @@ def _pending(client, school, sid):
 
 
 def test_same_request_twice_creates_one_transaction(client, school):
-    first = _pay(client, school, school["bara"])
-    assert _pay(client, school, school["bara"])["reference"] == first["reference"]
+    first = _pay(client, school, school["bara"], operator_ref="MP231203.1010.A12345")
+    # The same SMS declared twice (double tap, parent coming back): one request
+    assert _pay(client, school, school["bara"], operator_ref="mp231203.1010.a12345")["reference"] == first["reference"]
     assert len(_pending(client, school, school["bara"])) == 1
-    # Changing network keeps the single request
-    again = _pay(client, school, school["bara"], method="Orange Money")
-    assert again["reference"] == first["reference"]
-    assert _pending(client, school, school["bara"])[0]["method"] == "Orange Money"
-    # Another amount is another request; once treated, the same amount can be asked again
+    assert _pending(client, school, school["bara"])[0]["operator_ref"] == "MP231203.1010.A12345"
+    # Another payment is another SMS, so another transaction ID
     assert _pay(client, school, school["bara"], amount=5000)["reference"] != first["reference"]
-    assert client.post(f"/api/v1/payments/{first['reference']}/confirm", headers=auth(school["tok"]),
+    assert len(_pending(client, school, school["bara"])) == 2
+
+
+def test_a_transaction_id_pays_only_once(client, school):
+    _pay(client, school, school["bara"], operator_ref="T_UNIQUE_000123")
+    # Not for another pupil, even of the same family
+    r = _pay(client, school, school["aby"], operator_ref="T_UNIQUE_000123", expect=409)
+    assert "déjà été utilisé" in r["detail"]
+    # Once the school has rejected it (money never arrived), the ID is free again
+    ref = _pending(client, school, school["bara"])[0]["reference"]
+    assert client.post(f"/api/v1/payments/{ref}/confirm", headers=auth(school["tok"]),
                        json={"approved": False}).status_code == 200
-    assert _pay(client, school, school["bara"])["reference"] != first["reference"]
+    _pay(client, school, school["aby"], operator_ref="T_UNIQUE_000123")
+
+
+def test_the_transaction_id_is_required_without_a_gateway(client, school):
+    before = len(_pending(client, school, school["bara"]))
+    for bad in ("", "12", "ID avec espaces!"):
+        r = client.post(f"/api/payments/{school['bara']}/pay", headers=auth(school["tok"]),
+                        json={"amount": 1000, "method": "Wave", "phone": "770000702", "operator_ref": bad})
+        assert r.status_code == 422 and "ID de transaction" in r.json()["detail"], bad
+    assert len(_pending(client, school, school["bara"])) == before
+
+
+def test_the_school_sees_who_paid_and_the_transaction_id(client, school):
+    _pay(client, school, school["bara"], amount=3000, operator_ref="T_VISIBLE_42")
+    row = next(p for p in client.get("/api/v1/payments/pending", headers=auth(school["tok"])).json()
+               if p["operator_ref"] == "T_VISIBLE_42")
+    assert row["payer_phone"] == "770000702" and row["amount"] == 3000
 
 
 def test_gateway_request_resumes_the_same_checkout(client, school, monkeypatch):
@@ -66,7 +90,7 @@ def test_school_numbers_reach_the_parent(client, school):
     assert acc["payment_options"]["wave_phone"] == "771112233"
     assert acc["payment_options"]["online"] is False
     message = _pay(client, school, school["aby"])["message"]
-    assert "au 771112233 (Wave)" in message
+    assert "sur le 771112233" in message
 
 
 def test_only_the_director_changes_the_numbers(client, school):

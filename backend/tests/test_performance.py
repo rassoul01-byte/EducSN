@@ -5,7 +5,7 @@ import datetime
 import pytest
 from sqlalchemy import event
 
-from conftest import auth, register_school
+from conftest import auth, register_school, tx_id
 from database import engine
 
 SCREENS = ["/api/summary", "/api/students", "/api/risk/students", "/api/classes", "/api/team",
@@ -42,7 +42,7 @@ def _school(client, name, students):
         if index % 2:
             assert client.post("/api/payments/cash", headers=tok, json={"student_id": sid, "amount": 20000 + index}).status_code == 200
         if index % 4 == 0:
-            assert client.post(f"/api/payments/{sid}/pay", headers=tok, json={"amount": 5000, "method": "Wave", "phone": "770000000"}).status_code == 200
+            assert client.post(f"/api/payments/{sid}/pay", headers=tok, json={"amount": 5000, "method": "Wave", "phone": "770000000", "operator_ref": tx_id()}).status_code == 200
     return {"tok": tok, "ids": ids}
 
 

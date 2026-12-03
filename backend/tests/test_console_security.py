@@ -163,3 +163,50 @@ def test_console_list_does_not_query_once_per_school(client, sa_token):
     schools_after, queries_after = count_queries()
     assert schools_after == schools_before + 1
     assert queries_after == queries_before  # one more school, not one more query
+
+
+# --------------------------------------------------------------------------- #
+# Deleting a school (demo or test school)
+# --------------------------------------------------------------------------- #
+def test_the_console_deletes_a_school_and_everything_it_owns(client, sa_token):
+    d = register_school(client, "Ecole Demo A Supprimer", "dir.demo.suppr@test.sn", "basic", "770009930")
+    tok, sid = d["access_token"], d["school"]["id"]
+    assert client.post("/api/students/import", headers=auth(tok), json={"students": [
+        {"first_name": "Awa", "last_name": "Demo", "class_name": "CM2", "parent_name": "M. Demo", "parent_phone": "770009931"},
+    ]}).status_code == 200
+    student = client.get("/api/students", headers=auth(tok)).json()[0]
+    assert client.post("/api/payments/cash", headers=auth(tok), json={"student_id": student["id"], "amount": 5000}).status_code == 200
+    assert client.post("/api/subscription/checkout", headers=auth(tok), json={
+        "plan": "basic", "months": 1, "method": "Wave", "phone_number": "770009930", "operator_ref": "T_DEMO_DELETE_1"}).status_code == 200
+
+    url = f"/api/saas/schools/{sid}/delete"
+    # A wrong name, or a director, deletes nothing
+    assert client.post(url, headers=auth(sa_token), json={"confirm_name": "Ecole Demo"}).status_code == 400
+    assert client.post(url, headers=auth(tok), json={"confirm_name": "Ecole Demo A Supprimer"}).status_code == 403
+
+    r = client.post(url, headers=auth(sa_token), json={"confirm_name": "Ecole Demo A Supprimer"})
+    assert r.status_code == 200, r.text
+    assert r.json()["removed"]["students"] == 1 and r.json()["removed"]["users"] >= 1
+
+    with SessionLocal() as db:
+        assert db.get(models.School, sid) is None
+        for model in (models.User, models.Student, models.Payment, models.SubscriptionInvoice, models.Class):
+            assert db.query(model).filter(model.school_id == sid).count() == 0, model.__tablename__
+        trace = db.query(models.AuditLog).filter(models.AuditLog.action == "saas.school_delete",
+                                                 models.AuditLog.target_id == sid).one()
+        assert "Ecole Demo A Supprimer" in trace.details
+    # The director's session is gone with the account; the school no longer appears in the console
+    assert client.get("/api/students", headers=auth(tok)).status_code == 401
+    assert all(s["id"] != sid for s in client.get("/api/saas/schools", headers=auth(sa_token)).json())
+    # Already gone
+    assert client.post(url, headers=auth(sa_token), json={"confirm_name": "x"}).status_code == 404
+
+
+def test_deleting_a_school_leaves_the_others_untouched(client, sa_token):
+    keep = register_school(client, "Ecole Qui Reste", "dir.reste@test.sn", "freemium", "770009940")
+    gone = register_school(client, "Ecole Qui Part", "dir.part@test.sn", "freemium", "770009941")
+    assert client.post(f"/api/saas/schools/{gone['school']['id']}/delete", headers=auth(sa_token),
+                       json={"confirm_name": "Ecole Qui Part"}).status_code == 200
+    assert client.get("/api/subscription", headers=auth(keep["access_token"])).status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": "dir.reste@test.sn", "password": PASSWORD}).status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": "dir.part@test.sn", "password": PASSWORD}).status_code == 401

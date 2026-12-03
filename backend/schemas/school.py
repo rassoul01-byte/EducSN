@@ -101,6 +101,8 @@ class PaymentRequest(BaseModel):
     amount: float = Field(gt=0, le=10_000_000)
     method: str = Field(max_length=30)
     phone: str = Field(min_length=6, max_length=20)
+    # Transaction ID of the Wave / Orange Money SMS (payment sent straight to the school's number)
+    operator_ref: Optional[str] = Field(default=None, max_length=60)
 
 
 class AlertRequest(BaseModel):

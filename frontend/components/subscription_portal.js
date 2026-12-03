@@ -3,6 +3,7 @@
 
 import { fetchPlans, fetchSubscription, subscriptionCheckout, formatDateFr } from '../api.js';
 import { notifyError, loadingHtml } from '../ui_states.js';
+import { directPayHtml, operatorRefFieldHtml, bindCopyButtons } from './direct_pay.js';
 
 export const money = (n) => (n === null || n === undefined) ? 'Sur devis' : `${Number(n).toLocaleString('fr-FR')} FCFA`;
 
@@ -10,8 +11,6 @@ const STATUS_COLORS = {
     Trial: 'var(--accent-color)', Active: 'var(--success-color)', Past_Due: 'var(--warning-color)',
     Expired: 'var(--danger-color)', Suspended: 'var(--danger-color)',
 };
-const LABEL = 'display:block; font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:4px;';
-const INPUT = 'padding:8px 12px; font-size:13px;';
 
 /** Banner text for the staff, or '' when nothing needs attention. */
 export function subscriptionBannerHtml(sub, role) {
@@ -103,33 +102,38 @@ export async function renderSubscriptionPortal(container) {
 
         <div class="u-mb-24 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-mobile-screen-button"></i> Payer ou renouveler</span></div>
-            <form id="sub-form" class="u-flex u-wrap u-gap-12 u-items-end">
-                <div><label for="sub-plan" style="${LABEL}">FORFAIT</label>
-                    <select id="sub-plan" class="filter-dropdown" style="${INPUT}">
-                        ${payable.map(p => `<option value="${p.code}" ${p.code === defaultPlan ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
-                <div><label for="sub-months" style="${LABEL}">DURÉE</label>
-                    <select id="sub-months" class="filter-dropdown" style="${INPUT}">
-                        ${cat.durations.map(m => `<option value="${m}">${m} mois</option>`).join('')}</select></div>
-                <div><label for="sub-method" style="${LABEL}">OPÉRATEUR</label>
-                    <select id="sub-method" class="filter-dropdown" style="${INPUT}">
-                        <option value="Wave">Wave</option><option value="Orange Money">Orange Money</option></select></div>
-                <div><label for="sub-phone" style="${LABEL}">NUMÉRO DU PAYEUR</label>
-                    <input id="sub-phone" type="tel" class="filter-dropdown" style="${INPUT} width:150px;" required minlength="6" maxlength="20" placeholder="77 123 45 67"></div>
-                <div class="u-fs-md">Total : <strong id="sub-total" class="u-fs-xl u-accent"></strong></div>
-                <button type="submit" class="save-section-btn">Payer</button>
+            <form id="sub-form">
+                <div class="pay-grid u-mb-16">
+                    <div><label for="sub-plan">Forfait</label>
+                        <select id="sub-plan" class="filter-dropdown">
+                            ${payable.map(p => `<option value="${p.code}" ${p.code === defaultPlan ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
+                    <div><label for="sub-months">Durée</label>
+                        <select id="sub-months" class="filter-dropdown">
+                            ${cat.durations.map(m => `<option value="${m}">${m} mois</option>`).join('')}</select></div>
+                    <div><label for="sub-method">Opérateur</label>
+                        <select id="sub-method" class="filter-dropdown">
+                            <option value="Wave">Wave</option><option value="Orange Money">Orange Money</option></select></div>
+                    <div class="u-fs-md">Total : <strong id="sub-total" class="u-fs-xl u-accent"></strong></div>
+                </div>
+                <div id="sub-pay-to" class="u-mb-16"></div>
+                <div class="pay-grid u-mb-16">
+                    <div><label for="sub-phone">Numéro qui a envoyé l'argent</label>
+                        <input id="sub-phone" type="tel" class="phone-text-field" required minlength="6" maxlength="20" placeholder="77 123 45 67"></div>
+                    <div>${operatorRefFieldHtml('sub-operator-ref')}</div>
+                </div>
+                <button type="submit" class="save-section-btn">J'ai payé : envoyer pour vérification</button>
             </form>
-            <div id="sub-instructions" class="u-mt-14"></div>
             <p style="font-size:12px; color:var(--text-secondary); margin:12px 0 0;">
-                Les mois payés s'ajoutent à la fin de la période en cours (essai compris). L'abonnement est prolongé dès que EducSN a vérifié le paiement sur son compte marchand.</p>
+                Les mois payés s'ajoutent à la fin de la période en cours (essai compris). EducSN compare l'ID de transaction au SMS reçu, puis prolonge votre abonnement : vous êtes prévenu par message.</p>
         </div>
 
         <div class="profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-file-invoice"></i> Historique des paiements</span></div>
             ${sub.invoices.length === 0 ? '<p class="u-fs-md u-muted">Aucun paiement pour le moment.</p>' : `
             <div class="u-scroll-x"><table class="data-table">
-                <thead><tr><th>Date</th><th>Référence</th><th>Forfait</th><th>Montant</th><th>Période</th><th>Statut</th></tr></thead>
+                <thead><tr><th>Date</th><th>ID de transaction</th><th>Forfait</th><th>Montant</th><th>Période</th><th>Statut</th></tr></thead>
                 <tbody>${sub.invoices.map(i => `<tr>
-                    <td class="u-nowrap">${i.date}</td><td><code>${i.reference}</code></td>
+                    <td class="u-nowrap">${i.date}</td><td><code>${i.operator_ref || i.reference}</code></td>
                     <td>${i.plan_name} · ${i.months} mois</td><td>${money(i.amount)}</td>
                     <td class="u-fs-sm">${i.period_start ? `${i.period_start} → ${i.period_end}` : '—'}</td>
                     <td style="font-weight:600; color:${i.status === 'Confirmé' ? 'var(--success-color)' : i.status === 'Rejeté' ? 'var(--danger-color)' : 'var(--warning-color)'};">${i.status}</td>
@@ -140,12 +144,19 @@ export async function renderSubscriptionPortal(container) {
     const planSel = container.querySelector('#sub-plan');
     const monthsSel = container.querySelector('#sub-months');
     const total = container.querySelector('#sub-total');
+    const methodSel = container.querySelector('#sub-method');
+    const payTo = container.querySelector('#sub-pay-to');
     const updateTotal = () => {
         const p = cat.plans.find(x => x.code === planSel.value);
-        total.textContent = p ? money(p.monthly_price * parseInt(monthsSel.value, 10)) : '';
+        const amount = p ? p.monthly_price * parseInt(monthsSel.value, 10) : 0;
+        total.textContent = p ? money(amount) : '';
+        const method = methodSel.value === 'Orange Money' ? 'Orange Money' : 'Wave'; // one of the two options
+        payTo.innerHTML = directPayHtml(method, sub.pay_to?.[method], amount, 'EducSN');
     };
     planSel.addEventListener('change', updateTotal);
     monthsSel.addEventListener('change', updateTotal);
+    methodSel.addEventListener('change', updateTotal);
+    bindCopyButtons(container);
     updateTotal();
 
     container.querySelector('#sub-form').addEventListener('submit', async (e) => {
@@ -155,19 +166,14 @@ export async function renderSubscriptionPortal(container) {
         try {
             const r = await subscriptionCheckout({
                 plan: planSel.value, months: parseInt(monthsSel.value, 10),
-                method: container.querySelector('#sub-method').value,
+                method: methodSel.value,
                 phone_number: container.querySelector('#sub-phone').value.trim(),
+                operator_ref: container.querySelector('#sub-operator-ref').value.trim(),
             });
-            const box = container.querySelector('#sub-instructions');
-            box.innerHTML = `<div style="padding:14px; border:1px solid var(--accent-color); border-radius:12px; font-size:13px; line-height:1.6;">
-                ${r.message}<br>
-                ${r.checkout_url ? `<a href="${r.checkout_url}" target="_blank" rel="noopener" class="u-inline-block u-mt-8 u-no-underline save-section-btn">Payer avec Wave</a>` : ''}
-                ${r.ussd_code ? `Composez <code class="u-fs-base-plus">${r.ussd_code}</code> sur votre téléphone Orange Money.` : ''}
-            </div>`;
-            window.showToast?.('Demande de paiement enregistrée : elle apparaît dans l\'historique.');
+            await renderSubscriptionPortal(container); // the payment now shows in the history
+            window.showToast?.(r.message);
         } catch (err) {
             notifyError(err);
-        } finally {
             btn.disabled = false;
         }
     });

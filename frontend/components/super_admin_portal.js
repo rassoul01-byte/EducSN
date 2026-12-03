@@ -1,6 +1,6 @@
 // SaaS super-admin console: schools, subscriptions, payments to verify, alerts.
 
-import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr, createDirectorCode } from '../api.js';
+import { API_BASE_URL, apiFetch, errorFromResponse, fetchSaasInvoices, decideSaasInvoice, updateSchoolStatus, formatDateFr, createDirectorCode, deleteSaasSchool } from '../api.js';
 import { notifyError, refreshView, confirmDialog, loadingHtml, errorHtml } from '../ui_states.js';
 import { money } from './subscription_portal.js';
 
@@ -52,13 +52,14 @@ export async function renderSuperAdminPortal(container) {
                 <div class="section-card-title"><span><i class="fa-solid fa-money-check-dollar"></i> Paiements à vérifier</span>
                     <span class="u-fs-sm u-fw-bold badge">${pending.length}</span></div>
                 ${pending.length === 0 ? '<p class="u-fs-md u-muted">Aucun paiement en attente.</p>' : `
-                <p style="font-size:12px; color:var(--text-secondary); margin:0 0 12px;">Vérifiez la réception sur le compte marchand (montant et référence) avant de confirmer : l'abonnement est alors prolongé automatiquement.</p>
+                <p style="font-size:12px; color:var(--text-secondary); margin:0 0 12px;">Ouvrez le SMS reçu sur votre téléphone Wave / Orange Money : l'ID de transaction et le montant doivent être identiques. Confirmer prolonge l'abonnement et prévient le directeur.</p>
                 <div class="u-scroll-x"><table class="u-fs-md data-table">
-                    <thead><tr><th>Date</th><th>Établissement</th><th>Forfait</th><th>Montant</th><th>Opérateur · payeur</th><th>Référence</th><th></th></tr></thead>
+                    <thead><tr><th>Date</th><th>Établissement</th><th>Forfait</th><th>Montant</th><th>ID de transaction</th><th>Opérateur · payeur</th><th></th></tr></thead>
                     <tbody>${pending.map(i => `<tr>
                         <td class="u-nowrap">${i.date}</td><td><strong>${i.school_name}</strong></td>
                         <td>${i.plan_name} · ${i.months} mois</td><td><strong>${money(i.amount)}</strong></td>
-                        <td>${i.method} · <code>${i.payer_phone || ''}</code></td><td><code>${i.reference}</code></td>
+                        <td><code class="u-fw-bold">${i.operator_ref || '—'}</code></td>
+                        <td>${i.method}<div class="u-fs-xs u-muted">${i.payer_phone || ''}</div></td>
                         <td class="u-nowrap u-text-right">
                             <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="1" style="background:var(--accent-color); color:var(--on-accent); border:none;">Confirmer</button>
                             <button class="table-action-btn inv-decide" data-id="${i.id}" data-approved="0">Rejeter</button>
@@ -88,6 +89,7 @@ export async function renderSuperAdminPortal(container) {
                                             ${s.status === 'Suspended'
                                                 ? `<button class="table-action-btn school-status" data-id="${s.id}" data-status="Active">Réactiver</button>`
                                                 : `<button class="u-danger table-action-btn school-status" data-id="${s.id}" data-status="Suspended">Suspendre</button>`}
+                                            <button class="u-danger table-action-btn school-delete" data-id="${s.id}" data-name="${s.name}" title="Supprimer l'établissement et toutes ses données"><i class="fa-solid fa-trash" aria-hidden="true"></i><span class="sr-only">Supprimer ${s.name}</span></button>
                                         </td></tr>`;
                                 }).join('')}
                             </tbody>
@@ -148,6 +150,22 @@ export async function renderSuperAdminPortal(container) {
             try {
                 await updateSchoolStatus(btn.dataset.id, { status: btn.dataset.status });
                 window.showToast?.(suspend ? 'Établissement suspendu.' : 'Établissement réactivé.');
+                refresh();
+            } catch (err) { notifyError(err); btn.disabled = false; }
+        }));
+        // Demo or test school, school that left: everything goes, after typing its exact name
+        container.querySelectorAll('.school-delete').forEach(btn => btn.addEventListener('click', async () => {
+            const name = btn.dataset.name;
+            if (!await confirmDialog({
+                title: `Supprimer « ${name} » ?`,
+                message: "Élèves, notes, paiements, comptes et historique de cet établissement seront effacés définitivement. Cette action est irréversible.",
+                confirmLabel: 'Supprimer définitivement', danger: true,
+                requireText: name, requireLabel: "Pour confirmer, tapez le nom exact de l'établissement",
+            })) return;
+            btn.disabled = true;
+            try {
+                const r = await deleteSaasSchool(btn.dataset.id, name);
+                window.showToast?.(`« ${r.name} » a été supprimé.`);
                 refresh();
             } catch (err) { notifyError(err); btn.disabled = false; }
         }));

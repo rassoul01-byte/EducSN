@@ -15,7 +15,7 @@ import datetime
 import pytest
 from fastapi.routing import APIRoute
 
-from conftest import PASSWORD, auth, register_school
+from conftest import PASSWORD, auth, register_school, tx_id
 from database import SessionLocal
 from main import app
 import models_educsn as models
@@ -84,7 +84,7 @@ def tenants(client):
     assert client.post("/api/attendance", headers=h, json={"student_id": child["id"], "status": "Absent", "date": TODAY}).status_code == 200
     cash = client.post("/api/payments/cash", headers=h, json={"student_id": child["id"], "amount": 20000, "note": f"{MARK} note"}).json()
     pending_ref = client.post(f"/api/payments/{child['id']}/pay", headers=h,
-                              json={"amount": 5000, "method": "Wave", "phone": PHONE_A}).json()["reference"]
+                              json={"amount": 5000, "method": "Wave", "phone": PHONE_A, "operator_ref": tx_id()}).json()["reference"]
     tp_a = _parent(client, ta, child["id"])
     tp_a2 = _parent(client, ta, other["id"])
     assert client.post(f"/api/students/{child['id']}/justification", headers=auth(tp_a),
@@ -94,7 +94,7 @@ def tenants(client):
     card_id = next(r["published"]["id"] for r in client.get(
         f"/api/classes/{class_id}/report-cards?term=Trimestre%201", headers=h).json()["students"] if r["published"])
     assert client.post("/api/subscription/checkout", headers=h, json={
-        "plan": "basic", "months": 1, "method": "Wave", "phone_number": PHONE_A}).status_code == 200
+        "plan": "basic", "months": 1, "method": "Wave", "phone_number": PHONE_A, "operator_ref": tx_id()}).status_code == 200
     superadmin = client.post("/api/v1/auth/login", json={"email": "sa@test.local", "password": "SuperAdmin123"}).json()["access_token"]
     invoice_id = next(i["id"] for i in client.get("/api/saas/invoices", headers=auth(superadmin)).json()
                       if i["school_id"] == school_a)
@@ -164,9 +164,9 @@ def attacks(ids):
         ("POST", "/api/risk/alert", {"student_id": sid, "message": "alerte"}, "director", {"director"}),
         ("POST", "/api/v1/whatsapp/send-notification", {"student_id": sid}, "director", {"director", "accountant", "teacher"}),
         ("POST", "/api/students/{student_id}/justification", {"date": TODAY, "text": "pirate"}, "parent", {"parent"}),
-        ("POST", "/api/payments/{student_id}/pay", {"amount": 1000, "method": "Wave", "phone": PHONE_A}, "parent", {"director", "accountant", "parent"}),
+        ("POST", "/api/payments/{student_id}/pay", {"amount": 1000, "method": "Wave", "phone": PHONE_A, "operator_ref": tx_id()}, "parent", {"director", "accountant", "parent"}),
         ("POST", "/api/v1/payments/initiate", {"payment_type": "tuition", "student_id": sid, "amount": 1500, "method": "Wave",
-                                               "phone_number": PHONE_A}, "parent", {"director", "accountant", "parent"}),
+                                               "phone_number": PHONE_A, "operator_ref": tx_id()}, "parent", {"director", "accountant", "parent"}),
         ("POST", "/api/payments/cash", {"student_id": sid, "amount": 1000}, "accountant", {"director", "accountant"}),
         ("POST", "/api/v1/payments/{reference}/sync", None, "director", {"director", "accountant", "parent"}),
         ("POST", "/api/timetable/{class_id}/slots", {"day": 2, "start_time": "10:00", "end_time": "11:00", "subject": "Anglais"}, "director", {"director"}),
@@ -276,8 +276,8 @@ def test_another_school_cannot_read_messages_by_reusing_a_phone_number(client, t
 
     # The platform's own messages are not shown to schools
     platform = client.get("/api/notifications/me", headers=auth(tenants["owners"]["superadmin"])).json()
-    assert any("PAIEMENT SAAS" in n["text"] for n in platform)
-    assert not any("PAIEMENT SAAS" in n["text"] for n in after)
+    assert any("PAIEMENT À VÉRIFIER" in n["text"] for n in platform)
+    assert not any("PAIEMENT À VÉRIFIER" in n["text"] for n in after)
 
 
 def test_the_attacks_were_valid_requests(client, tenants):

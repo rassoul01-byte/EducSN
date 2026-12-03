@@ -204,6 +204,10 @@ class Payment(Base):
     provider = Column(String, nullable=True)
     provider_token = Column(String, nullable=True, index=True)
     checkout_url = Column(String, nullable=True)
+    # Payment sent straight to the school's Wave / Orange Money number: who sent it and the
+    # transaction ID of the operator's SMS, checked by the school before confirming
+    payer_phone = Column(String, nullable=True)
+    operator_ref = Column(String, nullable=True, index=True)
 
     # Relationships
     student = relationship("Student", back_populates="payments")
@@ -378,6 +382,7 @@ class SubscriptionInvoice(Base):
     amount = Column(Integer, nullable=False)  # FCFA, computed by the server from the plan catalogue
     method = Column(String, nullable=False)
     payer_phone = Column(String, nullable=True)
+    operator_ref = Column(String, nullable=True, index=True)  # transaction ID of the operator's SMS
     reference = Column(String, nullable=False, unique=True)
     status = Column(String, nullable=False, default="En attente")  # En attente | Confirmé | Rejeté
     period_start = Column(String, nullable=True)  # set on confirmation (ISO dates)

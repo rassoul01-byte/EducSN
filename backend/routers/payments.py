@@ -17,7 +17,7 @@ from services.notifications import add_notification, send_after_action
 from services.payments import fcfa, TX_CONFIRMED, confirm_transaction, new_reference, student_account
 from services.receipts import render_receipt
 from services.gateway import GatewayError, gateway_unavailable
-from services.online_payments import create_tuition_request
+from services.online_payments import PaymentDeclarationError, create_tuition_request
 
 router = APIRouter(tags=["Scolarité"])
 
@@ -39,10 +39,14 @@ def pay_fees(
         raise HTTPException(status_code=400, detail="Moyen de paiement non supporté.")
 
     try:
-        req = create_tuition_request(db, student, payload.amount, payload.method, user)
+        req = create_tuition_request(db, student, payload.amount, payload.method, user,
+                                     payer_phone=payload.phone, operator_ref=payload.operator_ref)
     except GatewayError as e:
         db.rollback()
         raise gateway_unavailable(e) from e
+    except PaymentDeclarationError as e:
+        db.rollback()
+        raise HTTPException(status_code=e.status, detail=str(e)) from e
     db.commit()
     return {"status": "pending", "message": req["message"], "reference": req["reference"], "checkout_url": req["checkout_url"]}
 

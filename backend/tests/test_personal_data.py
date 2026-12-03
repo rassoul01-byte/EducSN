@@ -4,7 +4,7 @@ import datetime
 import pytest
 
 from config import settings
-from conftest import PASSWORD, auth, register_school
+from conftest import PASSWORD, auth, register_school, tx_id
 from database import SessionLocal
 import models_educsn as models
 
@@ -36,7 +36,7 @@ def _fill(client, school, sid):
                                                              "date": "2026-10-05"}).status_code == 200
     cash = client.post("/api/payments/cash", headers=tok, json={"student_id": sid, "amount": 20000, "note": "Remis par sa tante Awa"})
     assert cash.status_code == 200, cash.text
-    pending = client.post(f"/api/payments/{sid}/pay", headers=tok, json={"amount": 5000, "method": "Wave", "phone": "770000000"})
+    pending = client.post(f"/api/payments/{sid}/pay", headers=tok, json={"amount": 5000, "method": "Wave", "phone": "770000000", "operator_ref": tx_id()})
     assert pending.status_code == 200
     return cash.json()["receipt_number"], pending.json()["reference"]
 

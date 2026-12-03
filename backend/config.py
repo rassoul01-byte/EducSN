@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # production: generate it with `python tools/new_totp_secret.py`.
     superadmin_totp_secret: Optional[str] = Field(None, validation_alias=AliasChoices("SUPERADMIN_TOTP_SECRET"))
     saas_admin_phone: str = Field("782373942", validation_alias=AliasChoices("SAAS_ADMIN_PHONE"))
+    # Numbers on which schools pay their EducSN subscription (default: SAAS_ADMIN_PHONE). The
+    # director sends the money, gives the transaction ID, and the console confirms it.
+    saas_wave_phone: Optional[str] = Field(None, validation_alias=AliasChoices("SAAS_WAVE_PHONE"))
+    saas_om_phone: Optional[str] = Field(None, validation_alias=AliasChoices("SAAS_OM_PHONE"))
     tuition_amount: float = Field(90000.0, validation_alias=AliasChoices("EDUCSN_TUITION_AMOUNT"))
 
     vercel: Optional[str] = Field(None, validation_alias=AliasChoices("VERCEL"))  # set by Vercel ("1")

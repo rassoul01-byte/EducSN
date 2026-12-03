@@ -72,7 +72,7 @@ async function dispatchFetch(url, init = {}) {
 let waits = [];
 listeners.install({ waitUntil: (p) => waits.push(p) });
 await Promise.all(waits);
-const shell = stores.get('educsn-shell-v2');
+const shell = stores.get('educsn-shell-v3');
 assert.ok(shell.size >= 20, 'shell precached');
 console.log('install: precached', shell.size, 'files');
 
@@ -111,11 +111,11 @@ for (const [, m] of stores) for (const u of m.keys()) assert.ok(u.startsWith(ORI
 console.log('vendor: served offline, no CDN');
 
 // activate: old caches removed
-stores.set('educsn-shell-v1', new Map());
+stores.set('educsn-shell-v2', new Map());
 stores.set('educsn-cdn-v1', new Map());
 waits = [];
 listeners.activate({ waitUntil: (p) => waits.push(p) });
 await Promise.all(waits);
-assert.ok(!stores.has('educsn-shell-v1') && !stores.has('educsn-cdn-v1'), 'old caches deleted');
+assert.ok(!stores.has('educsn-shell-v2') && !stores.has('educsn-cdn-v1'), 'old caches deleted');
 console.log('activate: old caches deleted');
 console.log('ALL SERVICE WORKER CHECKS PASSED');

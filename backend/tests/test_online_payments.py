@@ -5,7 +5,7 @@ import urllib.parse
 import pytest
 
 from config import settings
-from conftest import auth, register_school
+from conftest import auth, register_school, tx_id
 from services import gateway as gw
 from services.gateway import GatewayError, PayDunyaGateway, SimulatorGateway
 
@@ -22,7 +22,7 @@ def school(client):
 
 def _pay(client, school, amount=15000):
     r = client.post(f"/api/payments/{school['sid']}/pay", headers=auth(school["tok"]),
-                    json={"amount": amount, "method": "Wave", "phone": "781230020"})
+                    json={"amount": amount, "method": "Wave", "phone": "781230020", "operator_ref": tx_id()})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -146,7 +146,7 @@ def test_paydunya_status_mapping():
 def test_paydunya_refusal_is_reported(client, school, paydunya, monkeypatch, caplog):
     monkeypatch.setattr(PayDunyaGateway, "_request", lambda self, m, p, b=None: {"response_code": "1001", "response_text": "Invalid keys"})
     r = client.post(f"/api/payments/{school['sid']}/pay", headers=auth(school["tok"]),
-                    json={"amount": 1000, "method": "Wave", "phone": "781230020"})
+                    json={"amount": 1000, "method": "Wave", "phone": "781230020", "operator_ref": tx_id()})
     # The parent gets a plain message; the provider's own wording stays in the logs
     assert r.status_code == 502 and "indisponible" in r.json()["detail"]
     assert "Invalid keys" not in r.text and "Invalid keys" in caplog.text
@@ -158,7 +158,7 @@ def test_paydunya_missing_keys(client, school, monkeypatch):
     monkeypatch.setattr(settings, "payment_provider", "paydunya")
     monkeypatch.setattr(settings, "paydunya_master_key", None)
     r = client.post(f"/api/payments/{school['sid']}/pay", headers=auth(school["tok"]),
-                    json={"amount": 1000, "method": "Wave", "phone": "781230020"})
+                    json={"amount": 1000, "method": "Wave", "phone": "781230020", "operator_ref": tx_id()})
     assert r.status_code == 502 and "indisponible" in r.json()["detail"]
     assert "PAYDUNYA_MASTER_KEY" not in r.text  # configuration details are not shown to parents
 

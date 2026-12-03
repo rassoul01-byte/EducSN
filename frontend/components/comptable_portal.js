@@ -130,12 +130,12 @@ export async function renderComptablePortal(container) {
         <div class="u-mb-28 profile-section-card">
             <div class="section-card-title"><span><i class="fa-solid fa-hourglass-half"></i> Paiements Mobile Money à confirmer (${pending.length})</span>
                 <button id="reconcile-btn" class="table-action-btn" title="Interroge l'opérateur pour les paiements en ligne en attente"><i class="fa-solid fa-rotate"></i> Vérifier auprès de l'opérateur</button></div>
-            <p style="font-size:13px; color:var(--text-secondary); margin:0 0 14px;">Vérifiez sur le compte marchand Wave / Orange Money que les fonds sont arrivés avant de confirmer. Un reçu est alors émis.</p>
+            <p style="font-size:13px; color:var(--text-secondary); margin:0 0 14px;">Comparez l'ID de transaction et le montant avec le SMS reçu sur le numéro Wave / Orange Money de l'établissement avant de confirmer. Un reçu est alors émis au parent.</p>
             <div class="u-scroll-x"><table class="data-table">
-                <thead><tr><th>Référence</th><th>Élève</th><th>Montant</th><th>Moyen</th><th>Date</th><th class="u-text-right">Actions</th></tr></thead>
+                <thead><tr><th>ID de transaction</th><th>Élève</th><th>Montant</th><th>Moyen · payeur</th><th>Date</th><th class="u-text-right">Actions</th></tr></thead>
                 <tbody>${pending.length === 0 ? '<tr><td colspan="6" class="u-text-center u-p-16 u-muted">Aucune demande en attente.</td></tr>' :
                     pending.map(p => `
-                    <tr><td><code>${p.reference}</code></td><td><strong>${p.student_name}</strong></td><td>${fcfa(p.amount)}</td><td>${p.method}</td><td>${p.date || ''}</td>
+                    <tr><td><code class="u-fw-bold">${p.operator_ref || p.reference}</code></td><td><strong>${p.student_name}</strong></td><td>${fcfa(p.amount)}</td><td>${p.method}${p.payer_phone ? `<div class="u-fs-xs u-muted">${p.payer_phone}</div>` : ''}</td><td>${p.date || ''}</td>
                         <td class="u-text-right"><div class="u-flex u-gap-8 u-justify-end">
                             <button class="table-action-btn confirm-payment-btn" data-ref="${p.reference}" data-approved="true" style="color:var(--success-color); border-color:var(--success-color);"><i class="fa-solid fa-check"></i> Fonds reçus</button>
                             <button class="table-action-btn confirm-payment-btn" data-ref="${p.reference}" data-approved="false" style="color:var(--danger-color); border-color:var(--danger-color);"><i class="fa-solid fa-xmark"></i> Rejeter</button>
@@ -245,7 +245,7 @@ export async function renderComptablePortal(container) {
     container.querySelectorAll('.confirm-payment-btn').forEach(btn => btn.addEventListener('click', async () => {
         const approved = btn.dataset.approved === 'true';
         if (!await confirmDialog(approved
-            ? { title: 'Avez-vous reçu ces fonds ?', message: 'Vérifiez le compte marchand avant de confirmer : un reçu sera émis au parent.', confirmLabel: 'Confirmer la réception' }
+            ? { title: 'Avez-vous reçu ces fonds ?', message: "Le SMS reçu doit porter le même ID de transaction et le même montant. Un reçu sera émis au parent.", confirmLabel: 'Confirmer la réception' }
             : { title: 'Rejeter cette demande ?', message: 'Le parent sera prévenu.', confirmLabel: 'Rejeter', danger: true })) return;
         btn.disabled = true;
         try {

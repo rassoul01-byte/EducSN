@@ -1,4 +1,5 @@
 import { escapeHtml, fetchStudentDetail, processPayment, fetchNotifications, clearNotifications, API_BASE_URL, apiFetch, fetchStudentReportCards, openPdf, fetchSmsPreference, saveSmsPreference, downloadFile } from '../api.js';
+import { directPayHtml, operatorRefFieldHtml, bindCopyButtons } from './direct_pay.js';
 import { notifyError, refreshView, loadingHtml } from '../ui_states.js';
 import { state } from '../app.js';
 
@@ -280,7 +281,7 @@ export async function renderParentPayment(container, onPaymentSuccess) {
     const pendingHtml = online || pendingTx.length === 0 ? '' : `
         <div class="subscription-banner warning u-mb-16" role="status">
             <strong>En attente de confirmation par l'établissement :</strong>
-            ${pendingTx.map(t => `<div class="u-mt-6">${fcfa(t.amount)} via ${t.method} · Réf : ${t.reference}${numberOf(t.method) ? ` · à envoyer au ${numberOf(t.method)}` : ''}</div>`).join('')}
+            ${pendingTx.map(t => `<div class="u-mt-6">${fcfa(t.amount)} via ${t.method} · ID de transaction : ${escapeHtml(t.operator_ref || t.reference)}</div>`).join('')}
         </div>`;
     const schoolName = state.school?.name;
     const noNumberHtml = `
@@ -291,26 +292,28 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             <h3 class="u-fs-lg u-fw-bold u-mb-8">Payer la scolarité de ${s.name}</h3>
             ${schoolName ? `<p class="u-fs-sm u-muted">Bénéficiaire : ${escapeHtml(schoolName)}</p>` : ''}
 
-            <div class="payment-options-grid">
+            <div class="payment-options-grid" role="radiogroup" aria-label="Moyen de paiement">
                 ${methods.map((m, i) => `
-                    <div class="payment-brand-btn ${m === 'Wave' ? 'wave' : 'om'} ${i === 0 ? 'active' : ''}" data-method="${m}">
+                    <button type="button" role="radio" aria-checked="${i === 0}" class="payment-brand-btn ${m === 'Wave' ? 'wave' : 'om'} ${i === 0 ? 'active' : ''}" data-method="${m}">
                         <img class="payment-brand-logo" src="assets/${m === 'Wave' ? 'wave_logo' : 'orange_money'}.png" alt="">
                         <span class="payment-brand-name">${m}</span>
-                    </div>`).join('')}
+                    </button>`).join('')}
             </div>
 
             <label class="form-label u-mb-6" for="pay-amount">Montant (FCFA)</label>
             <input type="number" id="pay-amount" class="u-w-full u-mb-12 phone-text-field" min="1" max="${payable}" step="1" value="${trancheAmount}">
 
-            <label class="form-label u-mb-6" for="parent-phone-field">Votre numéro Mobile Money</label>
-            <input type="tel" id="parent-phone-field" class="u-w-full phone-text-field" value="${escapeHtml(s.parent.phone || '')}" placeholder="77 000 00 00">
+            <div id="pay-instructions" class="u-mb-12"></div>
 
-            <p class="u-fs-sm u-mt-12" id="pay-instructions"></p>
+            <label class="form-label u-mb-6" for="parent-phone-field">${online ? 'Votre numéro Mobile Money' : "Numéro qui a envoyé l'argent"}</label>
+            <input type="tel" id="parent-phone-field" class="u-w-full u-mb-12 phone-text-field" value="${escapeHtml(s.parent.phone || '')}" placeholder="77 000 00 00">
+
+            ${online ? '' : operatorRefFieldHtml('pay-operator-ref')}
             <button type="button" id="pay-submit-btn" class="save-section-btn u-w-full u-mt-12"></button>
         </div>
 
         <div id="pay-done-stage" class="u-text-center" hidden>
-            <h3 class="u-fs-lg u-fw-bold u-mb-8">Demande enregistrée</h3>
+            <h3 class="u-fs-lg u-fw-bold u-mb-8">Paiement envoyé pour vérification</h3>
             <p class="u-fs-sm u-muted u-mb-16" id="pay-done-text"></p>
             <button type="button" id="pay-done-btn" class="save-section-btn u-w-full">Retour au suivi</button>
         </div>`;
@@ -355,15 +358,16 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             instructions.textContent = 'Vous continuerez sur une page de paiement sécurisée.';
             submitBtn.textContent = `Payer ${fcfa(amount)}`;
         } else {
-            instructions.innerHTML = `Envoyez <strong>${fcfa(amount)}</strong> au <strong>${numberOf(activeMethod)}</strong> par ${activeMethod}, puis enregistrez votre demande. L'établissement la confirme à réception des fonds et vous recevez votre reçu.`;
-            submitBtn.textContent = 'Enregistrer ma demande';
+            instructions.innerHTML = directPayHtml(activeMethod, numberOf(activeMethod), amount, schoolName);
+            submitBtn.textContent = "J'ai payé : envoyer pour vérification";
         }
     };
     updateTexts();
     amountField.addEventListener('input', updateTexts);
 
+    bindCopyButtons(container);
     methodBtns.forEach(btn => btn.addEventListener('click', () => {
-        methodBtns.forEach(b => b.classList.toggle('active', b === btn));
+        methodBtns.forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-checked', String(b === btn)); });
         activeMethod = btn.dataset.method;
         updateTexts();
     }));
@@ -381,12 +385,20 @@ export async function renderParentPayment(container, onPaymentSuccess) {
             phoneField.focus();
             return;
         }
+        const refField = document.getElementById('pay-operator-ref');
+        const operatorRef = refField ? refField.value.trim() : undefined;
+        if (refField && operatorRef.length < 6) {
+            notifyError("Recopiez l'ID de transaction du SMS Wave ou Orange Money.");
+            refField.focus();
+            return;
+        }
 
         const label = submitBtn.textContent;
         submitBtn.disabled = true;
         submitBtn.textContent = 'Envoi en cours…';
         try {
-            const res = await processPayment(s.id, { amount, method: activeMethod, phone });
+            const res = await processPayment(s.id, operatorRef ? { amount, method: activeMethod, phone, operator_ref: operatorRef }
+                                                         : { amount, method: activeMethod, phone });
             // A payment gateway is configured: continue on its secure page (Wave, Orange Money, card...)
             if (res.checkout_url) {
                 window.location.href = res.checkout_url;

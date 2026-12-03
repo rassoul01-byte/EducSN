@@ -17,6 +17,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 
 from config import settings
+from database import platform_scope
 import models_educsn as models
 from services.school_year import school_year, start_year
 
@@ -40,6 +41,33 @@ def fcfa(amount) -> str:
 def new_reference(method: str) -> str:
     prefix = _PREFIX.get(method, "PAY")
     return f"TXN-{prefix}-{datetime.date.today():%Y%m%d}-{secrets.token_hex(4).upper()}"
+
+
+# --------------------------------------------------------------------------- #
+# Payments sent straight to a Wave / Orange Money number (no gateway)
+# --------------------------------------------------------------------------- #
+OPERATOR_REF_HELP = ("Saisissez l'ID de transaction du SMS de confirmation Wave ou Orange Money "
+                     "(6 à 40 lettres ou chiffres).")
+
+
+def normalize_operator_ref(value: Optional[str]) -> Optional[str]:
+    """The transaction ID of the operator's SMS (Wave: 'T_ABC…', Orange Money: 'MP231203.1234.A12345'),
+    upper-cased without spaces. None when it does not look like one."""
+    ref = "".join((value or "").split()).upper()
+    if not (6 <= len(ref) <= 40) or not all(c.isalnum() or c in "._-" for c in ref):
+        return None
+    return ref
+
+
+def operator_ref_used(db: Session, method: str, ref: str) -> bool:
+    """A transaction ID pays only once: any school's tuition or any subscription that is not
+    rejected already carries it. Looked up across every school."""
+    with platform_scope(db):
+        for model in (models.Payment, models.SubscriptionInvoice):
+            if db.query(model.id).filter(model.method == method, model.operator_ref == ref,
+                                         model.status != TX_REJECTED).first():
+                return True
+    return False
 
 
 def confirm_transaction(db: Session, tx: models.Payment, user: Optional[models.User]) -> None:
@@ -91,7 +119,8 @@ def schedule(plan: Optional[models.FeePlan], year: str) -> List[dict]:
 # --------------------------------------------------------------------------- #
 def _tx_out(p: models.Payment) -> dict:
     return {"id": p.id, "date": p.date, "amount": p.amount, "method": p.method, "status": p.status,
-            "reference": p.reference, "receipt_number": p.receipt_number, "note": p.note}
+            "reference": p.reference, "receipt_number": p.receipt_number, "note": p.note,
+            "operator_ref": p.operator_ref}
 
 
 def _payment_options(school: Optional[models.School]) -> dict:

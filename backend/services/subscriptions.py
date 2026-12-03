@@ -17,6 +17,7 @@ from database import platform_scope
 import models_educsn as models
 from services import audit
 from services.notifications import SAAS_ADMIN_PHONE, add_notification
+from config import settings
 from services.payments import fcfa, new_reference
 from services.plans import (
     GRACE_DAYS, PAID_PLANS, PLAN_LIMITS, REMINDER_DAYS, TRIAL_DAYS, plan_name, quote,
@@ -26,7 +27,14 @@ TRIAL, ACTIVE, PAST_DUE, EXPIRED, SUSPENDED = "Trial", "Active", "Past_Due", "Ex
 STATUS_LABELS = {TRIAL: "Essai gratuit", ACTIVE: "Actif", PAST_DUE: "Expiré (délai de grâce)",
                  EXPIRED: "Expiré (lecture seule)", SUSPENDED: "Suspendu"}
 INV_PENDING, INV_CONFIRMED, INV_REJECTED = "En attente", "Confirmé", "Rejeté"
-SAAS_MERCHANT_PHONE = SAAS_ADMIN_PHONE
+# Orange Money's menu code in Senegal: the payer chooses "Transfert" then types the number
+OM_MENU_CODE = "#144#"
+
+
+def pay_to() -> dict:
+    """Where schools send their subscription: EducSN's own Wave and Orange Money numbers."""
+    return {"Wave": settings.saas_wave_phone or SAAS_ADMIN_PHONE,
+            "Orange Money": settings.saas_om_phone or SAAS_ADMIN_PHONE}
 
 
 def today() -> datetime.date:
@@ -106,6 +114,8 @@ def info(db: Session, school: models.School, with_invoices: bool = False) -> dic
         "student_limit": school.student_limit,
     }
     if with_invoices:
+        out["pay_to"] = pay_to()
+        out["om_menu_code"] = OM_MENU_CODE
         rows = db.query(models.SubscriptionInvoice).filter(models.SubscriptionInvoice.school_id == school.id) \
             .order_by(models.SubscriptionInvoice.id.desc()).limit(24).all()
         out["invoices"] = [invoice_out(i) for i in rows]
@@ -115,7 +125,8 @@ def info(db: Session, school: models.School, with_invoices: bool = False) -> dic
 def invoice_out(i: models.SubscriptionInvoice) -> dict:
     return {"id": i.id, "school_id": i.school_id, "school_name": i.school.name if i.school else "",
             "plan": i.plan, "plan_name": plan_name(i.plan), "months": i.months, "amount": i.amount,
-            "method": i.method, "payer_phone": i.payer_phone, "reference": i.reference, "status": i.status,
+            "method": i.method, "payer_phone": i.payer_phone, "operator_ref": i.operator_ref,
+            "reference": i.reference, "status": i.status,
             "period_start": i.period_start, "period_end": i.period_end,
             "date": i.created_at.strftime("%d/%m/%Y %H:%M") if i.created_at else ""}
 
@@ -124,29 +135,31 @@ def invoice_out(i: models.SubscriptionInvoice) -> dict:
 # Payments
 # --------------------------------------------------------------------------- #
 def create_invoice(db: Session, school: models.School, user: models.User, plan: str, months: int,
-                   method: str, phone: str) -> dict:
-    """Pending payment request; the amount always comes from the catalogue, never from the client."""
+                   method: str, phone: str, operator_ref: Optional[str] = None) -> dict:
+    """The director has sent the money to EducSN's number and gives the SMS transaction ID: the
+    payment waits for the console to check it. The amount always comes from the catalogue."""
     amount = quote(plan, months)  # ValueError on unknown plan / duration
+    number = pay_to()[method]
     ref = new_reference(method)
     inv = models.SubscriptionInvoice(school_id=school.id, plan=plan, months=months, amount=amount, method=method,
-                                     payer_phone=phone, reference=ref, status=INV_PENDING, created_by=user.id)
+                                     payer_phone=phone, operator_ref=operator_ref, reference=ref,
+                                     status=INV_PENDING, created_by=user.id)
     db.add(inv)
     school.last_payment_ref = ref
     audit.log(db, "subscription.payment_request", user, target_type="school", target_id=school.id,
-              details={"plan": plan, "months": months, "amount": amount, "method": method, "reference": ref})
+              details={"plan": plan, "months": months, "amount": amount, "method": method, "reference": ref,
+                       "operator_ref": operator_ref})
     with platform_scope(db):  # a message for the platform's inbox, not for this school
         add_notification(db, SAAS_ADMIN_PHONE,
-                         f"PAIEMENT SAAS À VÉRIFIER : {fcfa(amount)} via {method} depuis le {phone} pour {school.name} "
-                         f"({plan_name(plan)}, {months} mois, Réf: {ref}). Confirmez-le dans la console après vérification.",
+                         f"PAIEMENT À VÉRIFIER : {fcfa(amount)} via {method} depuis le {phone} pour {school.name} "
+                         f"({plan_name(plan)}, {months} mois). ID de transaction : {operator_ref or 'non fourni'}. "
+                         f"Comparez avec le SMS reçu sur le {number}, puis confirmez dans la console.",
                          kind="saas")
         db.flush()
-    if method == "Wave":
-        checkout_url, ussd_code = f"https://pay.wave.com/m/M-{SAAS_MERCHANT_PHONE}-EDUCSN?amount={amount}", None
-    else:
-        checkout_url, ussd_code = None, f"#144#39#{SAAS_MERCHANT_PHONE}*{amount}#"
-    return {"invoice": invoice_out(inv), "checkout_url": checkout_url, "ussd_code": ussd_code,
-            "message": f"Réglez {fcfa(amount)} au compte marchand EducSN ({SAAS_MERCHANT_PHONE}) avec la référence {ref}. "
-                       f"Votre abonnement sera prolongé dès vérification du paiement."}
+    return {"invoice": invoice_out(inv), "pay_to": number,
+            "checkout_url": None, "ussd_code": OM_MENU_CODE if method == "Orange Money" else None,
+            "message": f"Paiement de {fcfa(amount)} enregistré (ID {operator_ref or '—'}). EducSN le compare au SMS "
+                       f"reçu sur le {number} ; votre abonnement est prolongé dès la vérification."}
 
 
 def confirm_invoice(db: Session, inv: models.SubscriptionInvoice, admin: models.User, approved: bool) -> None:
@@ -156,7 +169,7 @@ def confirm_invoice(db: Session, inv: models.SubscriptionInvoice, admin: models.
         audit.log(db, "subscription.reject", admin, school_id=school.id, target_type="subscription_invoice",
                   target_id=inv.id, details={"reference": inv.reference})
         _notify_director(db, school, f"EDUCSN : votre paiement d'abonnement (Réf: {inv.reference}) n'a pas pu être "
-                                     f"vérifié. Contactez EducSN au {SAAS_ADMIN_PHONE}.")
+                                     f"vérifié (ID de transaction introuvable ou montant différent). Contactez EducSN au {SAAS_ADMIN_PHONE}.")
         return
 
     # The paid period starts after the current one if it is still running (trial included).

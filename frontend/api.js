@@ -347,4 +347,5 @@ export const fetchSubscription = () => getJson('/subscription', "Impossible de c
 export const subscriptionCheckout = (body) => postJson('/subscription/checkout', body, 'Demande de paiement impossible.');
 export const fetchSaasInvoices = (status) => getJson(`/saas/invoices${status ? `?status=${encodeURIComponent(status)}` : ''}`, 'Impossible de charger les paiements.');
 export const decideSaasInvoice = (id, approved) => postJson(`/saas/invoices/${id}/confirm`, { approved }, 'Traitement du paiement impossible.');
+export const deleteSaasSchool = (id, confirmName) => postJson(`/saas/schools/${encodeURIComponent(id)}/delete`, { confirm_name: confirmName }, "Suppression de l'établissement impossible.");
 export const updateSchoolStatus = (id, body) => postJson(`/saas/schools/${encodeURIComponent(id)}/update-status`, body, 'Mise à jour impossible.');

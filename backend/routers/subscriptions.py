@@ -9,6 +9,7 @@ from database import get_db, get_platform_db
 import models_educsn as models
 from deps import cron_authorized, require_roles, ROLE_DIRECTOR, ROLE_SUPERADMIN, STAFF_ROLES
 from services import subscriptions as subs
+from services.payments import OPERATOR_REF_HELP, normalize_operator_ref, operator_ref_used
 from services.plans import catalogue
 
 router = APIRouter(tags=["Abonnements"])
@@ -21,6 +22,8 @@ class CheckoutRequest(BaseModel):
     months: int = Field(ge=1, le=12)
     method: str = Field(max_length=30)
     phone_number: str = Field(min_length=6, max_length=20)
+    # Transaction ID of the Wave / Orange Money SMS received after sending the money
+    operator_ref: str = Field(min_length=6, max_length=60)
 
 
 class InvoiceDecision(BaseModel):
@@ -50,9 +53,14 @@ def checkout(payload: CheckoutRequest, db: Session = Depends(get_db),
     if pending >= 3:
         raise HTTPException(status_code=409, detail="Trois paiements sont déjà en attente de vérification. "
                                                     "Patientez ou contactez EducSN.")
+    operator_ref = normalize_operator_ref(payload.operator_ref)
+    if not operator_ref:
+        raise HTTPException(status_code=422, detail=OPERATOR_REF_HELP)
+    if operator_ref_used(db, method, operator_ref):
+        raise HTTPException(status_code=409, detail="Cet ID de transaction a déjà été utilisé pour un autre paiement.")
     try:
         result = subs.create_invoice(db, school, user, payload.plan.lower(), payload.months, method,
-                                     payload.phone_number.strip().replace(" ", ""))
+                                     payload.phone_number.strip().replace(" ", ""), operator_ref)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     db.commit()

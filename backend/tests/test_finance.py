@@ -3,7 +3,7 @@ import datetime
 
 import pytest
 
-from conftest import auth, register_school
+from conftest import auth, register_school, tx_id
 from database import SessionLocal
 import models_educsn as models
 from services import payments
@@ -133,7 +133,7 @@ def test_receipts(client, school, world):
 
     # A pending Mobile Money request has no receipt until it is confirmed
     ref = client.post(f"/api/payments/{khady['id']}/pay", headers=auth(tok),
-                      json={"amount": 15000, "method": "Wave", "phone": "781230010"}).json()["reference"]
+                      json={"amount": 15000, "method": "Wave", "phone": "781230010", "operator_ref": tx_id()}).json()["reference"]
     account = client.get(f"/api/students/{khady['id']}/account", headers=auth(tok)).json()
     pending_tx = next(t for t in account["transactions"] if t["reference"] == ref)
     assert pending_tx["receipt_number"] is None and account["pending"] == 15000

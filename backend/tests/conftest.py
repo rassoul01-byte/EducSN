@@ -87,3 +87,11 @@ def world(client):
         "tA": a["access_token"], "tB": b["access_token"],
         "sid": next(s["id"] for s in students if s["first_name"] == "Moussa"),
     }
+
+
+_TX_COUNTER = iter(range(1, 10_000_000))
+
+
+def tx_id() -> str:
+    """A fresh Wave / Orange Money transaction ID, as read on the operator's SMS."""
+    return f"TXTEST{next(_TX_COUNTER):06d}"

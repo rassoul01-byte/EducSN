@@ -19,7 +19,10 @@ import models_educsn as models
 from services import audit
 from services.gateway import GatewayError, gateway_by_name, get_gateway
 from services.notifications import add_notification
-from services.payments import TX_PENDING, TX_REJECTED, confirm_transaction, fcfa, new_reference
+from services.payments import (
+    OPERATOR_REF_HELP, TX_PENDING, TX_REJECTED, confirm_transaction, fcfa, new_reference,
+    normalize_operator_ref, operator_ref_used,
+)
 
 
 def start_online_payment(db: Session, gateway, tx: models.Payment, student: models.Student) -> str:
@@ -94,35 +97,64 @@ def reconcile(db: Session, school_id: Optional[str] = None, actor: Optional[mode
     return result
 
 
-def create_tuition_request(db: Session, student: models.Student, amount: float, method: str,
-                           user: models.User) -> dict:
-    """
-    Records a tuition payment request (always 'En attente') and, when a gateway is
-    configured, opens the provider checkout the parent is redirected to. Caller commits.
+class PaymentDeclarationError(ValueError):
+    """The parent's declaration cannot be recorded (status: HTTP code for the route)."""
 
-    Idempotent: the same amount already awaiting confirmation for this student (double
-    click, parent coming back) returns that request instead of creating a second one.
+    def __init__(self, message: str, status: int = 422):
+        super().__init__(message)
+        self.status = status
+
+
+def create_tuition_request(db: Session, student: models.Student, amount: float, method: str,
+                           user: models.User, payer_phone: Optional[str] = None,
+                           operator_ref: Optional[str] = None) -> dict:
+    """
+    Records a tuition payment request (always 'En attente'). Caller commits.
+
+    * A gateway is configured: opens the provider checkout the parent is redirected to.
+      Idempotent: the same amount already awaiting confirmation for this student (double
+      click, parent coming back) returns that request instead of creating a second one.
+    * No gateway: the parent has already sent the money to the school's Wave / Orange Money
+      number and gives the transaction ID of the operator's SMS. The school compares it with
+      its own SMS before confirming. An ID pays only once.
     """
     gateway = get_gateway()  # GatewayError if the configured provider is incomplete
-    existing = db.query(models.Payment).filter(
-        models.Payment.student_id == student.id, models.Payment.status == TX_PENDING,
-        models.Payment.amount == round(amount), models.Payment.provider == (gateway.name if gateway else None),
-    ).order_by(models.Payment.id.desc()).first()
-    if existing:
-        existing.method = method
-        return _request_result(existing, student)
+    if gateway is None:
+        ref = normalize_operator_ref(operator_ref)
+        if not ref:
+            raise PaymentDeclarationError(OPERATOR_REF_HELP)
+        existing = db.query(models.Payment).filter(
+            models.Payment.student_id == student.id, models.Payment.method == method,
+            models.Payment.operator_ref == ref, models.Payment.status != TX_REJECTED,
+        ).first()
+        if existing:
+            return _request_result(existing, student)  # the same declaration sent twice
+        if operator_ref_used(db, method, ref):
+            raise PaymentDeclarationError("Cet ID de transaction a déjà été utilisé pour un autre paiement.", 409)
+        operator_ref = ref
+    else:
+        operator_ref = None
+        existing = db.query(models.Payment).filter(
+            models.Payment.student_id == student.id, models.Payment.status == TX_PENDING,
+            models.Payment.amount == round(amount), models.Payment.provider == gateway.name,
+        ).order_by(models.Payment.id.desc()).first()
+        if existing:
+            existing.method = method
+            return _request_result(existing, student)
 
     tx = models.Payment(
         school_id=student.school_id, student_id=student.id, amount=round(amount),
         date=datetime.date.today().isoformat(), status=TX_PENDING, method=method,
         reference=new_reference(method), recorded_by=user.id,
+        payer_phone=(payer_phone or "").replace(" ", "") or None, operator_ref=operator_ref,
     )
     db.add(tx)
     if gateway is not None:
         db.flush()
         start_online_payment(db, gateway, tx, student)
     audit.log(db, "payment.request", user, target_type="student", target_id=student.id,
-              details={"amount": tx.amount, "method": method, "reference": tx.reference, "provider": tx.provider})
+              details={"amount": tx.amount, "method": method, "reference": tx.reference, "provider": tx.provider,
+                       "operator_ref": operator_ref})
     return _request_result(tx, student)
 
 
@@ -132,7 +164,7 @@ def _request_result(tx: models.Payment, student: models.Student) -> dict:
     else:
         school = student.school
         number = school.payment_wave_phone if tx.method == "Wave" else school.payment_om_phone
-        send = f"Envoyez {fcfa(tx.amount)} au {number} ({tx.method}). " if number else ""
-        message = (f"Demande de paiement de {fcfa(tx.amount)} via {tx.method} enregistrée (Réf: {tx.reference}). "
-                   f"{send}La demande sera validée par l'établissement après réception des fonds.")
+        to = f" sur le {number}" if number else ""
+        message = (f"Paiement de {fcfa(tx.amount)} par {tx.method} déclaré (ID {tx.operator_ref or tx.reference}). "
+                   f"L'établissement le compare au SMS reçu{to} et vous envoie votre reçu dès la vérification.")
     return {"reference": tx.reference, "checkout_url": tx.checkout_url, "message": message, "transaction": tx}

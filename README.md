@@ -166,6 +166,17 @@ Sans `PAYMENT_PROVIDER` (valeur `manual`), le directeur indique les numéros Wav
 
 ---
 
+## 💸 Paiements Wave / Orange Money directs
+
+Sans agrégateur ni API d'opérateur, l'argent arrive directement sur un téléphone :
+
+* **Abonnements EducSN** : le directeur choisit forfait, durée et opérateur ; l'écran affiche **vos** numéros (`SAAS_WAVE_PHONE`, `SAAS_OM_PHONE`) et le montant exact. Il envoie l'argent, puis recopie l'**ID de transaction** du SMS de confirmation. Dans la console, la file « Paiements à vérifier » montre cet ID : vous le comparez au SMS reçu sur votre téléphone, puis *Confirmer* prolonge l'abonnement et prévient le directeur.
+* **Frais de scolarité** : chaque école indique ses propres numéros (Caisse & Frais, directeur seulement). Le parent paie sur le numéro de l'école puis déclare l'ID du SMS ; le comptable ou le directeur compare avec le SMS reçu et confirme : le reçu PDF part au parent.
+* **Garde-fous** : un ID de transaction ne sert qu'une fois (toutes écoles confondues) ; rien n'est jamais marqué payé sans la validation du destinataire ; les montants des abonnements viennent du catalogue, jamais de la saisie.
+* Si un agrégateur est configuré plus tard (`PAYMENT_PROVIDER=paydunya`), les parents passent par sa page de paiement et la confirmation redevient automatique.
+
+**Supprimer une école** (école de démonstration, de test, ou partie) : console → ligne de l'école → icône corbeille, puis taper le nom exact. Tout ce qui appartient à l'école est effacé définitivement ; seule une trace sans donnée personnelle reste dans l'historique de la plateforme.
+
 ## 🎨 Design system
 
 * **Identité « école sénégalaise »** : sable et latérite, vert du drapeau (`--accent-color`), jaune soleil (`--sun-color`), bande tricolore (`--flag-band`) ; titres en *Fraunces*, texte en *Outfit*. Thème sombre « nuit de Dakar ».
@@ -280,6 +291,7 @@ La couverture du backend se mesure avec `cd backend && python -m pytest --cov`.
    * `EDUCSN_ENV=production`, `EDUCSN_SECRET_KEY` (longue chaîne aléatoire, différente du développement)
    * `ALLOWED_ORIGINS` : l'URL publique (ex. `https://educsn.vercel.app`)
    * `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_TOTP_SECRET` (double authentification, voir Sécurité), `SAAS_ADMIN_PHONE`
+   * `SAAS_WAVE_PHONE`, `SAAS_OM_PHONE` : vos numéros Wave et Orange Money sur lesquels les écoles paient leur abonnement (par défaut `SAAS_ADMIN_PHONE`)
 3. **Déployez.** Au premier démarrage, l'API crée les tables via les migrations et le compte super-admin. Les démarrages simultanés sont sérialisés (verrou PostgreSQL).
 
 Sans `DATABASE_URL` PostgreSQL, l'API refuse de démarrer sur Vercel : aucune donnée n'est jamais stockée sur le disque éphémère de la fonction.

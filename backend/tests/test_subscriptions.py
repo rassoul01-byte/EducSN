@@ -4,7 +4,7 @@ import datetime
 import pytest
 
 from config import settings
-from conftest import auth, register_school, PASSWORD
+from conftest import auth, register_school, PASSWORD, tx_id
 from database import SessionLocal
 import models_educsn as models
 from services import subscriptions
@@ -86,21 +86,23 @@ def test_paid_plan_starts_with_30_day_trial(client, school):
 
 def test_checkout_amount_comes_from_catalogue(client, school):
     r = client.post("/api/subscription/checkout", headers=school["tok"],
-                    json={"plan": "basic", "months": 3, "method": "Wave", "phone_number": "770000400", "amount": 1})
+                    json={"plan": "basic", "months": 3, "method": "Wave", "phone_number": "770000400", "operator_ref": tx_id(), "amount": 1})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["invoice"]["amount"] == 135000 and body["invoice"]["status"] == "En attente"
-    assert "amount=135000" in body["checkout_url"]
+    # Paid straight to EducSN's Wave number: no fake link, the number is given instead
+    assert body["checkout_url"] is None and body["pay_to"] == "782373942"
+    assert body["invoice"]["operator_ref"].startswith("TXTEST")
     bad = [({"plan": "entreprise", "months": 1}, 400), ({"plan": "basic", "months": 2}, 400),
            ({"plan": "basic", "months": 1, "method": "Bitcoin"}, 400), ({"plan": "basic", "months": 24}, 422)]
     for extra, code in bad:
-        payload = {"method": "Wave", "phone_number": "770000400", **extra}
+        payload = {"method": "Wave", "phone_number": "770000400", "operator_ref": tx_id(), **extra}
         assert client.post("/api/subscription/checkout", headers=school["tok"], json=payload).status_code == code, extra
     # Legacy endpoint: the client amount is ignored too
     r = client.post("/api/v1/payments/initiate", headers=school["tok"], json={
-        "payment_type": "saas_subscription", "amount": 5, "method": "Orange Money", "phone_number": "770000400",
+        "payment_type": "saas_subscription", "amount": 5, "method": "Orange Money", "phone_number": "770000400", "operator_ref": tx_id(),
         "plan_name": "premium"})
-    assert r.status_code == 200 and r.json()["amount"] == 90000 and "*90000#" in r.json()["ussd_code"]
+    assert r.status_code == 200 and r.json()["amount"] == 90000 and r.json()["ussd_code"] == "#144#"
 
 
 def test_superadmin_confirms_payment(client, school, world):
@@ -146,7 +148,7 @@ def test_expiry_grace_then_read_only(client, school):
     assert r.status_code == 402 and "lecture seule" in r.json()["detail"]
     # ...but the director can still renew
     r = client.post("/api/subscription/checkout", headers=tok,
-                    json={"plan": "basic", "months": 1, "method": "Wave", "phone_number": "770000400"})
+                    json={"plan": "basic", "months": 1, "method": "Wave", "phone_number": "770000400", "operator_ref": tx_id()})
     assert r.status_code == 200
 
     sa = _superadmin(client)
