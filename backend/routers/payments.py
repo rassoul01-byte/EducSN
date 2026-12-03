@@ -16,7 +16,7 @@ from services import audit
 from services.notifications import add_notification, send_after_action
 from services.payments import fcfa, TX_CONFIRMED, confirm_transaction, new_reference, student_account
 from services.receipts import render_receipt
-from services.gateway import GatewayError
+from services.gateway import GatewayError, gateway_unavailable
 from services.online_payments import create_tuition_request
 
 router = APIRouter(tags=["Scolarité"])
@@ -42,7 +42,7 @@ def pay_fees(
         req = create_tuition_request(db, student, payload.amount, payload.method, user)
     except GatewayError as e:
         db.rollback()
-        raise HTTPException(status_code=502, detail=str(e)) from e
+        raise gateway_unavailable(e) from e
     db.commit()
     return {"status": "pending", "message": req["message"], "reference": req["reference"], "checkout_url": req["checkout_url"]}
 

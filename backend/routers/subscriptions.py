@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import get_db, get_platform_db
 import models_educsn as models
 from deps import cron_authorized, require_roles, ROLE_DIRECTOR, ROLE_SUPERADMIN, STAFF_ROLES
 from services import subscriptions as subs
@@ -85,7 +85,7 @@ def decide_invoice(invoice_id: int, payload: InvoiceDecision, db: Session = Depe
 
 
 @router.get("/api/cron/subscriptions")
-def subscriptions_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def subscriptions_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_platform_db)):
     """Vercel Cron (Authorization: Bearer CRON_SECRET): statuses, reminders, expirations."""
     if not cron_authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")

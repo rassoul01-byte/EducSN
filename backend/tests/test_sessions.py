@@ -99,7 +99,7 @@ def test_a_burst_of_attempts_is_capped(client):
     """Attempts already recorded by requests running at the same time count against the next ones."""
     key = ratelimit.identifier_key("login", "rafale@test.sn")
     with SessionLocal() as db:
-        db.add_all([models.LoginAttempt(key=key) for _ in range(settings.max_failures_per_identifier)])
+        db.add_all([models.LoginAttempt(key=key) for _ in range(settings.max_failures_per_account)])
         db.commit()
     r = client.post("/api/v1/auth/login", json={"email": "rafale@test.sn", "password": "Mauvais1234"})
     assert r.status_code == 429

@@ -41,7 +41,10 @@ def start_online_payment(db: Session, gateway, tx: models.Payment, student: mode
 
 
 def sync_with_provider(db: Session, tx: models.Payment, actor: Optional[models.User] = None) -> str:
-    """Applies the provider's status to a pending transaction. Caller commits."""
+    """Applies the provider's status to a pending transaction. Caller commits.
+    The row is locked first: a provider notification and the parent's return to the site arriving
+    together confirm the payment, issue its receipt and notify the parent only once."""
+    db.refresh(tx, with_for_update=True)
     if tx.status != TX_PENDING or not tx.provider or not tx.provider_token:
         return tx.status
     gateway = gateway_by_name(tx.provider)

@@ -60,6 +60,8 @@ class LoginRequest(BaseModel):
     # Login identifier: email OR phone number (field name kept for compatibility)
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(max_length=256)
+    # Six-digit code of the authenticator app (EducSN console account only)
+    otp: Optional[str] = Field(default=None, max_length=12)
 
     @field_validator("email")
     @classmethod

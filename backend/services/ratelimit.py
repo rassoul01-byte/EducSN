@@ -2,9 +2,10 @@
 Brute-force protection stored in the database (shared by every serverless
 instance, unlike an in-memory counter).
 
-Failed attempts are recorded per key (identifier and IP address). Once a key
-reaches its limit within the window, further attempts get HTTP 429 until the
-oldest failure leaves the window. A successful login clears the identifier key.
+Failed attempts are recorded per key: account + address (tight limit), account alone (looser
+limit, against guesses spread over many addresses) and address alone. Once a key reaches its
+limit within the window, further attempts get HTTP 429 until the oldest failure leaves the
+window. A successful login clears the account keys.
 """
 import datetime
 from typing import Iterable, Optional, Tuple
@@ -34,6 +35,12 @@ def identifier_key(prefix: str, identifier: str) -> str:
     if "@" not in identifier:
         identifier = normalize_phone(identifier) or identifier
     return f"{prefix}:id:{identifier}"
+
+
+def identifier_ip_key(prefix: str, identifier: str, request: Optional[Request]) -> str:
+    """One account tried from one address: the tight limit. A stranger who types someone's email
+    wrong on purpose only locks themselves out, not the owner of the account."""
+    return f"{identifier_key(prefix, identifier)}|ip:{client_ip(request)}"
 
 
 def ip_key(prefix: str, request: Optional[Request]) -> str:

@@ -28,7 +28,9 @@ class Settings(BaseSettings):
 
     # Brute-force protection (failed attempts within the window)
     rate_limit_window_minutes: int = Field(15, validation_alias=AliasChoices("EDUCSN_RATE_LIMIT_WINDOW_MINUTES"))
+    # One account from one address / one account from anywhere (a distributed guess)
     max_failures_per_identifier: int = Field(5, validation_alias=AliasChoices("EDUCSN_MAX_FAILURES_PER_IDENTIFIER"))
+    max_failures_per_account: int = Field(20, validation_alias=AliasChoices("EDUCSN_MAX_FAILURES_PER_ACCOUNT"))
     max_failures_per_ip: int = Field(30, validation_alias=AliasChoices("EDUCSN_MAX_FAILURES_PER_IP"))
     max_registrations_per_ip_hour: int = Field(5, validation_alias=AliasChoices("EDUCSN_MAX_REGISTRATIONS_PER_IP_HOUR"))
     # Read the client IP from X-Forwarded-For (only behind a trusted proxy such as Vercel)
@@ -40,6 +42,9 @@ class Settings(BaseSettings):
 
     superadmin_email: str = Field("", validation_alias=AliasChoices("SUPERADMIN_EMAIL"))
     superadmin_password: str = Field("", validation_alias=AliasChoices("SUPERADMIN_PASSWORD"))
+    # Base32 secret of the console account's authenticator app (two-step login). Required in
+    # production: generate it with `python tools/new_totp_secret.py`.
+    superadmin_totp_secret: Optional[str] = Field(None, validation_alias=AliasChoices("SUPERADMIN_TOTP_SECRET"))
     saas_admin_phone: str = Field("782373942", validation_alias=AliasChoices("SAAS_ADMIN_PHONE"))
     tuition_amount: float = Field(90000.0, validation_alias=AliasChoices("EDUCSN_TUITION_AMOUNT"))
 

@@ -1,5 +1,6 @@
 """SaaS super-admin console: schools and subscriptions."""
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -17,10 +18,15 @@ router = APIRouter(tags=["Console SaaS"])
 def get_saas_schools(db: Session = Depends(get_db), user: models.User = Depends(require_roles(ROLE_SUPERADMIN))):
     results = []
     changed = False
+    # Two queries for the whole console, not two per school
+    directors = {}
+    for d in db.query(models.User).filter(models.User.role == ROLE_DIRECTOR).order_by(models.User.created_at.asc()):
+        directors.setdefault(d.school_id, d)
+    counts = dict(db.query(models.Student.school_id, func.count(models.Student.id)).group_by(models.Student.school_id).all())
     for s in db.query(models.School).order_by(models.School.name).all():
         changed |= subs.refresh(s)
         price = PLANS.get(s.subscription_plan, {}).get("monthly_price") or 0
-        director = db.query(models.User).filter(models.User.school_id == s.id, models.User.role == ROLE_DIRECTOR).first()
+        director = directors.get(s.id)
         results.append({
             "id": str(s.id),
             "name": s.name,
@@ -38,7 +44,7 @@ def get_saas_schools(db: Session = Depends(get_db), user: models.User = Depends(
             # Monthly recurring revenue counts paying schools only (not trials, not expired ones)
             "monthly_value": price if s.subscription_status in (subs.ACTIVE, subs.PAST_DUE) else 0,
             "last_payment_ref": s.last_payment_ref,
-            "student_count": db.query(models.Student).filter(models.Student.school_id == s.id).count(),
+            "student_count": counts.get(s.id, 0),
             "student_limit": s.student_limit or 200,
             "created_at": s.created_at or "",
         })
@@ -58,6 +64,12 @@ def director_activation_code(school_id: str, db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="Directeur introuvable pour cet établissement.")
     code = accounts.issue_activation_code(director)
     audit.log(db, "saas.director_code", user, school_id=school_id, target_type="user", target_id=director.id)
+    # The director is told: a code they did not ask for means someone is trying to take the account
+    if director.phone:
+        add_notification(db, director.phone,
+                         "EDUCSN : un code d'activation vient d'être émis pour votre compte directeur par la console "
+                         "EducSN. Si vous ne l'avez pas demandé, contactez EducSN immédiatement.",
+                         kind="alert", school_id=school_id)
     db.commit()
     return {"identifier": director.email or director.phone, "activation_code": code,
             "expires_in_days": accounts.CODE_VALIDITY_DAYS}

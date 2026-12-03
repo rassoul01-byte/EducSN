@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import get_db, get_platform_db
 from deps import cron_authorized, get_accessible_student, require_roles, school_id_of, ROLE_DIRECTOR, ROLE_PARENT
 import models_educsn as models
 from services import audit, personal_data
@@ -58,7 +58,7 @@ def export_school(db: Session = Depends(get_db), user: models.User = Depends(req
 
 
 @router.get("/api/cron/retention")
-def retention_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def retention_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_platform_db)):
     """Vercel Cron (Authorization: Bearer CRON_SECRET): removes what has outlived its retention period."""
     if not cron_authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")

@@ -105,14 +105,15 @@ async def security_headers(request: Request, call_next):
 
 install_request_logging(app)
 
-# CORS: explicit origins only. Auth uses a Bearer header, so no credentials/cookies.
+# CORS: explicit origins only. Calls carry a Bearer header; the only cookie is the HttpOnly
+# refresh cookie, limited to /api/v1/auth and SameSite=Strict.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,  # the refresh cookie (explicit origins only, never '*')
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
-    expose_headers=["X-Total-Count"],
+    expose_headers=["X-Total-Count", "X-Second-Factor"],
 )
 
 # Order matters only for overlapping paths: e.g. /api/notifications/me is

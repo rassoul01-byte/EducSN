@@ -1,6 +1,12 @@
-import secrets
+import base64
+import binascii
 import datetime
+import hashlib
+import hmac
 import logging
+import secrets
+import struct
+import time
 from typing import Optional
 
 import bcrypt
@@ -64,6 +70,51 @@ def verify_password(plain_password: str, hashed_password: Optional[str]) -> bool
         return bcrypt.checkpw(raw, hashed_password.encode("utf-8"))
     except ValueError:
         return False
+
+
+# ---------------------------------------------------------------------------
+# Two-step login of the EducSN console account (TOTP, RFC 6238): the six-digit code of an
+# authenticator app (Google Authenticator, Aegis, 2FAS...). 30-second steps, one step of drift
+# accepted each way. A password alone must not be enough: this account can hand any school's
+# director a new activation code.
+# ---------------------------------------------------------------------------
+TOTP_STEP_SECONDS = 30
+TOTP_DIGITS = 6
+
+
+def _totp_key(secret: str) -> bytes:
+    clean = "".join((secret or "").split()).upper()
+    return base64.b32decode(clean + "=" * (-len(clean) % 8))
+
+
+def totp_code(secret: str, counter: int) -> str:
+    digest = hmac.new(_totp_key(secret), struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
+    return str(value % 10 ** TOTP_DIGITS).zfill(TOTP_DIGITS)
+
+
+def totp_counter(at: Optional[float] = None) -> int:
+    return int((time.time() if at is None else at) // TOTP_STEP_SECONDS)
+
+
+def verify_totp(secret: str, code: Optional[str], at: Optional[float] = None) -> Optional[int]:
+    """Returns the time step the code belongs to (so that it can be used only once), or None."""
+    code = "".join((code or "").split())
+    if not secret or not code.isdigit() or len(code) != TOTP_DIGITS:
+        return None
+    now = totp_counter(at)
+    try:
+        for counter in (now - 1, now, now + 1):
+            if hmac.compare_digest(totp_code(secret, counter), code):
+                return counter
+    except (ValueError, binascii.Error):
+        logger.error("SUPERADMIN_TOTP_SECRET n'est pas une clé base32 valide.")
+    return None
+
+
+def new_totp_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii")
 
 
 def _encode(user_id: str, token_version: int, token_type: str, lifetime: datetime.timedelta,

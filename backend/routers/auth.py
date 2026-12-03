@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status, Response
 from sqlalchemy.orm import Session
 
 from config import settings
-from database import get_db
+from database import get_db, get_platform_db
 from deps import get_current_user
 from services import accounts, audit, ratelimit, sessions
 import models_educsn as models
@@ -61,6 +61,33 @@ def _token_response(db: Session, response: Response, user: models.User, school, 
     )
 
 
+OTP_HEADER = "X-Second-Factor"
+OTP_REQUIRED = "Saisissez le code à 6 chiffres de votre application d'authentification."
+OTP_INVALID = "Code de vérification incorrect ou déjà utilisé."
+OTP_NOT_CONFIGURED = ("Connexion à la console refusée : la double authentification n'est pas configurée "
+                      "(SUPERADMIN_TOTP_SECRET).")
+
+
+def _check_second_factor(db: Session, code: Optional[str]) -> None:
+    """The console account needs its authenticator code on top of the password. Each code works
+    once (a code seen over someone's shoulder cannot be replayed). Without a configured secret the
+    console stays closed in production; in development the password alone still works."""
+    secret = settings.superadmin_totp_secret
+    if not secret:
+        if settings.is_production or settings.is_serverless:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=OTP_NOT_CONFIGURED)
+        return
+    if not code:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=OTP_REQUIRED,
+                            headers={OTP_HEADER: "required"})
+    counter = security.verify_totp(secret, code)
+    used_key = f"otp:used:{counter}"
+    if counter is None or db.query(models.LoginAttempt.id).filter(models.LoginAttempt.key == used_key).first():
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=OTP_INVALID,
+                            headers={OTP_HEADER: "required"})
+    ratelimit.record(db, [used_key])  # kept a day, far longer than the code's 90-second life
+
+
 def _revoke_sessions(db: Session, user: models.User) -> None:
     """Invalidates every token already issued to this user."""
     user.token_version = (user.token_version or 0) + 1
@@ -69,7 +96,7 @@ def _revoke_sessions(db: Session, user: models.User) -> None:
 
 @router.post("/register-school", response_model=schemas.TokenResponse)
 def register_school(payload: schemas.RegisterSchoolRequest, request: Request, response: Response,
-                    db: Session = Depends(get_db)):
+                    db: Session = Depends(get_platform_db)):
     """Creates School + Director account. Paid plans start with a free trial."""
     ip_key = ratelimit.ip_key("register", request)
     ratelimit.check(db, [(ip_key, settings.max_registrations_per_ip_hour)], window_minutes=60)
@@ -121,16 +148,21 @@ def register_school(payload: schemas.RegisterSchoolRequest, request: Request, re
 
 
 @router.post("/login", response_model=schemas.TokenResponse)
-def login(payload: schemas.LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+def login(payload: schemas.LoginRequest, request: Request, response: Response, db: Session = Depends(get_platform_db)):
     """Unified login for every role, by email or phone number."""
     id_key = ratelimit.identifier_key("login", payload.email)
+    id_ip_key = ratelimit.identifier_ip_key("login", payload.email, request)
     ip_key = ratelimit.ip_key("login", request)
-    attempt = ratelimit.reserve(db, [(id_key, settings.max_failures_per_identifier), (ip_key, settings.max_failures_per_ip)])
+    attempt = ratelimit.reserve(db, [(id_ip_key, settings.max_failures_per_identifier),
+                                     (id_key, settings.max_failures_per_account),
+                                     (ip_key, settings.max_failures_per_ip)])
 
     user = accounts.find_user_by_identifier(db, payload.email)
     # Always one password check, even without an account: the response time reveals nothing
     if not security.verify_password(payload.password, user.password_hash if user else None) or not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
+    if user.role == "superadmin":
+        _check_second_factor(db, payload.otp)  # still counted as a failed attempt until it passes
     ratelimit.forget(db, attempt)
 
     if not user.is_active:
@@ -138,6 +170,7 @@ def login(payload: schemas.LoginRequest, request: Request, response: Response, d
     school = _ensure_school_open(user)
 
     ratelimit.clear(db, id_key)
+    ratelimit.clear(db, id_ip_key)
     audit.log(db, "auth.login", user, request=request)
     db.commit()
     return _token_response(db, response, user, school)
@@ -145,7 +178,7 @@ def login(payload: schemas.LoginRequest, request: Request, response: Response, d
 
 @router.post("/activate", response_model=schemas.TokenResponse)
 def activate_account(payload: schemas.ActivateAccountRequest, request: Request, response: Response,
-                     db: Session = Depends(get_db)):
+                     db: Session = Depends(get_platform_db)):
     """First activation or forgotten password: one-time code given by the school + new password."""
     ip_key = ratelimit.ip_key("activate", request)
     attempt = ratelimit.reserve(db, [(ip_key, settings.max_failures_per_ip)])
@@ -167,7 +200,7 @@ def activate_account(payload: schemas.ActivateAccountRequest, request: Request, 
 
 @router.post("/refresh", response_model=schemas.TokenResponse)
 def refresh_session(request: Request, response: Response, payload: Optional[schemas.RefreshRequest] = None,
-                    db: Session = Depends(get_db)):
+                    db: Session = Depends(get_platform_db)):
     """Exchanges a valid refresh token (the cookie, or one given explicitly by an API client) for new tokens."""
     token = (payload.refresh_token if payload and payload.refresh_token else None) or request.cookies.get(REFRESH_COOKIE)
     data = security.decode_token(token, security.REFRESH_TOKEN_TYPE) if token else None

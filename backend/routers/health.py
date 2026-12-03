@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from database import DATABASE_URL, get_db, row_level_security_active
+from database import DATABASE_URL, row_level_security_active, get_platform_db
 
 router = APIRouter(tags=["Exploitation"])
 
@@ -14,7 +14,7 @@ def _check_database(db: Session) -> None:
 
 
 @router.get("/api/health")
-def health(db: Session = Depends(get_db)):
+def health(db: Session = Depends(get_platform_db)):
     try:
         _check_database(db)
     except Exception:  # the reason may quote the connection string: it stays out of the answer

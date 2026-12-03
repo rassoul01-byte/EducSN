@@ -40,6 +40,9 @@ Base = declarative_base()
 # --------------------------------------------------------------------------- #
 APP_ROLE = "educsn_app"
 PLATFORM = "*"
+# Matches no school: a request sees nothing until it says whose data it works on. A route that
+# forgets to authenticate, or to say it works for the whole platform, then reads nothing at all.
+NO_TENANT = ""
 _rls = {"enabled": False}
 logger = logging.getLogger("educsn.database")
 
@@ -92,8 +95,21 @@ def platform_scope(db):
 
 
 def get_db():
+    """Session of an authenticated route: closed until deps.get_current_user opens it on the
+    user's school (or on the whole platform for the super-admin)."""
     db = SessionLocal()
-    db.info["tenant"] = PLATFORM  # narrowed to the user's school once authenticated (deps.get_current_user)
+    db.info["tenant"] = NO_TENANT
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_platform_db():
+    """Session of the few routes that work before any login or for every school: sign-in,
+    registration, payment provider notifications, scheduled jobs, health check."""
+    db = SessionLocal()
+    db.info["tenant"] = PLATFORM
     try:
         yield db
     finally:

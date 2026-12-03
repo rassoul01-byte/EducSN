@@ -16,7 +16,7 @@ from typing import Optional, Callable
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from database import get_db, set_tenant
+from database import PLATFORM, get_db, set_tenant
 import models_educsn as models
 import security
 from config import settings
@@ -56,6 +56,8 @@ def get_current_user(
     if not payload:
         raise _unauthorized("Session invalide ou expirée.")
 
+    # The account and its session are looked up across schools, then the request is narrowed below
+    set_tenant(db, PLATFORM)
     user = db.query(models.User).filter(models.User.id == str(payload["user_id"])).first()
     if not user or not user.is_active:
         raise _unauthorized("Compte introuvable ou désactivé.")

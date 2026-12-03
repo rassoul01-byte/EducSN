@@ -4,6 +4,7 @@ on return, reconciliation (on demand and via Vercel Cron), development simulator
 """
 import html
 import json
+import logging
 import urllib.parse
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from config import settings
-from database import get_db
+from database import get_db, get_platform_db
 import models_educsn as models
 from deps import cron_authorized, require_roles, can_access_student, school_id_of, ROLE_DIRECTOR, ROLE_ACCOUNTANT, ALL_SCHOOL_ROLES
 from services.gateway import GatewayError, PayDunyaGateway, SimulatorGateway
@@ -21,6 +22,7 @@ from services.online_payments import reconcile, sync_with_provider
 from services.payments import fcfa
 
 router = APIRouter(tags=["Paiement en ligne"])
+logger = logging.getLogger("educsn.payments")
 
 
 def _parse_notification(body: bytes, content_type: str) -> dict:
@@ -40,7 +42,7 @@ def _parse_notification(body: bytes, content_type: str) -> dict:
 
 
 @router.post("/api/v1/payments/webhooks/paydunya")
-async def paydunya_webhook(request: Request, db: Session = Depends(get_db)):
+async def paydunya_webhook(request: Request, db: Session = Depends(get_platform_db)):
     """
     PayDunya instant payment notification. The body is only used to find the
     transaction: its status and amount are re-read from the PayDunya API.
@@ -78,7 +80,9 @@ def sync_payment(
     try:
         status = sync_with_provider(db, tx, user)
     except GatewayError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
+        logger.warning("Vérification du paiement %s impossible : %s", reference, e)
+        raise HTTPException(status_code=502, detail="L'opérateur de paiement ne répond pas pour le moment. "
+                                                    "Réessayez dans quelques minutes.") from e
     db.commit()
     send_after_action(db, tx.school_id)
     return {"reference": tx.reference, "status": status, "amount": tx.amount, "receipt_number": tx.receipt_number,
@@ -97,7 +101,7 @@ def reconcile_school(
 
 
 @router.get("/api/cron/reconcile")
-def reconcile_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def reconcile_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_platform_db)):
     """Vercel Cron (Authorization: Bearer CRON_SECRET): safety net for missed notifications."""
     if not cron_authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")
@@ -132,7 +136,7 @@ def simulator_page(token: str):
 
 
 @router.post("/api/v1/payments/simulator/{token}/{action}")
-def simulator_action(token: str, action: str, db: Session = Depends(get_db)):
+def simulator_action(token: str, action: str, db: Session = Depends(get_platform_db)):
     c = _simulator_checkout(token)
     if action not in ("pay", "cancel"):
         raise HTTPException(status_code=404, detail="Not found")

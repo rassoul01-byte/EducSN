@@ -120,7 +120,7 @@ def setup_sentry() -> bool:
         environment=settings.env,
         release=settings.vercel_git_commit_sha,
         before_send=scrub_event,
-        send_default_pii=False,
+        # No personal data: Sentry's default (the deprecated send_default_pii option is left unset)
         include_local_variables=False,
         include_source_context=False,
         max_request_body_size="never",

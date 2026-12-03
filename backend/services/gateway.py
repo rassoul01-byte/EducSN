@@ -19,17 +19,32 @@ Mobile Money transfers by hand after checking the merchant account.
 import hashlib
 import hmac
 import json
+import logging
 import secrets
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Optional
 
+from fastapi import HTTPException
+
 from config import settings
 
 
 class GatewayError(Exception):
     """The provider refused the request or could not be reached."""
+
+
+logger = logging.getLogger("educsn.payments")
+UNAVAILABLE = ("Le paiement en ligne est indisponible pour le moment. Réessayez dans quelques minutes "
+               "ou réglez au secrétariat de l'établissement.")
+
+
+def gateway_unavailable(error: GatewayError) -> HTTPException:
+    """What the user is told: the provider's own wording (and our configuration details) go to the
+    logs only, never to the parent's screen."""
+    logger.warning("Passerelle de paiement : %s", error)
+    return HTTPException(status_code=502, detail=UNAVAILABLE)
 
 
 @dataclass

@@ -22,7 +22,7 @@ import models_educsn as models
 from services import audit
 from services.notifications import add_notification, send_after_action
 from services.payments import fcfa, confirm_transaction, new_reference, TX_PENDING, TX_REJECTED
-from services.gateway import GatewayError
+from services.gateway import GatewayError, gateway_unavailable
 from services.online_payments import create_tuition_request
 from services import subscriptions
 
@@ -82,7 +82,7 @@ def initiate_mobile_money_payment(
             req = create_tuition_request(db, student, payload.amount, method, user)
         except GatewayError as e:
             db.rollback()
-            raise HTTPException(status_code=502, detail=str(e)) from e
+            raise gateway_unavailable(e) from e
         db.commit()
         ref, msg, checkout_url = req["reference"], req["message"], req["checkout_url"]
 

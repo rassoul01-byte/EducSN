@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from config import settings
-from database import get_db
+from database import get_db, get_platform_db
 import models_educsn as models
 from deps import cron_authorized, get_current_user, require_roles, school_id_of, ROLE_SUPERADMIN, ROLE_DIRECTOR, ROLE_PARENT
 from services import audit
@@ -109,7 +109,7 @@ def retry_sms(notification_id: int, db: Session = Depends(get_db),
 
 
 @router.get("/api/cron/send-sms")
-def send_sms_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def send_sms_cron(authorization: Optional[str] = Header(None), db: Session = Depends(get_platform_db)):
     """Vercel Cron (Authorization: Bearer CRON_SECRET): sends every school's remaining SMS."""
     if not cron_authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")

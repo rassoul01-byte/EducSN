@@ -143,11 +143,13 @@ def test_paydunya_status_mapping():
     assert gw._normalize_status("failed") == "failed" and gw._normalize_status("pending") == "pending"
 
 
-def test_paydunya_refusal_is_reported(client, school, paydunya, monkeypatch):
+def test_paydunya_refusal_is_reported(client, school, paydunya, monkeypatch, caplog):
     monkeypatch.setattr(PayDunyaGateway, "_request", lambda self, m, p, b=None: {"response_code": "1001", "response_text": "Invalid keys"})
     r = client.post(f"/api/payments/{school['sid']}/pay", headers=auth(school["tok"]),
                     json={"amount": 1000, "method": "Wave", "phone": "781230020"})
-    assert r.status_code == 502 and "Invalid keys" in r.json()["detail"]
+    # The parent gets a plain message; the provider's own wording stays in the logs
+    assert r.status_code == 502 and "indisponible" in r.json()["detail"]
+    assert "Invalid keys" not in r.text and "Invalid keys" in caplog.text
     # Nothing was recorded for the failed attempt
     assert all(t["amount"] != 1000 for t in _account(client, school)["transactions"])
 
@@ -157,7 +159,8 @@ def test_paydunya_missing_keys(client, school, monkeypatch):
     monkeypatch.setattr(settings, "paydunya_master_key", None)
     r = client.post(f"/api/payments/{school['sid']}/pay", headers=auth(school["tok"]),
                     json={"amount": 1000, "method": "Wave", "phone": "781230020"})
-    assert r.status_code == 502 and "configuré" in r.json()["detail"]
+    assert r.status_code == 502 and "indisponible" in r.json()["detail"]
+    assert "PAYDUNYA_MASTER_KEY" not in r.text  # configuration details are not shown to parents
 
 
 def _ipn(client, token, master_key="test-master-key", status="completed"):

@@ -115,3 +115,19 @@ def test_an_unknown_or_empty_school_sees_nothing():
         assert db.query(models.Student).count() == 0 and db.query(models.User).count() == 0
         set_tenant(db, "")
         assert db.query(models.Student).count() == 0
+
+
+def test_a_session_that_names_no_school_sees_nothing(two_schools):
+    """A route that forgets to authenticate, or to say it works for every school, reads nothing."""
+    from database import get_db, get_platform_db
+    closed = next(get_db())
+    try:
+        assert closed.query(models.Student).count() == 0
+        assert closed.query(models.School).count() == 0
+    finally:
+        closed.close()
+    platform = next(get_platform_db())
+    try:
+        assert platform.query(models.Student).count() >= 2
+    finally:
+        platform.close()
