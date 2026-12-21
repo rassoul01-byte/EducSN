@@ -69,7 +69,7 @@ jobs:
         run: bash tools/verify_backup.sh "${{ steps.dump.outputs.file }}"
 
       # Kept only after the restoration test passed
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sauvegarde-${{ github.run_id }}
           path: backups/*.dump.gpg
